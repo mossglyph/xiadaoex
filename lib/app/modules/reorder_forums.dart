@@ -360,12 +360,9 @@ class _ForumsState extends State<_Forums> {
                         ),
                       );
                     },
-                    onReorder: (oldIndex, newIndex) {
+                    onReorderItem: (oldIndex, newIndex) {
                       if (mounted) {
                         setState(() {
-                          if (oldIndex < newIndex) {
-                            newIndex -= 1;
-                          }
                           final forum = section.forums.removeAt(oldIndex);
                           section.forums.insert(newIndex, forum);
                         });

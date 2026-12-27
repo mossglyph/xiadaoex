@@ -1569,7 +1569,7 @@ class SavedPostDialog extends StatelessWidget {
               page: page,
               postId: _hasNonMainPostId ? post.id : null,
             ),
-          if (children != null) ...children!,
+          ...?children,
           AddOrReplacePostTag(post: post),
           if (_hasPostId) CopyPostReference(post.id),
           CopyPostContent(post),
