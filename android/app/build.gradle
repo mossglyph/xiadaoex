@@ -62,7 +62,12 @@ android {
 
     buildTypes {
         release {
-            signingConfig = signingConfigs.release
+            // Real release signing when android/key.properties exists
+            // (locally, or injected from GitHub Secrets in CI). Without it,
+            // fall back to the debug key so CI can still produce an APK/AAB;
+            // such builds cannot update a release-signed install.
+            // See docs/ci-and-signing.md.
+            signingConfig = keystoreProperties['storeFile'] ? signingConfigs.release : signingConfigs.debug
         }
     }
 }

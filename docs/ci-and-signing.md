@@ -1,0 +1,120 @@
+# 自动编译与签名
+
+## 触发方式
+
+- 代码合并进 `main`（或 `master`）并推送到 GitHub 后，`.github/workflows/build.yml`
+  自动在 GitHub 的机器上编译全部六个平台：Android、Windows、Linux、Web、macOS、iOS。
+- 也可以在 GitHub 仓库的 Actions 页手动点 `Build all platforms` → `Run workflow`
+  先在 `develop` 分支试跑，确认没问题再合并。
+- 每个平台的产物在该次运行页面底部的 Artifacts 里下载，保留 30 天。
+  产物名形如 `xiadaoex-0.5.2-13-android`，内含安装包、`SHA256SUMS.txt` 校验和，
+  Android 还附 `signing-info.txt`（实际签名证书信息）。
+
+日常流程：`develop` 上开发 → 提 PR 合并进 `main` → 自动编译出包。
+
+## 签名现状（重要）
+
+流水线已经接好各平台的真签名，但**证书和密码只能放在 GitHub Secrets 里，
+不能提交进仓库，也不要发到聊天里**。在仓库
+`Settings → Secrets and variables → Actions → New repository secret` 里逐个添加。
+
+没有配对应 Secret 时构建不会失败，而是走兜底并在日志里打黄色警告，
+不会假装已签名：
+
+| 平台 | 配好 Secret 后 | 没配时（当前状态） |
+| --- | --- | --- |
+| Android | 用正式 keystore 签 APK + AAB | debug 密钥签名，**装不上覆盖正式签名版** |
+| Windows | Authenticode 签名 + 时间戳 | 未签名，SmartScreen 会警告 |
+| macOS | Developer ID 签名 + 公证（notarize） | 仅 ad-hoc 签名，Gatekeeper 会警告 |
+| iOS | 签出可安装的 IPA | 未签名 `.app` 压缩包，**不能直接安装** |
+| Linux / Web | GPG 签名校验和文件 | 只有 SHA256 校验和 |
+
+## 各平台要配的 Secrets
+
+### Android
+
+| Secret | 内容 |
+| --- | --- |
+| `ANDROID_KEYSTORE_BASE64` | keystore 文件的 base64 文本 |
+| `ANDROID_KEY_ALIAS` | 密钥别名 |
+| `ANDROID_KEY_PASSWORD` | 密钥密码 |
+| `ANDROID_STORE_PASSWORD` | keystore 密码 |
+
+如果还没有正式 keystore，在自己电脑上生成一份并**离线备份好**（丢了就再也
+无法给已发布的 App 出可覆盖安装的更新）：
+
+```powershell
+keytool -genkeypair -v -keystore release.jks -keyalg RSA -keysize 2048 `
+  -validity 10000 -alias xiadaoex
+# 转 base64 后把输出粘贴到 ANDROID_KEYSTORE_BASE64
+[Convert]::ToBase64String([IO.File]::ReadAllBytes('release.jks')) | Set-Clipboard
+```
+
+注意：如果这个 App 以前已经用某个 keystore 签名发布过，必须用原来那份，
+换新 keystore 的包无法覆盖安装旧版。
+
+本地手动打包时，把 `release.jks` 放到 `android/app/`，并在 `android/key.properties`
+写 `storeFile=release.jks`、`keyAlias`、`keyPassword`、`storePassword`
+（该文件和 `*.jks` 都已被 `.gitignore` 忽略）。没有 `key.properties` 时
+release 构建自动退回 debug 签名，保证 CI 能出包。
+
+### Windows
+
+| Secret | 内容 |
+| --- | --- |
+| `WINDOWS_CERT_BASE64` | 代码签名证书 `.pfx` 的 base64 文本 |
+| `WINDOWS_CERT_PASSWORD` | `.pfx` 密码 |
+
+可信的 Windows 签名需要向证书机构购买 OV/EV 代码签名证书（或用
+Azure Trusted Signing 这类服务）。自签名证书虽然能签，但用户电脑不信任它，
+SmartScreen 警告照样出现，只适合自用测试。
+
+### macOS / iOS
+
+需要加入 Apple Developer Program（99 美元/年），在
+[developer.apple.com](https://developer.apple.com) 创建证书后导出 `.p12`。
+
+macOS（站外分发用 Developer ID Application 证书 + 公证）：
+
+| Secret | 内容 |
+| --- | --- |
+| `MACOS_CERTIFICATE_BASE64` | `.p12` 的 base64 文本 |
+| `MACOS_CERTIFICATE_PASSWORD` | `.p12` 密码 |
+| `MACOS_SIGNING_IDENTITY` | 形如 `Developer ID Application: Your Name (TEAMID)` |
+| `APPLE_ID` | Apple ID 邮箱 |
+| `APPLE_APP_SPECIFIC_PASSWORD` | App 专用密码（appleid.apple.com 生成） |
+| `APPLE_TEAM_ID` | 10 位 Team ID |
+
+iOS（分发证书 + 描述文件）：
+
+| Secret | 内容 |
+| --- | --- |
+| `IOS_CERTIFICATE_BASE64` | `.p12` 的 base64 文本 |
+| `IOS_CERTIFICATE_PASSWORD` | `.p12` 密码 |
+| `IOS_PROVISIONING_PROFILE_BASE64` | `.mobileprovision` 的 base64 文本 |
+| `APPLE_TEAM_ID` | 10 位 Team ID |
+| `IOS_EXPORT_METHOD` | 可选，默认 `ad-hoc`；上架用 `app-store-connect`，企业用 `enterprise` |
+
+描述文件的 Bundle ID 必须是 `dev.mossglyph.nmbxd`。`ad-hoc` 包只能装到
+描述文件里登记过 UDID 的设备上；想让任何人都能装，要走 TestFlight / App Store。
+
+### Linux / Web（GPG 签校验和）
+
+| Secret | 内容 |
+| --- | --- |
+| `GPG_PRIVATE_KEY` | GPG 私钥的 ASCII armor 文本 |
+| `GPG_PASSPHRASE` | 私钥口令 |
+
+```bash
+gpg --full-generate-key
+gpg --armor --export-secret-keys <你的邮箱>   # 输出粘贴到 GPG_PRIVATE_KEY
+gpg --armor --export <你的邮箱>               # 公钥，公开给用户验证用
+```
+
+产物里会多一个 `SHA256SUMS.txt.asc`，用户用你的公钥即可验证校验和没被篡改。
+
+## 改版本 / 改 Flutter 版本
+
+- App 版本号改 `pubspec.yaml` 的 `version:`，产物名自动跟着变。
+- CI 用的 Flutter 版本固定在 workflow 顶部的 `FLUTTER_VERSION`，
+  和本地开发版本保持一致，升级时两边一起改。
