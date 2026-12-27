@@ -159,11 +159,15 @@ class _WebProxySettings extends StatelessWidget {
 }
 
 class NetworkSettingsView extends StatelessWidget {
-  const NetworkSettingsView({super.key});
+  /// 宽屏设置主从分栏中嵌入右侧时为 true，不显示返回按钮。
+  final bool embedded;
+
+  const NetworkSettingsView({super.key, this.embedded = false});
 
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
+          automaticallyImplyLeading: !embedded,
           title: const Text('网络设置'),
         ),
         body: Center(

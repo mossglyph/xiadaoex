@@ -508,11 +508,15 @@ class _Restore extends StatelessWidget {
 }
 
 class BackupView extends StatelessWidget {
-  const BackupView({super.key});
+  /// 宽屏设置主从分栏中嵌入右侧时为 true，不显示返回按钮。
+  final bool embedded;
+
+  const BackupView({super.key, this.embedded = false});
 
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
+          automaticallyImplyLeading: !embedded,
           title: const Text('数据备份与恢复'),
         ),
         body: ResponsivePageBody(

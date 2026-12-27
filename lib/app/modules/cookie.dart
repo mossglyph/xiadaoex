@@ -522,7 +522,10 @@ class _Cookie extends StatelessWidget {
 }
 
 class CookieView extends StatefulWidget {
-  const CookieView({super.key});
+  /// 宽屏设置主从分栏中嵌入右侧时为 true，不显示返回按钮。
+  final bool embedded;
+
+  const CookieView({super.key, this.embedded = false});
 
   @override
   State<CookieView> createState() => _CookieViewState();
@@ -556,6 +559,7 @@ class _CookieViewState extends State<CookieView> {
 
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: !widget.embedded,
         title: const Text('饼干'),
       ),
       body: ResponsivePageBody(
