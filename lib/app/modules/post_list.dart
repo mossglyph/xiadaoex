@@ -2839,7 +2839,7 @@ class _PostListViewState extends State<PostListView>
     }
   }
 
-  /// 首次启动选择字体：默认系统默认字体，可改用内置思源黑体。
+  /// 首次启动选择字体：默认系统字体，可改用内置思源黑体。
   Future<void> _showFontChoiceDialog() async {
     if (!mounted || !SettingsService.needsFontChoice) {
       return;
@@ -2851,22 +2851,34 @@ class _PostListViewState extends State<PostListView>
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
           title: const Text('选择字体'),
-          content: RadioGroup<bool>(
-            groupValue: useBuiltinFont,
-            onChanged: (value) =>
-                setState(() => useBuiltinFont = value ?? false),
-            child: const Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                RadioListTile<bool>(
-                  title: Text('默认字体'),
-                  value: false,
-                ),
-                RadioListTile<bool>(
-                  title: Text('内置字体'),
-                  value: true,
-                ),
-              ],
+          titlePadding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+          contentPadding: const EdgeInsets.fromLTRB(12, 0, 20, 0),
+          actionsPadding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+          content: SizedBox(
+            width: 200,
+            child: RadioGroup<bool>(
+              groupValue: useBuiltinFont,
+              onChanged: (value) =>
+                  setState(() => useBuiltinFont = value ?? false),
+              child: const Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  RadioListTile<bool>(
+                    title: Text('系统字体'),
+                    value: false,
+                    dense: true,
+                    visualDensity: VisualDensity.compact,
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                  RadioListTile<bool>(
+                    title: Text('内置字体'),
+                    value: true,
+                    dense: true,
+                    visualDensity: VisualDensity.compact,
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ],
+              ),
             ),
           ),
           actions: [
