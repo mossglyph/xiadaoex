@@ -1,175 +1,33 @@
-import 'dart:ui';
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_colorpicker/flutter_colorpicker.dart';
+import 'package:flutter_drawing_board/flutter_drawing_board.dart';
 import 'package:get/get.dart';
-import 'package:image_painter/image_painter.dart';
 
 import '../utils/image.dart';
+import '../utils/responsive.dart';
 import '../utils/toast.dart';
 import '../widgets/color.dart';
 import '../widgets/dialog.dart';
 import '../widgets/image.dart';
-
-class _Text implements TextDelegate {
-  @override
-  String get arrow => '箭头';
-
-  @override
-  String get changeBrushSize => '大小';
-
-  @override
-  String get changeColor => '颜色';
-
-  @override
-  String get changeMode => '模式';
-
-  @override
-  String get circle => '圆圈';
-
-  @override
-  String get clearAllProgress => '清除全部涂鸦';
-
-  @override
-  String get dashLine => '虚线';
-
-  @override
-  String get done => '完成';
-
-  @override
-  String get drawing => '笔刷';
-
-  @override
-  String get line => '直线';
-
-  @override
-  String get noneZoom => '缩放';
-
-  @override
-  String get rectangle => '四边形';
-
-  @override
-  String get text => '文字';
-
-  @override
-  String get undo => '撤回';
-
-  @override
-  String get fill => '填充';
-
-  const _Text();
-}
-
-class _SaveImage extends StatelessWidget {
-  final VoidCallback saveImage;
-
-  // ignore: unused_element
-  const _SaveImage({required this.saveImage});
-
-  @override
-  Widget build(BuildContext context) => IconButton(
-        onPressed: saveImage,
-        icon: const Icon(Icons.save),
-      );
-}
-
-class _Confirm extends StatelessWidget {
-  /// 导出涂鸦，返回图片数据
-  final AsyncValueGetter<Uint8List?> exportImage;
-
-  // ignore: unused_element
-  const _Confirm({required this.exportImage});
-
-  @override
-  Widget build(BuildContext context) => IconButton(
-        onPressed: () async {
-          final data = await exportImage();
-          if (data != null) {
-            Get.back<Uint8List>(result: data);
-          } else {
-            showToast('导出图片数据失败');
-          }
-        },
-        icon: const Icon(Icons.check),
-      );
-}
-
-typedef _BuildPainter = Widget Function(Uint8List image);
-
-class _Canvas extends StatefulWidget {
-  final BoxConstraints constraints;
-
-  final _BuildPainter painter;
-
-  // ignore: unused_element
-  const _Canvas({required this.constraints, required this.painter});
-
-  @override
-  State<_Canvas> createState() => _CanvasState();
-}
-
-class _CanvasState extends State<_Canvas> {
-  late Future<Uint8List> _paint;
-
-  void _setPaint() => _paint = Future(() async {
-        debugPrint(
-            'blank image size: ${widget.constraints.maxWidth} ${widget.constraints.maxHeight - 52}');
-
-        final recorder = PictureRecorder();
-        final canvas = Canvas(recorder);
-        canvas.drawPaint(Paint()..color = Colors.white);
-        final image = await recorder.endRecording().toImage(
-            widget.constraints.maxWidth.floor(),
-            widget.constraints.maxHeight.floor() - 52);
-        final data = await image.toByteData(format: ImageByteFormat.png);
-
-        return data!.buffer.asUint8List();
-      });
-
-  @override
-  void initState() {
-    super.initState();
-
-    _setPaint();
-  }
-
-  @override
-  void didUpdateWidget(covariant _Canvas oldWidget) {
-    super.didUpdateWidget(oldWidget);
-
-    if (widget.constraints != oldWidget.constraints) {
-      _setPaint();
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => FutureBuilder<Uint8List>(
-        future: _paint,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.done &&
-              snapshot.hasError) {
-            showToast('加载空白图片出错：${snapshot.error!}');
-          }
-
-          if (snapshot.connectionState == ConnectionState.done &&
-              snapshot.hasData) {
-            return widget.painter(snapshot.data!);
-          }
-
-          return const SizedBox.shrink();
-        },
-      );
-}
 
 class PaintController extends GetxController {
   final Rxn<Uint8List> image;
 
   final bool canReturnImageData;
 
-  late GlobalKey<ImagePainterState> _painterKey;
+  final DrawingController drawingController = DrawingController();
 
   PaintController([Uint8List? image, this.canReturnImageData = true])
       : image = Rxn(image);
+
+  @override
+  void onClose() {
+    drawingController.dispose();
+    super.onClose();
+  }
 }
 
 class PaintBinding implements Bindings {
@@ -186,9 +44,9 @@ class PaintView extends GetView<PaintController> {
 
   Future<Uint8List?> _exportImage() async {
     showToast('正在生成涂鸦');
-
-    return await controller._painterKey.currentState?.widget.controller
-        .exportImage();
+    final data = await controller.drawingController
+        .getImageData(format: ui.ImageByteFormat.png);
+    return data?.buffer.asUint8List();
   }
 
   Future<void> _saveImage() async {
@@ -200,16 +58,104 @@ class PaintView extends GetView<PaintController> {
     }
   }
 
-  Widget _painter(Uint8List image) => ImagePainter.memory(image,
-      key: controller._painterKey,
-      controller: ImagePainterController(),
-      textDelegate: const _Text());
+  void _pickColor(BuildContext context) {
+    Color? picked;
+    Get.dialog(
+      ConfirmCancelDialog(
+        contentWidget: HueRingPicker(
+          pickerColor: controller.drawingController.drawConfig.value.color,
+          onColorChanged: (value) => picked = value,
+          enableAlpha: true,
+          displayThumbColor: true,
+        ),
+        onConfirm: () {
+          if (picked != null) {
+            controller.drawingController.setStyle(color: picked);
+          }
+          Get.back();
+        },
+        onCancel: Get.back,
+      ),
+    );
+  }
 
-  Widget _imagePainter() => _painter(controller.image.value!);
+  Widget _board() => Obx(
+        () => DrawingBoard(
+          controller: controller.drawingController,
+          background: controller.image.value != null
+              ? Image.memory(controller.image.value!, fit: BoxFit.contain)
+              : Container(color: Colors.white),
+        ),
+      );
 
-  Widget _blankPainter() => LayoutBuilder(
-      builder: (context, constraints) =>
-          _Canvas(constraints: constraints, painter: _painter));
+  List<Widget> _tools(BuildContext context) => [
+        DefaultToolItem.pen(),
+        DefaultToolItem.brush(),
+        DefaultToolItem.straightLine(),
+        DefaultToolItem.rectangle(),
+        DefaultToolItem.circle(),
+        DefaultToolItem.eraser(),
+        DefaultActionItem(
+          childBuilder: (context, drawingController) => ValueListenableBuilder(
+            valueListenable: drawingController.drawConfig,
+            builder: (context, config, child) => Icon(
+              Icons.color_lens,
+              color: config.color,
+            ),
+          ),
+          onTap: (_) => _pickColor(context),
+        ),
+      ];
+
+  List<Widget> _actions() => [
+        DefaultActionItem.slider(),
+        DefaultActionItem.undo(),
+        DefaultActionItem.redo(),
+        DefaultActionItem.turn(),
+        DefaultActionItem.clear(),
+      ];
+
+  /// Responsive 工具栏：宽屏右侧竖排，窄屏底部横排换行。
+  Widget _body(BuildContext context) {
+    final isWide = AppResponsive.isWide(context);
+    final drawingController = controller.drawingController;
+    if (isWide) {
+      return Row(
+        children: [
+          Expanded(child: _board()),
+          SizedBox(
+            width: 64,
+            child: SingleChildScrollView(
+              child: Column(
+                children: [
+                  DrawingBar(
+                    controller: drawingController,
+                    style: const VerticalToolsBarStyle(spacing: 4),
+                    tools: _tools(context),
+                  ),
+                  DrawingBar(
+                    controller: drawingController,
+                    style: const VerticalToolsBarStyle(spacing: 4),
+                    tools: _actions(),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+    return Column(
+      children: [
+        Expanded(child: _board()),
+        DrawingBar(
+          controller: drawingController,
+          style: const WrapToolsBarStyle(spacing: 4, runSpacing: 4),
+          tools: [..._tools(context), ..._actions()],
+        ),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) => PopScope(
@@ -219,7 +165,7 @@ class PaintView extends GetView<PaintController> {
             return;
           }
 
-          if (controller._painterKey.currentState?.isEdited ?? false) {
+          if (controller.drawingController.canUndo()) {
             final result = await Get.dialog(ApplyImageDialog(
               onApply: controller.canReturnImageData
                   ? () async {
@@ -257,22 +203,27 @@ class PaintView extends GetView<PaintController> {
               actions: [
                 PickImageBytes(onPickImage: (picked) {
                   controller.image.value = picked.bytes;
+                  controller.drawingController.clear();
                 }),
-                _SaveImage(saveImage: _saveImage),
+                IconButton(
+                  onPressed: _saveImage,
+                  icon: const Icon(Icons.save),
+                ),
                 if (controller.canReturnImageData)
-                  _Confirm(exportImage: _exportImage),
+                  IconButton(
+                    onPressed: () async {
+                      final data = await _exportImage();
+                      if (data != null) {
+                        Get.back<Uint8List>(result: data);
+                      } else {
+                        showToast('导出图片数据失败');
+                      }
+                    },
+                    icon: const Icon(Icons.check),
+                  ),
               ],
             ),
-            body: Obx(
-              () {
-                // 为了可以读取图片
-                controller._painterKey = GlobalKey<ImagePainterState>();
-
-                return controller.image.value != null
-                    ? _imagePainter()
-                    : _blankPainter();
-              },
-            ),
+            body: _body(context),
           ),
         ),
       );

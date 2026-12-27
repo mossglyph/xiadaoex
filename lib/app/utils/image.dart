@@ -206,6 +206,38 @@ class ImageConfig {
       mirror: mirror);
 }
 
+/// 发图大小上限 2MB，超过自动压缩。
+const int maxImageBytes = 2 * 1024 * 1024;
+
+Uint8List _compressToLimit((Uint8List, ImageType) data) {
+  final (imageData, imageType) = data;
+  var image = _getImageFromData(imageData, imageType);
+  // 透明底转白底，避免转 JPEG 后变黑
+  if (image.hasAlpha) {
+    final background = img.Image(
+        width: image.width, height: image.height, numChannels: 3);
+    img.fill(background, color: img.ColorRgb8(255, 255, 255));
+    image = img.compositeImage(background, image);
+  }
+  for (final quality in [85, 70, 55, 40]) {
+    final encoded = img.encodeJpg(image, quality: quality);
+    if (encoded.lengthInBytes <= maxImageBytes) {
+      return encoded;
+    }
+  }
+  // 降质量还超就逐步缩小尺寸
+  while (image.width > 320 && image.height > 320) {
+    image = img.copyResize(image,
+        width: (image.width * 0.8).floor(),
+        height: (image.height * 0.8).floor());
+    final encoded = img.encodeJpg(image, quality: 70);
+    if (encoded.lengthInBytes <= maxImageBytes) {
+      return encoded;
+    }
+  }
+  return img.encodeJpg(image, quality: 40);
+}
+
 Future<Image> getImage(Uint8List imageData, [ImageConfig? config]) async {
   final time = filenameFromTime();
   final mimeType = lookupMimeType(time, headerBytes: imageData);
@@ -220,6 +252,13 @@ Future<Image> getImage(Uint8List imageData, [ImageConfig? config]) async {
           imageData =
               await compute(_dartCompressImage, (imageData, imageType, config));
         }
+      }
+
+      // 超过 2MB 自动压缩到限制内
+      if (imageType != ImageType.gif &&
+          imageData.lengthInBytes > maxImageBytes) {
+        imageData = await compute(_compressToLimit, (imageData, imageType));
+        return Image('$time.jpg', imageData, ImageType.jpeg);
       }
 
       return Image('$time.${imageType.extension()}', imageData, imageType);
