@@ -36,15 +36,23 @@ Future<void> getDatabasePath() async {
 /// 图片文件夹名字
 const String pictureDirectoryName = 'pictures';
 
+/// 安卓默认图片保存文件夹（公共相册目录，文件管理器可直接打开）
+const String androidDefaultSaveImagePath = '/storage/emulated/0/Pictures/xdnmb';
+
 /// 获取默认图片保存文件夹
 Future<void> getDefaultSaveImagePath() async {
+  // 旧版本安卓默认是应用私有目录（Android/data/.../files/Pictures/xdnmb），
+  // 文件管理器默认打不开，迁移到公共相册目录。
+  if (GetPlatform.isAndroid &&
+      ImageService.savePath != null &&
+      ImageService.savePath!.contains('/Android/data/') &&
+      ImageService.savePath!.endsWith('/Pictures/$directoryName')) {
+    ImageService.savePath = androidDefaultSaveImagePath;
+  }
   if (ImageService.savePath == null &&
       !(GetPlatform.isIOS || GetPlatform.isMacOS)) {
     if (GetPlatform.isAndroid) {
-      final picturesPath = (await getExternalStorageDirectories(
-              type: StorageDirectory.pictures))![0]
-          .path;
-      ImageService.savePath = join(picturesPath, directoryName);
+      ImageService.savePath = androidDefaultSaveImagePath;
     } else if (GetPlatform.isLinux) {
       final picturesPath = getUserDirectory('PICTURES')?.path ??
           join(Platform.environment['HOME']!, 'Pictures');
@@ -64,9 +72,13 @@ Future<void> getDefaultSaveImagePath() async {
         : join(directory.path, pictureDirectoryName);
   }
 
-  final directory = Directory(ImageService.savePath!);
-  if (!await directory.exists()) {
-    await directory.create(recursive: true);
+  // 安卓公共相册目录由 MediaStore 写入时自动创建，直接建目录会被系统拒绝。
+  if (!(GetPlatform.isAndroid &&
+      ImageService.savePath == androidDefaultSaveImagePath)) {
+    final directory = Directory(ImageService.savePath!);
+    if (!await directory.exists()) {
+      await directory.create(recursive: true);
+    }
   }
 }
 
