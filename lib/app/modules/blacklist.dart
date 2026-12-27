@@ -305,7 +305,10 @@ class BlacklistView extends StatefulWidget {
 
   static const int _userIndex = 2;
 
-  const BlacklistView({super.key});
+  /// 宽屏设置主从分栏中嵌入右侧时为 true，不显示返回按钮。
+  final bool embedded;
+
+  const BlacklistView({super.key, this.embedded = false});
 
   @override
   State<BlacklistView> createState() => _BlacklistViewState();
@@ -344,6 +347,7 @@ class _BlacklistViewState extends State<BlacklistView> {
   Widget build(BuildContext context) => Obx(
         () => Scaffold(
           appBar: AppBar(
+            automaticallyImplyLeading: !widget.embedded,
             title: _AppBarTitle(index: _index.value),
             actions: [
               _AppBarPopupMenuButton(index: _index.value, refresh: _refresh),

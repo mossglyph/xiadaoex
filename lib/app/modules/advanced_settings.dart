@@ -322,18 +322,28 @@ class _ShowGuide extends StatelessWidget {
 }
 
 class AdvancedSettingsView extends StatelessWidget {
-  const AdvancedSettingsView({super.key});
+  /// 宽屏设置主从分栏中嵌入右侧时为 true，不显示返回按钮。
+  final bool embedded;
+
+  /// 嵌入时点「网络设置」的回调（切换右侧详情），为空时走路由跳转。
+  final VoidCallback? onOpenNetworkSettings;
+
+  const AdvancedSettingsView(
+      {super.key, this.embedded = false, this.onOpenNetworkSettings});
 
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
+          automaticallyImplyLeading: !embedded,
           title: const Text('高级设置'),
         ),
         body: ResponsivePageBody(
           child: ListView(
             children: [
-              const ListTile(
-                  title: Text('网络设置'), onTap: AppRoutes.toNetworkSettings),
+              ListTile(
+                  title: const Text('网络设置'),
+                  onTap: onOpenNetworkSettings ??
+                      AppRoutes.toNetworkSettings),
               if (!kIsWeb &&
                   !(GetPlatform.isIOS || GetPlatform.isMacOS) &&
                   ImageService.to.hasStoragePermission)

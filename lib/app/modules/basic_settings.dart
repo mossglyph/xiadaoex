@@ -361,11 +361,16 @@ class _UseHtmlFeed extends StatelessWidget {
 }
 
 class BasicSettingsView extends StatelessWidget {
-  const BasicSettingsView({super.key});
+  /// 宽屏设置主从分栏中嵌入右侧时为 true，不显示返回按钮。
+  final bool embedded;
+
+  const BasicSettingsView({super.key, this.embedded = false});
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('基本设置')),
+        appBar: AppBar(
+            automaticallyImplyLeading: !embedded,
+            title: const Text('基本设置')),
         body: ResponsivePageBody(
           child: ListView(
             children: const [

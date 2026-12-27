@@ -459,11 +459,16 @@ class _ShowLatestPostTimeInFeed extends StatelessWidget {
 }
 
 class BasicUISettingsView extends StatelessWidget {
-  const BasicUISettingsView({super.key});
+  /// 宽屏设置主从分栏中嵌入右侧时为 true，不显示返回按钮。
+  final bool embedded;
+
+  const BasicUISettingsView({super.key, this.embedded = false});
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('界面基本设置')),
+        appBar: AppBar(
+            automaticallyImplyLeading: !embedded,
+            title: const Text('界面基本设置')),
         body: ResponsivePageBody(
           child: ListView(
             children: [

@@ -261,11 +261,15 @@ class PostFontSettingsView extends GetView<PostFontSettingsController> {
 >请不要使用任何对于性别的转进及引战语句，我们不关心您的性别。同样的，请就事论事，我们只在意事件本身是否弱智。<br>
 >正常说话便可，在此您会丢失除了您所叙述内容外的任何属性，见字（内容）如见人，建议您在熟悉氛围前放弃任何互联网的影响''');
 
-  const PostFontSettingsView({super.key});
+  /// 宽屏设置主从分栏中嵌入右侧时为 true，不显示返回按钮。
+  final bool embedded;
+
+  const PostFontSettingsView({super.key, this.embedded = false});
 
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(
+          automaticallyImplyLeading: !embedded,
           title: const Text('串字体设置'),
           actions: [_Confirm(controller)],
         ),
