@@ -20,25 +20,22 @@ abstract class Urls {
   static const String appSource = 'https://github.com/mossglyph/xiadaoex';
 
   static const String appLatestVersion =
-      'https://nmb.ovear.info/orzogc/version.json';
-
-  static const String appUpdateMessage =
-      'https://nmb.ovear.info/orzogc/message.json';
+      'https://api.github.com/repos/mossglyph/xiadaoex/releases/latest';
 
   static const String appLatestRelease =
-      'https://github.com/orzogc/xdnmb/releases/latest';
+      'https://github.com/mossglyph/xiadaoex/releases/latest';
 
   static const String appArmeabiv7aApk =
-      'https://nmb.ovear.info/orzogc/xdnmb-latest-armeabi-v7a.apk';
+      'https://github.com/mossglyph/xiadaoex/releases/latest';
 
   static const String appArm64Apk =
-      'https://nmb.ovear.info/orzogc/xdnmb-latest-arm64-v8a.apk';
+      'https://github.com/mossglyph/xiadaoex/releases/latest';
 
   static const String appX8664Apk =
-      'https://nmb.ovear.info/orzogc/xdnmb-latest-x86_64.apk';
+      'https://github.com/mossglyph/xiadaoex/releases/latest';
 
   static const String appFullApk =
-      'https://nmb.ovear.info/orzogc/xdnmb-latest-full.apk';
+      'https://github.com/mossglyph/xiadaoex/releases/latest';
 
   static String? forumUrl(
       {required int forumId, bool isTimeline = false, int? page}) {

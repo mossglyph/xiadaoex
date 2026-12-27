@@ -29,9 +29,18 @@ class CheckAppVersionService extends GetxService {
       try {
         final response =
             await XdnmbHttpClient().get(Uri.parse(Urls.appLatestVersion));
+        if (response.statusCode == 404) {
+          // 仓库还没有正式 Release，视为没有新版本，不报错。
+          _latestVersion = null;
+          debugPrint('仓库暂无正式 Release，跳过更新检查');
+          return;
+        }
         final Map<String, dynamic> data =
             json.decode(utf8.decode(response.bodyBytes));
-        _latestVersion = data['version'];
+        final tag = (data['tag_name'] as String?) ?? '';
+        _latestVersion =
+            tag.replaceFirst(RegExp(r'^v'), '').split('+').first;
+        _updateMessage = data['body'] as String?;
         debugPrint('成功获取应用最新版本：$_latestVersion');
       } catch (e) {
         showToast('获取应用最新版本出错：$e');
@@ -59,17 +68,6 @@ class CheckAppVersionService extends GetxService {
 
       try {
         if (await _hasNewVersion()) {
-          debugPrint('开始获取版本更新信息');
-          final response =
-              await XdnmbHttpClient().get(Uri.parse(Urls.appUpdateMessage));
-          final List<dynamic> list =
-              json.decode(utf8.decode(response.bodyBytes));
-          for (final Map<String, dynamic> data in list) {
-            if (data['version'] == _latestVersion) {
-              _updateMessage = data['message'];
-            }
-          }
-
           final updateUrl = resolvePlatformUpdateUrl();
           if (updateUrl != null) {
             _showUpdateDialog(updateUrl);
