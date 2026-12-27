@@ -105,15 +105,17 @@ jobs:
       - name: Build APK and AAB
         run: |
           flutter pub get
-          flutter build apk --release --build-name="$VERSION_NAME" --build-number="$VERSION_CODE"
+          flutter build apk --release --split-per-abi --build-name="$VERSION_NAME" --build-number="$VERSION_CODE"
           flutter build appbundle --release --build-name="$VERSION_NAME" --build-number="$VERSION_CODE"
       - name: Collect artifacts
         run: |
           mkdir -p dist
-          cp build/app/outputs/flutter-apk/app-release.apk "dist/${APP_NAME}-${APP_VERSION}-android.apk"
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "dist/${APP_NAME}-${APP_VERSION}-android-arm64.apk"
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "dist/${APP_NAME}-${APP_VERSION}-android-arm32.apk"
+          cp build/app/outputs/flutter-apk/app-x86_64-release.apk "dist/${APP_NAME}-${APP_VERSION}-android-x86_64.apk"
           cp build/app/outputs/bundle/release/app-release.aab "dist/${APP_NAME}-${APP_VERSION}-android.aab"
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
-          "$APKSIGNER" verify --print-certs "dist/${APP_NAME}-${APP_VERSION}-android.apk" > dist/signing-info.txt 2>&1 || true
+          "$APKSIGNER" verify --print-certs "dist/${APP_NAME}-${APP_VERSION}-android-arm64.apk" > dist/signing-info.txt 2>&1 || true
           (cd dist && sha256sum *.apk *.aab > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
