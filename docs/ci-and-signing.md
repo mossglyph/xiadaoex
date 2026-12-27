@@ -2,15 +2,24 @@
 
 ## 触发方式
 
-- 代码合并进 `main`（或 `master`）并推送到 GitHub 后，`.github/workflows/build.yml`
-  自动在 GitHub 的机器上编译全部六个平台：Android、Windows、Linux、Web、macOS、iOS。
+- 分支规则见项目根目录 `AGENTS.md`：`feat/`、`fix/` 等分支只能合并到 `dev`；
+  `main` 加锁，**只能由 `dev` 合并进来**（PR 来源不是 `dev` 会被自动检查拦下，
+  直接推送/强推/删除也被分支保护禁止，管理员也不例外）。
+- `dev` 一合并进 `main`，`.github/workflows/build.yml` 自动在 GitHub 的机器上
+  编译全部六个平台：Android、Windows、Linux、Web、macOS、iOS，
+  并把**小版本（第三位）+1**：例如 `0.5.2+13` 出 `0.5.3+14`，下次 `0.5.4+15`。
+  main 锁着不能回写版本号，所以版本号用 tag 记账：六平台全部编译成功后
+  自动打 `v0.5.3+14` 这样的 tag，下次合并在此基础上再 +1。
+  想手动跳版本（如 0.6.0）就在 `dev` 里改 `pubspec.yaml`，
+  CI 发现 pubspec 版本比最新 tag 新时以 pubspec 为准，不再额外 +1。
 - 也可以在 GitHub 仓库的 Actions 页手动点 `Build all platforms` → `Run workflow`
-  先在 `develop` 分支试跑，确认没问题再合并。
+  先在 `dev` 分支试跑；手动试跑用 pubspec 原版本号，不消耗发布版本、不打 tag。
 - 每个平台的产物在该次运行页面底部的 Artifacts 里下载，保留 30 天。
   产物名形如 `xiadaoex-0.5.2-13-android`，内含安装包、`SHA256SUMS.txt` 校验和，
   Android 还附 `signing-info.txt`（实际签名证书信息）。
 
-日常流程：`develop` 上开发 → 提 PR 合并进 `main` → 自动编译出包。
+日常流程：从 `dev` 拉 `feat/`/`fix/` 分支开发 → PR 合并回 `dev` 并删分支 →
+发布时 `dev` PR 合并进 `main` → 自动编译出包、小版本 +1、打 tag。
 
 ## 签名现状（重要）
 
@@ -115,6 +124,7 @@ gpg --armor --export <你的邮箱>               # 公钥，公开给用户验�
 
 ## 改版本 / 改 Flutter 版本
 
-- App 版本号改 `pubspec.yaml` 的 `version:`，产物名自动跟着变。
+- 发布版本号自动递增（小版本 +1），不用手改；只有想跳大/次版本时才在
+  `dev` 里改 `pubspec.yaml` 的 `version:`。产物名自动跟着实际版本变。
 - CI 用的 Flutter 版本固定在 workflow 顶部的 `FLUTTER_VERSION`，
   和本地开发版本保持一致，升级时两边一起改。
