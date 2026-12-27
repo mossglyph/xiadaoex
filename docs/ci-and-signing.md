@@ -12,8 +12,11 @@
   自动打 `v0.0.1+1` 这样的 tag，下次合并在此基础上再 +1。
   想手动跳版本（如 0.1.0）就在 `dev` 里改 `pubspec.yaml`，
   CI 发现 pubspec 版本比最新 tag 新时以 pubspec 为准，不再额外 +1。
-- 也可以在 GitHub 仓库的 Actions 页手动点 `Build all platforms` → `Run workflow`
-  先在 `dev` 分支试跑；手动试跑用 pubspec 原版本号，不消耗发布版本、不打 tag。
+- `dev` → `main` 的发布 PR 会先自动编译六个平台做合并前验证
+  （用即将发布的版本号，但不打 tag）；验证通过再合并，合并后正式编译并打 tag。
+  合并进 `dev` 的普通 PR 只跑分支规则检查，不编译。
+- 流水线文件进 `main` 后，也可以在 Actions 页手动点 `Run workflow` 试跑；
+  手动试跑用 pubspec 原版本号，不消耗发布版本、不打 tag。
 - 每个平台的产物在该次运行页面底部的 Artifacts 里下载，保留 30 天。
   产物名形如 `xiadaoex-0.0.1-1-android`，内含安装包、`SHA256SUMS.txt` 校验和，
   Android 还附 `signing-info.txt`（实际签名证书信息）。

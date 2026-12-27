@@ -11,6 +11,8 @@
 # locked, so CI never
 # commits the bumped version back; instead a successful release build is
 # tagged v<version>+<code> and the next release bumps from that tag.
+# Only v<version>+<code> tags count; old upstream tags (v0.5.1 etc.)
+# from before the version reset are ignored.
 # If pubspec.yaml was manually bumped past the latest tag (e.g. a minor
 # bump to 0.6.0 on dev), the pubspec version is used as-is.
 # Manual workflow_dispatch runs (test builds on dev) use the pubspec
@@ -26,13 +28,19 @@ IS_RELEASE=false
 if [ "${GITHUB_EVENT_NAME:-}" = "push" ] && [ "${GITHUB_REF_NAME:-}" = "main" ]; then
   IS_RELEASE=true
 fi
+# A dev -> main release PR previews the upcoming release version
+# (same computation, but IS_RELEASE stays false so nothing is tagged).
+COMPUTE_RELEASE="$IS_RELEASE"
+if [ "${GITHUB_EVENT_NAME:-}" = "pull_request" ] && [ "${GITHUB_BASE_REF:-}" = "main" ]; then
+  COMPUTE_RELEASE=true
+fi
 
-if [ "$IS_RELEASE" != "true" ]; then
+if [ "$COMPUTE_RELEASE" != "true" ]; then
   VERSION_NAME="$PUB_NAME"
   VERSION_CODE="$PUB_CODE"
 else
   git fetch --tags --quiet origin 2>/dev/null || true
-  LATEST_TAG="$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1 || true)"
+  LATEST_TAG="$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*+*' --sort=-v:refname | head -n 1 || true)"
 
   if [ -z "$LATEST_TAG" ]; then
     # First release ever: pubspec version is the release version as-is
