@@ -280,26 +280,6 @@ class _FixedImageDisposeRatio extends StatelessWidget {
   }
 }
 
-class _FixMissingFont extends StatelessWidget {
-  // ignore: unused_element
-  const _FixMissingFont();
-
-  @override
-  Widget build(BuildContext context) {
-    final settings = SettingsService.to;
-
-    return ListenBuilder(
-      listenable: settings.fixMissingFontListenable,
-      builder: (context, child) => SwitchListTile(
-        title: const Text('使用内置思源黑体'),
-        subtitle: const Text('默认启用完整 CJK 思源黑体与颜文字回退字体，关闭则使用系统默认字体，更改后需要重启应用'),
-        value: settings.fixMissingFont,
-        onChanged: (value) => settings.fixMissingFont = value,
-      ),
-    );
-  }
-}
-
 class _ShowGuide extends StatelessWidget {
   // ignore: unused_element
   const _ShowGuide();
@@ -359,7 +339,6 @@ class AdvancedSettingsView extends StatelessWidget {
               const _MaxPagesEachTab(),
               const _ImageDisposeDistance(),
               const _FixedImageDisposeRatio(),
-              const _FixMissingFont(),
               const _ShowGuide(),
             ],
           ),

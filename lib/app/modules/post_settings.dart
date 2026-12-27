@@ -8,6 +8,7 @@ import '../utils/extensions.dart';
 import '../utils/responsive.dart';
 import '../utils/theme.dart';
 import '../widgets/dialog.dart';
+import '../widgets/listenable.dart';
 import '../widgets/post.dart';
 import '../widgets/scroll.dart';
 
@@ -44,6 +45,49 @@ class _Confirm extends StatelessWidget {
         },
         icon: const Icon(Icons.check),
       );
+}
+
+/// 字体二选一：系统字体 / 内置字体（思源黑体），与首次启动弹窗同一选项。
+class _FontChoice extends StatelessWidget {
+  // ignore: unused_element
+  const _FontChoice();
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = SettingsService.to;
+
+    return ListenBuilder(
+      listenable: settings.fixMissingFontListenable,
+      builder: (context, child) => RadioGroup<bool>(
+        groupValue: settings.fixMissingFont,
+        onChanged: (value) async {
+          if (value == null) {
+            return;
+          }
+          await settings.saveFontChoice(value);
+          AppTheme.updatePostTextStyles();
+          Get.forceAppUpdate();
+        },
+        child: const Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            RadioListTile<bool>(
+              title: Text('系统字体'),
+              value: false,
+              dense: true,
+              visualDensity: VisualDensity.compact,
+            ),
+            RadioListTile<bool>(
+              title: Text('内置字体'),
+              value: true,
+              dense: true,
+              visualDensity: VisualDensity.compact,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _Restore extends StatelessWidget {
@@ -322,6 +366,7 @@ class PostFontSettingsView extends GetView<PostFontSettingsController> {
                   child: ListView(
                     controller: controller._scrollController,
                     children: [
+                      const _FontChoice(),
                       _Restore(controller),
                       _FontSize(
                         text: '串首字体大小',
