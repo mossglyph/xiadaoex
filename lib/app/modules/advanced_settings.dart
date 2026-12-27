@@ -1,4 +1,3 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
@@ -6,6 +5,7 @@ import 'package:get/get.dart';
 import '../data/services/image.dart';
 import '../data/services/settings.dart';
 import '../routes/routes.dart';
+import '../utils/file_picker_os.dart';
 import '../utils/image.dart';
 import '../utils/responsive.dart';
 import '../utils/toast.dart';
@@ -29,8 +29,7 @@ class _SaveImagePath extends StatelessWidget {
             : null,
         onTap: () async {
           try {
-            // ignore: deprecated_member_use
-            final path = await FilePicker.getDirectoryPath(
+            final path = await getDirectoryPathOsFirst(
               // autocorrect: false
               dialogTitle: 'X岛',
               // autocorrect: true
