@@ -97,6 +97,6 @@ flutter build web           # Web（H5）
 
 ## 致谢与许可
 
-- 感谢原版霞岛作者 [orzogc](https://github.com/orzogc) 与贡献者们打下的基础。
+- 感谢原版霞岛作者 [orzogc](https://github.com/orzogc) 与贡献者们打下的基础，没有原版就没有霞岛EX。原仓库在这里：[orzogc/xdnmb](https://github.com/orzogc/xdnmb)，想使用原版或了解原版开发进展的朋友请前往原仓库，也请给原作者点个 Star 表示支持。
 - 本项目为非官方第三方客户端，与 X 岛官方无关。
 - 许可：[GNU AGPL-3.0](LICENSE)，与原版霞岛一致。
