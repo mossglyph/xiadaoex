@@ -1,7 +1,7 @@
 # Branch rules (see AGENTS.md): feat/fix/... branches merge into dev only;
 # main is locked and only dev may merge into it. Merging dev into main
-# builds every platform, bumps the patch version by 1 (0.5.2+13 ->
-# 0.5.3+14, see scripts/ci/compute_version.sh) and tags the release.
+# builds every platform, bumps the patch version by 1 (first release 0.0.1+1,
+# then 0.0.2+2, see scripts/ci/compute_version.sh) and tags the release.
 # Can also be started by hand from the Actions tab (workflow_dispatch),
 # e.g. to test on dev before merging; manual runs use the pubspec
 # version unchanged and never consume a release version.

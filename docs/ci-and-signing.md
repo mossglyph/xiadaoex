@@ -7,15 +7,15 @@
   直接推送/强推/删除也被分支保护禁止，管理员也不例外）。
 - `dev` 一合并进 `main`，`.github/workflows/build.yml` 自动在 GitHub 的机器上
   编译全部六个平台：Android、Windows、Linux、Web、macOS、iOS，
-  并把**小版本（第三位）+1**：例如 `0.5.2+13` 出 `0.5.3+14`，下次 `0.5.4+15`。
+  并把**小版本（第三位）+1**：首次发布出 `0.0.1+1`，下次 `0.0.2+2`，再下次 `0.0.3+3`。
   main 锁着不能回写版本号，所以版本号用 tag 记账：六平台全部编译成功后
-  自动打 `v0.5.3+14` 这样的 tag，下次合并在此基础上再 +1。
-  想手动跳版本（如 0.6.0）就在 `dev` 里改 `pubspec.yaml`，
+  自动打 `v0.0.1+1` 这样的 tag，下次合并在此基础上再 +1。
+  想手动跳版本（如 0.1.0）就在 `dev` 里改 `pubspec.yaml`，
   CI 发现 pubspec 版本比最新 tag 新时以 pubspec 为准，不再额外 +1。
 - 也可以在 GitHub 仓库的 Actions 页手动点 `Build all platforms` → `Run workflow`
   先在 `dev` 分支试跑；手动试跑用 pubspec 原版本号，不消耗发布版本、不打 tag。
 - 每个平台的产物在该次运行页面底部的 Artifacts 里下载，保留 30 天。
-  产物名形如 `xiadaoex-0.5.2-13-android`，内含安装包、`SHA256SUMS.txt` 校验和，
+  产物名形如 `xiadaoex-0.0.1-1-android`，内含安装包、`SHA256SUMS.txt` 校验和，
   Android 还附 `signing-info.txt`（实际签名证书信息）。
 
 日常流程：从 `dev` 拉 `feat/`/`fix/` 分支开发 → PR 合并回 `dev` 并删分支 →
