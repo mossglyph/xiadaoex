@@ -93,6 +93,9 @@ class SettingsService extends GetxService {
 
   static bool isFixMissingFont = true;
 
+  /// 首次启动尚未选择字体（系统默认 / 内置），需要弹窗让用户选。
+  static bool needsFontChoice = false;
+
   /// 当前设备是否为大屏设备（安卓/iOS 平板、折叠屏展开态、桌面端、宽屏 H5）
   static bool isLargeScreenDevice = false;
 
@@ -339,6 +342,14 @@ class SettingsService extends GetxService {
 
   set fixMissingFont(bool fixMissingFont) =>
       _settingsBox.put(Settings.fixMissingFont, fixMissingFont);
+
+  /// 保存首次启动的字体选择：true 为内置字体，false 为系统默认字体。
+  Future<void> saveFontChoice(bool useBuiltinFont) async {
+    await _settingsBox.put(Settings.fixMissingFont, useBuiltinFont);
+    await _settingsBox.put(Settings.fontChoiceMade, true);
+    isFixMissingFont = useBuiltinFont;
+    needsFontChoice = false;
+  }
 
   bool get rawShowGuide =>
       _settingsBox.get(Settings.showGuide, defaultValue: true);
@@ -932,6 +943,11 @@ class SettingsService extends GetxService {
         box.get(Settings.restoreForumPage, defaultValue: false);
     // 默认启用内置思源黑体（完整 CJK 支持）
     isFixMissingFont = box.get(Settings.fixMissingFont, defaultValue: true);
+    // 首次启动（引导还没看完）且从未选过字体时，弹窗让用户选字体；
+    // 老用户已看完引导则不弹，保持原有字体设置。
+    needsFontChoice = !box.containsKey(Settings.fontChoiceMade) &&
+        !box.containsKey(Settings.fixMissingFont) &&
+        (box.get(Settings.showGuide, defaultValue: true) as bool);
 
     XdnmbProxy.isWeb = kIsWeb;
     XdnmbProxy.proxyUrl =
