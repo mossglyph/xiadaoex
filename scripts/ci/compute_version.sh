@@ -7,7 +7,8 @@
 #   IS_RELEASE     true on a push to main, false otherwise
 #
 # Release rule: merging dev into main bumps the patch version by 1
-# (0.5.2+13 -> 0.5.3+14 -> 0.5.4+15 ...). main is locked, so CI never
+# (first release 0.0.1+1, then 0.0.2+2 -> 0.0.3+3 ...). main is
+# locked, so CI never
 # commits the bumped version back; instead a successful release build is
 # tagged v<version>+<code> and the next release bumps from that tag.
 # If pubspec.yaml was manually bumped past the latest tag (e.g. a minor
@@ -34,9 +35,11 @@ else
   LATEST_TAG="$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1 || true)"
 
   if [ -z "$LATEST_TAG" ]; then
+    # First release ever: pubspec version is the release version as-is
+    # (0.0.1+1), the +1 rule applies from the second release on.
     BASE_NAME="$PUB_NAME"
     BASE_CODE="$PUB_CODE"
-    MANUAL_BUMP=false
+    MANUAL_BUMP=true
   else
     TAG_VERSION="${LATEST_TAG#v}"
     TAG_NAME="${TAG_VERSION%%+*}"
