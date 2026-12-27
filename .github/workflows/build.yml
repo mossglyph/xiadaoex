@@ -1,6 +1,10 @@
-# Merge into main (or master) and push -> build every platform and upload
-# the artifacts. Can also be started by hand from the Actions tab
-# (workflow_dispatch), e.g. to test on develop before merging.
+# Branch rules (see AGENTS.md): feat/fix/... branches merge into dev only;
+# main is locked and only dev may merge into it. Merging dev into main
+# builds every platform, bumps the patch version by 1 (0.5.2+13 ->
+# 0.5.3+14, see scripts/ci/compute_version.sh) and tags the release.
+# Can also be started by hand from the Actions tab (workflow_dispatch),
+# e.g. to test on dev before merging; manual runs use the pubspec
+# version unchanged and never consume a release version.
 #
 # Signing: each platform signs for real when its secrets are configured
 # (see docs/ci-and-signing.md). Without secrets the build still succeeds
@@ -11,7 +15,9 @@ name: Build all platforms
 
 on:
   push:
-    branches: [main, master]
+    branches: [main]
+  pull_request:
+    branches: [main, dev]
   workflow_dispatch:
 
 permissions:
@@ -27,8 +33,35 @@ env:
   APP_NAME: xiadaoex
 
 jobs:
+  guard:
+    name: Branch rules guard
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Enforce branch rules
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$BASE_REF" = "main" ]; then
+            if [ "$HEAD_REF" != "dev" ]; then
+              echo "::error::main is locked: only dev may merge into main (this PR is from '$HEAD_REF'). Merge into dev first, then release dev -> main."
+              exit 1
+            fi
+            echo "OK: dev -> main release merge."
+          elif [ "$BASE_REF" = "dev" ]; then
+            case "$HEAD_REF" in
+              feat/*|fix/*|chore/*|build/*|refactor/*|docs/*|test/*|ci/*)
+                echo "OK: $HEAD_REF -> dev." ;;
+              *)
+                echo "::error::Only feat/fix/chore/build/refactor/docs/test/ci branches may merge into dev (this PR is from '$HEAD_REF')."
+                exit 1 ;;
+            esac
+          fi
+
   android:
     name: Android (APK + AAB)
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     env:
       ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -47,10 +80,8 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
-      - name: Read version
-        run: |
-          VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}' | tr '+' '-')
-          echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
+      - name: Compute version
+        run: bash scripts/ci/compute_version.sh
       - name: Configure Android signing
         run: |
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
@@ -70,8 +101,8 @@ jobs:
       - name: Build APK and AAB
         run: |
           flutter pub get
-          flutter build apk --release
-          flutter build appbundle --release
+          flutter build apk --release --build-name="$VERSION_NAME" --build-number="$VERSION_CODE"
+          flutter build appbundle --release --build-name="$VERSION_NAME" --build-number="$VERSION_CODE"
       - name: Collect artifacts
         run: |
           mkdir -p dist
@@ -89,6 +120,7 @@ jobs:
 
   windows:
     name: Windows (x64 zip)
+    if: github.event_name != 'pull_request'
     runs-on: windows-latest
     env:
       WINDOWS_CERT_BASE64: ${{ secrets.WINDOWS_CERT_BASE64 }}
@@ -100,16 +132,14 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
-      - name: Read version
-        shell: pwsh
-        run: |
-          $version = (Select-String -Path pubspec.yaml -Pattern '^version:\s*(\S+)').Matches[0].Groups[1].Value.Replace('+','-')
-          "APP_VERSION=$version" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Compute version
+        shell: bash
+        run: bash scripts/ci/compute_version.sh
       - name: Build Windows release
         shell: pwsh
         run: |
           flutter pub get
-          flutter build windows --release
+          flutter build windows --release --build-name="$env:VERSION_NAME" --build-number="$env:VERSION_CODE"
       - name: Sign executable (Authenticode)
         shell: pwsh
         run: |
@@ -144,6 +174,7 @@ jobs:
 
   linux:
     name: Linux (x64 tar.gz)
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     env:
       GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
@@ -159,14 +190,12 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
-      - name: Read version
-        run: |
-          VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}' | tr '+' '-')
-          echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
+      - name: Compute version
+        run: bash scripts/ci/compute_version.sh
       - name: Build Linux release
         run: |
           flutter pub get
-          flutter build linux --release
+          flutter build linux --release --build-name="$VERSION_NAME" --build-number="$VERSION_CODE"
       - name: Collect artifacts and sign checksum
         run: |
           mkdir -p dist
@@ -189,6 +218,7 @@ jobs:
 
   web:
     name: Web (zip)
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     env:
       GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
@@ -200,14 +230,12 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
-      - name: Read version
-        run: |
-          VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}' | tr '+' '-')
-          echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
+      - name: Compute version
+        run: bash scripts/ci/compute_version.sh
       - name: Build Web release
         run: |
           flutter pub get
-          flutter build web --release
+          flutter build web --release --build-name="$VERSION_NAME" --build-number="$VERSION_CODE"
       - name: Collect artifacts and sign checksum
         run: |
           mkdir -p dist
@@ -230,6 +258,7 @@ jobs:
 
   macos:
     name: macOS (app zip)
+    if: github.event_name != 'pull_request'
     runs-on: macos-latest
     env:
       MACOS_CERTIFICATE_BASE64: ${{ secrets.MACOS_CERTIFICATE_BASE64 }}
@@ -245,14 +274,12 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
-      - name: Read version
-        run: |
-          VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}' | tr '+' '-')
-          echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
+      - name: Compute version
+        run: bash scripts/ci/compute_version.sh
       - name: Build macOS release
         run: |
           flutter pub get
-          flutter build macos --release
+          flutter build macos --release --build-name="$VERSION_NAME" --build-number="$VERSION_CODE"
       - name: Sign and notarize app
         run: |
           APP=$(ls -d build/macos/Build/Products/Release/*.app | head -1)
@@ -293,6 +320,7 @@ jobs:
 
   ios:
     name: iOS (IPA or unsigned app)
+    if: github.event_name != 'pull_request'
     runs-on: macos-latest
     env:
       IOS_CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
@@ -307,10 +335,8 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
           cache: true
-      - name: Read version
-        run: |
-          VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}' | tr '+' '-')
-          echo "APP_VERSION=$VERSION" >> "$GITHUB_ENV"
+      - name: Compute version
+        run: bash scripts/ci/compute_version.sh
       - name: Build iOS
         run: |
           flutter pub get
@@ -341,11 +367,11 @@ jobs:
           </dict>
           </plist>
           EOF
-            flutter build ipa --release --export-options-plist="$RUNNER_TEMP/ExportOptions.plist"
+            flutter build ipa --release --build-name="$VERSION_NAME" --build-number="$VERSION_CODE" --export-options-plist="$RUNNER_TEMP/ExportOptions.plist"
             cp build/ios/ipa/*.ipa "dist/${APP_NAME}-${APP_VERSION}-ios.ipa"
             echo "iOS signing: ON (method=$METHOD, profile=$PROFILE_NAME)"
           else
-            flutter build ios --release --no-codesign
+            flutter build ios --release --no-codesign --build-name="$VERSION_NAME" --build-number="$VERSION_CODE"
             ditto -c -k --keepParent build/ios/iphoneos/Runner.app \
               "dist/${APP_NAME}-${APP_VERSION}-ios-unsigned-app.zip"
             echo "::warning::iOS signing secrets not set - artifact is an UNSIGNED .app, not an installable IPA. Needs an Apple Developer certificate + provisioning profile. See docs/ci-and-signing.md"
@@ -357,3 +383,33 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 30
+
+  tag-release:
+    name: Tag release version
+    if: github.event_name == 'push' && github.ref_name == 'main'
+    needs: [android, windows, linux, web, macos, ios]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Compute version
+        run: bash scripts/ci/compute_version.sh
+      - name: Create and push release tag
+        run: |
+          if git rev-parse "$RELEASE_TAG" > /dev/null 2>&1; then
+            EXISTING=$(git rev-list -n 1 "$RELEASE_TAG")
+            if [ "$EXISTING" = "$GITHUB_SHA" ]; then
+              echo "Tag $RELEASE_TAG already exists at this commit (re-run), nothing to do."
+              exit 0
+            fi
+            echo "::error::Tag $RELEASE_TAG already exists at $EXISTING, refusing to move it."
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$RELEASE_TAG" -m "Release $VERSION_NAME+$VERSION_CODE (dev merged into main)"
+          git push origin "$RELEASE_TAG"
+          echo "Tagged release $RELEASE_TAG at $GITHUB_SHA"
