@@ -19,6 +19,7 @@ import '../data/services/image.dart';
 import '../data/services/settings.dart';
 import '../data/services/tag.dart';
 import '../data/services/user.dart';
+import '../utils/file_picker_os.dart';
 import '../utils/backup.dart';
 import '../utils/history.dart';
 import '../utils/isar.dart';
@@ -152,8 +153,7 @@ class _BackupDialogState extends State<_BackupDialog> {
               }
               showToast('请选择备份文件的保存位置');
               // autocorrect: false
-              // ignore: deprecated_member_use
-              final path = await FilePicker.getDirectoryPath(dialogTitle: 'X岛');
+              final path = await getDirectoryPathOsFirst(dialogTitle: 'X岛');
               // autocorrect: true
               if (path != null) {
                 if (GetPlatform.isAndroid && path == '/') {
@@ -430,12 +430,10 @@ class _Restore extends StatelessWidget {
 
               try {
                 if (kIsWeb) {
-                  final file = await FilePicker.pickFile(
+                  final file = await pickFileOsFirst(
                     dialogTitle: '霞岛EX 网页端备份',
                     type: FileType.custom,
                     allowedExtensions: ['json'],
-                    windowsOptions: const WindowsOptions(lockParentWindow: true),
-                    linuxOptions: const LinuxOptions(lockParentWindow: true),
                   );
                   if (file != null) {
                     final bytes = await file.readAsBytes();
@@ -466,32 +464,25 @@ class _Restore extends StatelessWidget {
                   return;
                 }
 
-                final file = await FilePicker.pickFile(
+                final file = await pickFileOsFirst(
                   dialogTitle: 'xdnmb',
                   type: FileType.custom,
                   allowedExtensions: ['zip'],
-                  windowsOptions: const WindowsOptions(lockParentWindow: true),
-                  linuxOptions: const LinuxOptions(lockParentWindow: true),
                 );
 
                 if (file != null) {
-                  final path = file.path;
-                  if (path != null) {
-                    ExtractedBackupDir? backupDir;
-                    try {
-                      backupDir = await RestoreData.unzipBackupFile(path);
+                  ExtractedBackupDir? backupDir;
+                  try {
+                    backupDir = await RestoreData.unzipBackupFile(file.path);
 
-                      await Get.dialog(
-                          _RestoreDialog(backupDir: backupDir.path));
-                    } catch (e) {
-                      showToast('解压缩和恢复应用备份数据出现错误：$e');
+                    await Get.dialog(
+                        _RestoreDialog(backupDir: backupDir.path));
+                  } catch (e) {
+                    showToast('解压缩和恢复应用备份数据出现错误：$e');
 
-                      return;
-                    } finally {
-                      await backupDir?.dispose();
-                    }
-                  } else {
-                    showToast('无法获取应用备份数据具体路径');
+                    return;
+                  } finally {
+                    await backupDir?.dispose();
                   }
                 }
               } catch (e) {
