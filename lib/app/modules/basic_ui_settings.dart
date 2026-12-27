@@ -466,10 +466,11 @@ class BasicUISettingsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(
+        appBar: embedded ? null : AppBar(
             automaticallyImplyLeading: !embedded,
             title: const Text('界面基本设置')),
         body: ResponsivePageBody(
+          maxWidth: embedded ? double.infinity : 760.0,
           child: ListView(
             children: [
               const _WideLayoutSettings(),

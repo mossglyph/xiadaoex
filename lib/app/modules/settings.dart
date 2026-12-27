@@ -199,11 +199,8 @@ class _SettingsViewState extends State<SettingsView> {
         return const BackupView(embedded: true);
       default:
         return Scaffold(
-          appBar: AppBar(
-            automaticallyImplyLeading: false,
-            title: const Text('关于'),
-          ),
           body: ResponsivePageBody(
+            maxWidth: double.infinity,
             child: ListView(
               children: [
                 const _DarkMode(),

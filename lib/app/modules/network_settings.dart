@@ -166,13 +166,14 @@ class NetworkSettingsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(
+        appBar: embedded ? null : AppBar(
           automaticallyImplyLeading: !embedded,
           title: const Text('网络设置'),
         ),
         body: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 760.0),
+            constraints: BoxConstraints(
+                maxWidth: embedded ? double.infinity : 760.0),
             child: ListView(
               children: const [
                 _UseBackupApi(),

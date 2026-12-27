@@ -268,12 +268,13 @@ class PostFontSettingsView extends GetView<PostFontSettingsController> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(
+        appBar: embedded ? null : AppBar(
           automaticallyImplyLeading: !embedded,
           title: const Text('串字体设置'),
           actions: [_Confirm(controller)],
         ),
         body: ResponsivePageBody(
+          maxWidth: embedded ? double.infinity : 760.0,
           child: LayoutBuilder(
             builder: (context, constraints) => Column(
             children: [
