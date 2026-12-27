@@ -1,0 +1,8 @@
+[Desktop Entry]
+Name=霞岛EX
+Comment=X岛匿名版全平台客户端
+Exec=nmbxd
+Icon=nmbxd
+Type=Application
+Categories=Network;
+StartupWMClass=dev.mossglyph.nmbxd

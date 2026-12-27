@@ -125,7 +125,16 @@ flutter_launcher_icons:
   image_path_ios: assets/icons/icon_ios.png
   android: true
   ios: true
+  remove_alpha_ios: true
   min_sdk_android: 21
+  adaptive_icon_background: assets/icons/icon_background.png
+  adaptive_icon_foreground: assets/icons/icon_foreground.png
+  adaptive_icon_monochrome: assets/icons/icon_monochrome.png
+  web:
+    generate: true
+    image_path: assets/icons/icon.png
+    background_color: "#E57373"
+    theme_color: "#E57373"
   linux:
     generate: true
     image_path: assets/icons/icon.png
@@ -135,4 +144,4 @@ flutter_launcher_icons:
   windows:
     generate: true
     image_path: assets/icons/icon.png
-    icon_size: 48
+    icon_size: 256
