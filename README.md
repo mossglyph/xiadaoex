@@ -6,7 +6,7 @@
 
 原版霞岛以移动端为主，霞岛EX 在保留其核心功能的基础上，把使用场景扩展到**安卓平板、电脑桌面和浏览器**，围绕宽屏、键鼠和多标签页重新打磨了界面与交互。版本号也从原版的 0.5.x 重置，重新从 **0.0.1** 开始计数。
 
-> 当前状态：开发中，尚未正式发布。`dev` 分支为开发集成，`main` 分支为发布分支。
+> 当前状态：开发中，尚未正式发布。
 
 ## 与原版霞岛的不同
 
@@ -35,7 +35,7 @@
 
 ### 图片查看
 
-- 图片查看器基于 extended_image 重构，适配大屏默认缩放：鼠标滚轮以光标为焦点缩放、串内多图切换、长图滚动查看。
+- 图片查看器适配大屏默认缩放：鼠标滚轮以光标为焦点缩放、串内多图切换、长图滚动查看。
 
 ### 版块与排版
 
@@ -44,15 +44,7 @@
 
 ### Web（H5）版
 
-- 完整支持 Flutter Web 编译运行，本地数据用 IndexedDB 持久化，历史、订阅、标签、备份等功能在浏览器里同样可用。
-- 浏览器受 CORS 与禁止自定义 `Cookie` 请求头限制，H5 端通过可配置的反向代理网关转发请求，仓库内置本地代理服务与 Cloudflare Worker 两种部署方式，见下文。
-
-### 工程与发布
-
-- 升级到 Flutter 3.41.7 与全量最新依赖；数据库迁移到 isar_community 与 hive_ce；Android 构建升级 Gradle 9.7.1 与 AGP 9.5.0。
-- X 岛 API 层拆为仓库内的本地包 `packages/xdnmb_api`，平台差异（IO / Web）用条件导入隔离。
-- 自动化发布流水线：`dev` 合并进 `main` 后自动编译六个平台并打版本 tag，每次发布小版本第三位 +1（如 0.0.1 → 0.0.2）；发布 PR 会先编译六平台验证，合并后才正式出包。各平台签名通过 GitHub Secrets 配置，详见 [docs/ci-and-signing.md](docs/ci-and-signing.md)。
-- 分支规则：功能与修复走 `feat/`、`fix/` 等分支合并到 `dev`，`main` 只接受 `dev` 的合并并已开启分支保护。
+- 可以直接在浏览器里使用，历史、订阅、标签、备份等功能同样可用。
 
 ## 继承自原版霞岛的功能
 
@@ -64,37 +56,6 @@
 - 订阅、历史记录（含搜索）、串标签系统、黑名单
 - 图片保存（可自定义路径）、压缩、旋转与镜像
 - 应用数据备份与恢复、丰富的界面与高级设置
-
-## 构建
-
-需要 Flutter 3.41.7（stable）。
-
-```bash
-flutter pub get
-flutter run                 # 调试运行，自动选择已连接的设备
-flutter build apk           # Android
-flutter build windows       # Windows
-flutter build linux         # Linux
-flutter build macos         # macOS
-flutter build ios           # iOS
-flutter build web           # Web（H5）
-```
-
-正式发布产物由 GitHub Actions 在 `dev` 合并进 `main` 后自动编译，见仓库的 Actions 页面。
-
-## H5（Flutter Web）构建与反向代理说明
-
-浏览器环境受 CORS 跨域策略及禁止自定义 `Cookie` 请求头限制，H5 端需配合轻量反向代理转发请求：
-
-1. 构建 H5 静态资源：
-   ```bash
-   flutter build web
-   ```
-2. 启动内置轻量反代与静态托管服务（同时托管 `build/web` 与 `/proxy` 接口）：
-   ```bash
-   dart run scripts/web_proxy/proxy_server.dart --port=8787
-   ```
-   打开 `http://127.0.0.1:8787` 即可直接使用；也可将 `scripts/web_proxy/cloudflare_worker.js` 部署到 Serverless 环境，并在应用内「设置 → 高级设置 → 网络设置 → 反向代理网关地址」中填入对应地址。
 
 ## 致谢与许可
 
