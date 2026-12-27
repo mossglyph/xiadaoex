@@ -2490,6 +2490,22 @@ class _ComposerImagePanelState extends State<ComposerImagePanel> {
             _applyConfig(cfg);
           },
         ),
+        FutureBuilder<int>(
+          key: ValueKey(
+              '${widget.imageData!.lengthInBytes}-${cfg.quality}-${cfg.mirror}-${cfg.rotate}'),
+          future: getImage(widget.imageData!, cfg.copy())
+              .then((image) => image.data.length),
+          builder: (context, snapshot) {
+            final original = formatImageBytes(widget.imageData!.lengthInBytes);
+            final compressed = snapshot.hasData
+                ? formatImageBytes(snapshot.data!)
+                : '计算中';
+            return Text(
+              '$original → $compressed / 上限 2 MB',
+              style: theme.textTheme.bodySmall,
+            );
+          },
+        ),
       ],
     );
   }

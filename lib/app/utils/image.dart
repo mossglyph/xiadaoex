@@ -209,6 +209,16 @@ class ImageConfig {
 /// 发图大小上限 2MB，超过自动压缩。
 const int maxImageBytes = 2 * 1024 * 1024;
 
+String formatImageBytes(int bytes) {
+  if (bytes < 1024) {
+    return '$bytes B';
+  } else if (bytes < 1024 * 1024) {
+    return '${(bytes / 1024).toStringAsFixed(0)} KB';
+  } else {
+    return '${(bytes / 1024 / 1024).toStringAsFixed(2)} MB';
+  }
+}
+
 Uint8List _compressToLimit((Uint8List, ImageType) data) {
   final (imageData, imageType) = data;
   var image = _getImageFromData(imageData, imageType);
@@ -255,8 +265,7 @@ Future<Image> getImage(Uint8List imageData, [ImageConfig? config]) async {
       }
 
       // 超过 2MB 自动压缩到限制内
-      if (imageType != ImageType.gif &&
-          imageData.lengthInBytes > maxImageBytes) {
+      if (imageData.lengthInBytes > maxImageBytes) {
         imageData = await compute(_compressToLimit, (imageData, imageType));
         return Image('$time.jpg', imageData, ImageType.jpeg);
       }
@@ -331,6 +340,8 @@ img.Image _getImageFromData(Uint8List imageData, ImageType imageType) {
     return img.decodeJpg(imageData)!;
   } else if (imageType == ImageType.png) {
     return img.decodePng(imageData)!;
+  } else if (imageType == ImageType.gif) {
+    return img.decodeGif(imageData)!;
   } else {
     throw '无法处理的图片格式：$imageType';
   }
