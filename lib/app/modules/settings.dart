@@ -208,7 +208,7 @@ class _SettingsViewState extends State<SettingsView> {
               children: [
                 const _DarkMode(),
                 const _Feedback(),
-                const ListTile(title: Text('客户端作者'), subtitle: Text('Orzogc')),
+                const ListTile(title: Text('客户端作者'), subtitle: Text('mossglyph、Orzogc')),
                 const _AppSource(),
                 const _AppLicense(),
                 const _AppChangelog(),
@@ -261,7 +261,7 @@ class _SettingsViewState extends State<SettingsView> {
             const _DarkMode(),
             const ListTile(title: Text('应用数据备份与恢复'), onTap: AppRoutes.toBackup),
             const _Feedback(),
-            const ListTile(title: Text('客户端作者'), subtitle: Text('Orzogc')),
+            const ListTile(title: Text('客户端作者'), subtitle: Text('mossglyph、Orzogc')),
             const _AppSource(),
             const _AppLicense(),
             const _AppChangelog(),
