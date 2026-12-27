@@ -461,8 +461,6 @@ class _ForumRuleDialogState extends State<ForumRuleDialog> {
     );
   }
 }
-
-// TODO: SimpleDialog 自动显示 scrollbar
 class NewTab extends StatelessWidget {
   final int mainPostId;
 

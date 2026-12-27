@@ -4,8 +4,7 @@ import 'package:timeago_flutter/timeago_flutter.dart';
 class _TimerRefresher extends TimerRefreshWidget {
   final WidgetBuilder builder;
 
-  // ignore: unused_element
-  const _TimerRefresher({super.refreshRate, required this.builder});
+  const _TimerRefresher({required this.builder});
 
   @override
   Widget build(BuildContext context) => builder(context);

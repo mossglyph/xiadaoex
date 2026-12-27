@@ -1225,8 +1225,6 @@ class _ReplyHistoryBody extends StatelessWidget {
         ),
       );
 }
-
-// TODO: 高亮显示使用通配符的搜索结果
 class HistoryBody extends StatefulWidget {
   final HistoryController controller;
 

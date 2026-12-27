@@ -204,7 +204,7 @@ abstract class AppTheme {
     iconTheme: const IconThemeData(color: iconColor),
     switchTheme: SwitchThemeData(
         thumbColor: _SwitchColor(AppTheme.primaryColorLight),
-        trackColor: _SwitchColor(AppTheme.primaryColorLight.withOpacity(0.5))),
+        trackColor: _SwitchColor(AppTheme.primaryColorLight.withValues(alpha: 0.5))),
     checkboxTheme: CheckboxThemeData(
         fillColor: _CheckboxFillColor(primaryColorLight),
         checkColor: WidgetStateColor.resolveWith((states) => Colors.white),
@@ -265,7 +265,7 @@ abstract class AppTheme {
     iconTheme: const IconThemeData(color: iconColor),
     switchTheme: SwitchThemeData(
         thumbColor: _SwitchColor(AppTheme.primaryColorLight),
-        trackColor: _SwitchColor(AppTheme.primaryColorLight.withOpacity(0.5))),
+        trackColor: _SwitchColor(AppTheme.primaryColorLight.withValues(alpha: 0.5))),
     checkboxTheme: CheckboxThemeData(
         fillColor: _CheckboxFillColor(Colors.white),
         checkColor: WidgetStateColor.resolveWith((states) => Colors.black),
@@ -297,11 +297,11 @@ class _ButtonDefaultOverlay extends WidgetStateProperty<Color?> {
   @override
   Color? resolve(Set<WidgetState> states) {
     if (states.contains(WidgetState.hovered)) {
-      return color.withOpacity(0.04);
+      return color.withValues(alpha: 0.04);
     }
     if (states.contains(WidgetState.focused) ||
         states.contains(WidgetState.pressed)) {
-      return color.withOpacity(0.12);
+      return color.withValues(alpha: 0.12);
     }
     return null;
   }

@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_swipe_detector/flutter_swipe_detector.dart';
 import 'package:get/get.dart';
-import 'package:showcaseview/showcaseview.dart';
 
 import '../data/models/controller.dart';
 import '../data/models/draft.dart';
@@ -1721,7 +1720,7 @@ class _TabNavigatorHostState extends State<_TabNavigatorHost> {
                 hasTopTabBar: widget.hasTopTabBar,
               ),
             ],
-            onPopPage: (route, result) => route.didPop(result),
+            onDidRemovePage: (page) {},
           );
         }
 
@@ -1747,14 +1746,10 @@ class _TabNavigatorHostState extends State<_TabNavigatorHost> {
                 hasTopTabBar: widget.hasTopTabBar,
               ),
           ],
-          onPopPage: (route, result) {
-            if (!route.didPop(result)) {
-              return false;
-            }
-            if (route.settings is _PostListPage) {
+          onDidRemovePage: (page) {
+            if (page is _PostListPage) {
               stacks.recordPopFromGesture(index);
             }
-            return true;
           },
         );
       },
@@ -2779,14 +2774,12 @@ class _PostListViewState extends State<PostListView>
   static EditPostBottomSheetController get _editPostBSController =>
       BottomSheetController.editPostController;
 
-  ShowCaseWidgetState? _showCaseState;
-
   bool? _lastIsWideViewport;
   bool? _lastCanSplit;
 
   void _startShowCase(List<GlobalKey> guides) {
-    if (mounted && guides.isNotEmpty) {
-      _showCaseState?.startShowCase(guides);
+    if (mounted) {
+      Guide.start(guides);
     }
   }
 
@@ -2854,6 +2847,9 @@ class _PostListViewState extends State<PostListView>
     super.initState();
 
     WidgetsBinding.instance.addObserver(this);
+    if (SettingsService.isShowGuide) {
+      Guide.register(onFinish: _showCase);
+    }
     DesktopInteractionHub.instance.onEscapeSplitPanel =
         _editPostBSController.handleSplitEscape;
   }
@@ -2864,6 +2860,7 @@ class _PostListViewState extends State<PostListView>
         _editPostBSController.handleSplitEscape) {
       DesktopInteractionHub.instance.onEscapeSplitPanel = null;
     }
+    Guide.unregister();
     WidgetsBinding.instance.removeObserver(this);
 
     super.dispose();
@@ -2887,7 +2884,7 @@ class _PostListViewState extends State<PostListView>
     return Obx(() {
       return PopScope(
         canPop: canPop.value,
-        onPopInvoked: (didPop) {
+        onPopInvokedWithResult: (didPop, result) {
           if (!didPop) {
             if (Navigator.canPop(context)) {
               Get.back();
@@ -3112,15 +3109,7 @@ class _PostListViewState extends State<PostListView>
                         bottomSheetHeight: bottomSheetHeight),
                   );
 
-                  return (!useDockedSidebar && SettingsService.isShowGuide)
-                      ? ShowCaseWidget(
-                          onFinish: _showCase,
-                          builder: (context) {
-                            _showCaseState = ShowCaseWidget.of(context);
-
-                            return scaffold;
-                          })
-                      : scaffold;
+                  return scaffold;
                 } else {
                   return Material(
                     child: Center(

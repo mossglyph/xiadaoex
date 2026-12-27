@@ -82,7 +82,7 @@ class CookieData extends HiveObject {
 
   /// 设置饼干颜色
   Future<void> setColor(Color color) async {
-    colorValue = color.value;
+    colorValue = color.toARGB32();
     await save();
   }
 
