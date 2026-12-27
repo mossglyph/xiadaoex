@@ -302,7 +302,6 @@ class WideSidebar extends StatelessWidget {
                 child: const Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
-                    Flexible(child: SponsorButton()),
                     Flexible(child: HistoryButton()),
                     Flexible(child: FeedButton()),
                   ],

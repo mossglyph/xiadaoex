@@ -74,7 +74,6 @@ class _DrawerBottom extends StatelessWidget {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.spaceAround,
           children: [
-            const Flexible(child: SponsorButton()),
             Flexible(child: HistoryGuide(HistoryButton(onTapEnd: Get.back))),
             Flexible(child: FeedGuide(FeedButton(onTapEnd: Get.back))),
           ],

@@ -94,17 +94,11 @@ flutter:
     # https://letsencrypt.org/certs/isrg-root-x2.pem
     - assets/ca/isrg-root-x2.pem
 
-    # Reward QR code
-    - assets/image/reward_qrcode.png
-
   fonts:
     # Icon from https://www.fluttericon.com/
     - family: DiceIcon
       fonts:
         - asset: assets/fonts/DiceIcon.ttf
-    - family: HeartIcon
-      fonts:
-        - asset: assets/fonts/HeartIcon.ttf
     - family: SpoilerIcon
       fonts:
         - asset: assets/fonts/SpoilerIcon.ttf

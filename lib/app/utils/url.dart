@@ -17,11 +17,7 @@ import 'regex.dart';
 import 'toast.dart';
 
 abstract class Urls {
-  static const String appSource = 'https://github.com/orzogc/xdnmb';
-
-  static const String authorSponsor = 'https://afdian.net/a/orzogc';
-
-  static const String xdnmbSponsor = 'https://afdian.net/a/nmbxd';
+  static const String appSource = 'https://github.com/mossglyph/xiadaoex';
 
   static const String appLatestVersion =
       'https://nmb.ovear.info/orzogc/version.json';

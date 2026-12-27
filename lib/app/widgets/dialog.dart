@@ -997,36 +997,6 @@ class NumRangeDialog<T extends num> extends StatelessWidget {
   }
 }
 
-class RewardQRCode extends StatelessWidget {
-  const RewardQRCode({super.key});
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-        actionsPadding: const EdgeInsets.only(right: 20.0, bottom: 16.0),
-        title: const Text('微信赞赏码'),
-        content: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 320.0, maxHeight: 360.0),
-          child: const Image(
-            image: AssetImage('assets/image/reward_qrcode.png'),
-            fit: BoxFit.contain,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () async {
-              final data = await DefaultAssetBundle.of(context)
-                  .load('assets/image/reward_qrcode.png');
-              await saveImageData(
-                  data.buffer.asUint8List(), 'reward_qrcode.png');
-
-              Get.back();
-            },
-            child: const Text('保存'),
-          ),
-        ],
-      );
-}
-
 class EditCookieDialog extends StatelessWidget {
   final CookieData cookie;
 

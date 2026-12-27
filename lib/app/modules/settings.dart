@@ -45,43 +45,6 @@ class _Feedback extends StatelessWidget {
       );
 }
 
-class _AuthorQRCodeSponsor extends StatelessWidget {
-  // ignore: unused_element
-  const _AuthorQRCodeSponsor();
-
-  @override
-  Widget build(BuildContext context) => ListTile(
-        title: const Text('赞助客户端作者（微信赞赏码）'),
-        onTap: () => Get.dialog(const RewardQRCode()),
-      );
-}
-
-class _AuthorUrlSponsor extends StatelessWidget {
-  // ignore: unused_element
-  const _AuthorUrlSponsor();
-
-  @override
-  Widget build(BuildContext context) => ListTile(
-        title: const Text('赞助客户端作者（爱发电）'),
-        subtitle: const Text(Urls.authorSponsor),
-        onTap: () => launchURL(Urls.authorSponsor),
-      );
-}
-
-class _XdnmbUrlSponsor extends StatelessWidget {
-  // ignore: unused_element
-  const _XdnmbUrlSponsor();
-
-  @override
-  Widget build(BuildContext context) => ListTile(
-        // autocorrect: false
-        title: const Text('赞助X岛揭示版官方'),
-        // autocorrect: true
-        subtitle: const Text(Urls.xdnmbSponsor),
-        onTap: () => launchURL(Urls.xdnmbSponsor),
-      );
-}
-
 class _AppSource extends StatelessWidget {
   // ignore: unused_element
   const _AppSource();
@@ -178,9 +141,6 @@ class SettingsView extends StatelessWidget {
               const ListTile(title: Text('应用数据备份与恢复'), onTap: AppRoutes.toBackup),
               const _Feedback(),
               const ListTile(title: Text('客户端作者'), subtitle: Text('Orzogc')),
-              const _AuthorQRCodeSponsor(),
-              const _AuthorUrlSponsor(),
-              const _XdnmbUrlSponsor(),
               const _AppSource(),
               const _AppLicense(),
               const _AppChangelog(),

@@ -6,12 +6,10 @@ import '../data/services/settings.dart';
 import '../data/services/tag.dart';
 import '../routes/routes.dart';
 import '../utils/desktop_interaction.dart';
-import '../utils/icons.dart';
 import '../utils/navigation.dart';
 import '../utils/regex.dart';
 import '../utils/responsive.dart';
 import '../utils/toast.dart';
-import '../utils/url.dart';
 import 'anchored_popover.dart';
 import 'dialog.dart';
 import 'feed.dart';
@@ -664,99 +662,3 @@ class FeedButton extends StatelessWidget {
   }
 }
 
-class _SponsorDialog extends StatelessWidget {
-  // ignore: unused_element
-  const _SponsorDialog();
-
-  @override
-  Widget build(BuildContext context) {
-    final textStyle = Theme.of(context).textTheme.titleMedium;
-
-    return SimpleDialog(
-      children: [
-        SimpleDialogOption(
-          onPressed: () => Get.dialog(const RewardQRCode()),
-          child: Text('赞助客户端作者（微信赞赏码）', style: textStyle),
-        ),
-        SimpleDialogOption(
-          onPressed: () => launchURL(Urls.authorSponsor),
-          child: Text('赞助客户端作者（爱发电）', style: textStyle),
-        ),
-        SimpleDialogOption(
-          onPressed: () => launchURL(Urls.xdnmbSponsor),
-          // autocorrect: false
-          child: Text('赞助X岛揭示版官方', style: textStyle),
-          // autocorrect: true
-        ),
-      ],
-    );
-  }
-}
-
-class SponsorButton extends StatelessWidget {
-  final Color? iconColor;
-
-  final EdgeInsetsGeometry? iconPadding;
-
-  final VoidCallback? onTapPrelude;
-
-  const SponsorButton(
-      {super.key, this.iconColor, this.iconPadding, this.onTapPrelude});
-
-  void _onTap(BuildContext context) {
-    onTapPrelude?.call();
-
-    if (AppResponsive.isWide(context)) {
-      showAnchoredPopover<void>(
-        anchorContext: context,
-        width: 268.0,
-        maxHeight: 220.0,
-        placement: PopoverPlacement.above,
-        builder: (popoverContext) => Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              dense: true,
-              leading: const Icon(Icons.qr_code_2, size: 20.0),
-              title: const Text('赞助客户端作者（微信赞赏码）'),
-              onTap: () {
-                Navigator.of(popoverContext).pop();
-                Get.dialog(const RewardQRCode());
-              },
-            ),
-            ListTile(
-              dense: true,
-              leading: const Icon(Icons.favorite_outline, size: 20.0),
-              title: const Text('赞助客户端作者（爱发电）'),
-              onTap: () {
-                Navigator.of(popoverContext).pop();
-                launchURL(Urls.authorSponsor);
-              },
-            ),
-            ListTile(
-              dense: true,
-              leading: const Icon(Icons.public, size: 20.0),
-              // autocorrect: false
-              title: const Text('赞助X岛揭示版官方'),
-              // autocorrect: true
-              onTap: () {
-                Navigator.of(popoverContext).pop();
-                launchURL(Urls.xdnmbSponsor);
-              },
-            ),
-          ],
-        ),
-      );
-      return;
-    }
-
-    Get.dialog(const _SponsorDialog());
-  }
-
-  @override
-  Widget build(BuildContext context) => IconButton(
-      padding: iconPadding,
-      onPressed: () => _onTap(context),
-      tooltip: '赞助',
-      icon: Icon(AppIcons.heart, color: iconColor, size: 18.0));
-}
