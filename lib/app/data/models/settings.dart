@@ -56,6 +56,8 @@ abstract class Settings {
 
   static const String fixMissingFont = 'fixMissingFont';
 
+  static const String fontChoiceMade = 'fontChoiceMade';
+
   static const String showGuide = 'showGuide';
 
   static const String showDrawerAndEndDrawerGuide = 'showGuideWithoutBottomBar';

@@ -2839,6 +2839,53 @@ class _PostListViewState extends State<PostListView>
     }
   }
 
+  /// 首次启动选择字体：默认系统默认字体，可改用内置思源黑体。
+  Future<void> _showFontChoiceDialog() async {
+    if (!mounted || !SettingsService.needsFontChoice) {
+      return;
+    }
+    bool useBuiltinFont = false;
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: const Text('选择字体'),
+          content: RadioGroup<bool>(
+            groupValue: useBuiltinFont,
+            onChanged: (value) =>
+                setState(() => useBuiltinFont = value ?? false),
+            child: const Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                RadioListTile<bool>(
+                  title: Text('默认字体'),
+                  value: false,
+                ),
+                RadioListTile<bool>(
+                  title: Text('内置字体'),
+                  value: true,
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('确定'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true) {
+      return;
+    }
+    await SettingsService.to.saveFontChoice(useBuiltinFont);
+    AppTheme.updatePostTextStyles();
+    Get.forceAppUpdate();
+  }
+
   @override
   void didChangeMetrics() => PersistentDataService.to.updateKeyboardHeight();
 
@@ -2847,6 +2894,10 @@ class _PostListViewState extends State<PostListView>
     super.initState();
 
     WidgetsBinding.instance.addObserver(this);
+    if (SettingsService.needsFontChoice) {
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => _showFontChoiceDialog());
+    }
     if (SettingsService.isShowGuide) {
       Guide.register(onFinish: _showCase);
     }
