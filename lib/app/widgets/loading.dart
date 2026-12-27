@@ -11,8 +11,6 @@ class TopCenterLoadingText extends StatelessWidget {
         child: LoadingText(),
       );
 }
-
-// TODO: 加载语录
 class LoadingText extends StatelessWidget {
   const LoadingText({super.key});
 

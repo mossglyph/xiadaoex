@@ -64,8 +64,6 @@ class EditPostBinding implements Bindings {
     Get.put(Get.arguments as EditPostController);
   }
 }
-
-// TODO: 单独页面返回要有提示保存
 class EditPostView extends GetView<EditPostController> {
   static EditPostCallback? get _editPost => EditPostCallback.page;
 
@@ -74,7 +72,7 @@ class EditPostView extends GetView<EditPostController> {
   @override
   Widget build(BuildContext context) => PopScope(
         canPop: false,
-        onPopInvoked: (didPop) {
+        onPopInvokedWithResult: (didPop, result) {
           if (!didPop) {
             final controller = _editPost?.toController();
             Get.back(result: controller);

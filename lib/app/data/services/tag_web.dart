@@ -188,8 +188,8 @@ class TagService extends GetxService {
         TagData(
           id: tagId,
           name: tagName,
-          backgroundColorValue: backgroundColor?.value,
-          textColorValue: textColor?.value,
+          backgroundColorValue: backgroundColor?.toARGB32(),
+          textColorValue: textColor?.toARGB32(),
           pinnedPosts: pinnedPosts ?? <int>[],
         ),
       );

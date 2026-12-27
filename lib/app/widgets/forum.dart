@@ -5,7 +5,6 @@ import 'package:anchor_scroll_controller/anchor_scroll_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-import 'package:showcaseview/showcaseview.dart';
 import 'package:xdnmb_api/xdnmb_api.dart';
 
 import '../data/models/controller.dart';
@@ -268,7 +267,6 @@ class _ForumBodyState extends State<ForumBody> {
   void _showGuide() {
     if (mounted && Guide.canShowGuide(context)) {
       final scaffold = Scaffold.of(context);
-      final showCase = ShowCaseWidget.of(context);
 
       WidgetsBinding.instance.addPostFrameCallback((timeStamp) async {
         if (mounted) {
@@ -278,9 +276,7 @@ class _ForumBodyState extends State<ForumBody> {
           await Future.delayed(const Duration(milliseconds: 300));
 
           Guide.isShowForumGuides = true;
-          if (Guide.forumGuides.isNotEmpty) {
-            showCase.startShowCase(Guide.forumGuides);
-          }
+          Guide.start(Guide.forumGuides);
         }
       });
     }

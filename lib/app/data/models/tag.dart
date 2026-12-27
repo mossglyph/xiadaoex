@@ -63,8 +63,8 @@ class TagData extends HiveObject {
       TagData(
           id: id,
           name: name ?? this.name,
-          backgroundColorValue: backgroundColor?.value,
-          textColorValue: textColor?.value,
+          backgroundColorValue: backgroundColor?.toARGB32(),
+          textColorValue: textColor?.toARGB32(),
           pinnedPosts: pinnedPosts ?? this.pinnedPosts);
 
   Future<void> pinPost(int postId, [bool toSave = true]) async {

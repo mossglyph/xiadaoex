@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:showcaseview/showcaseview.dart';
 
 import '../data/services/settings.dart';
+import '../utils/responsive.dart';
 
 abstract class Guide {
   static bool isShowForumGuides = false;
@@ -11,9 +12,34 @@ abstract class Guide {
 
   static bool isShowEndDrawerGuides = false;
 
+  static bool _isRegistered = false;
+
+  static void register({required VoidCallback onFinish}) {
+    if (_isRegistered) {
+      return;
+    }
+    ShowcaseView.register(onFinish: onFinish);
+    _isRegistered = true;
+  }
+
+  static void unregister() {
+    if (!_isRegistered) {
+      return;
+    }
+    ShowcaseView.get().unregister();
+    _isRegistered = false;
+  }
+
+  static void start(List<GlobalKey> guides) {
+    if (_isRegistered && guides.isNotEmpty) {
+      ShowcaseView.get().startShowCase(guides);
+    }
+  }
+
   static bool canShowGuide(BuildContext context) =>
       SettingsService.shouldShowGuide &&
-      context.findAncestorStateOfType<ShowCaseWidgetState>() != null;
+      _isRegistered &&
+      !AppResponsive.isWide(context);
 
   static List<GlobalKey> get forumGuides => [
         if (AppBarMenuGuide._key.currentState?.mounted ?? false)

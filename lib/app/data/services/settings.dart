@@ -464,7 +464,7 @@ class SettingsService extends GetxService {
       Color(_settingsBox.get(Settings.poCookieColor, defaultValue: 0xff0097a7));
 
   set poCookieColor(Color color) =>
-      _settingsBox.put(Settings.poCookieColor, color.value);
+      _settingsBox.put(Settings.poCookieColor, color.toARGB32());
 
   bool get showUserCookieNote =>
       _settingsBox.get(Settings.showUserCookieNote, defaultValue: false);
