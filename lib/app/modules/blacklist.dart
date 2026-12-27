@@ -346,7 +346,7 @@ class _BlacklistViewState extends State<BlacklistView> {
   @override
   Widget build(BuildContext context) => Obx(
         () => Scaffold(
-          appBar: AppBar(
+          appBar: widget.embedded ? null : AppBar(
             automaticallyImplyLeading: !widget.embedded,
             title: _AppBarTitle(index: _index.value),
             actions: [
@@ -368,6 +368,7 @@ class _BlacklistViewState extends State<BlacklistView> {
             ),
           ),
           body: ResponsivePageBody(
+          maxWidth: widget.embedded ? double.infinity : 760.0,
             child: PageView.builder(
               controller: _pageController,
               itemCount: 3,

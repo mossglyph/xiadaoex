@@ -558,11 +558,12 @@ class _CookieViewState extends State<CookieView> {
     final user = UserService.to;
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: widget.embedded ? null : AppBar(
         automaticallyImplyLeading: !widget.embedded,
         title: const Text('饼干'),
       ),
       body: ResponsivePageBody(
+          maxWidth: widget.embedded ? double.infinity : 760.0,
         child: ListenBuilder(
           listenable: user.userCookieListenable,
         builder: (context, child) => ListView(
