@@ -25,7 +25,6 @@ class _WideLayoutSettings extends StatelessWidget {
         children: [
           ListTile(
             title: const Text('宽屏主界面布局模式'),
-            subtitle: const Text('适用于安卓平板横屏、桌面端窗口与宽屏 H5'),
             trailing: DropdownButton<int>(
               value: settings.wideLayoutMode,
               alignment: Alignment.centerRight,
@@ -41,19 +40,18 @@ class _WideLayoutSettings extends StatelessWidget {
                 DropdownMenuItem<int>(
                   value: 0,
                   alignment: Alignment.centerRight,
-                  child: Text('主从分栏（左列表 + 右串详情）'),
+                  child: Text('主从分栏'),
                 ),
                 DropdownMenuItem<int>(
                   value: 1,
                   alignment: Alignment.centerRight,
-                  child: Text('多列瀑布流（网格卡片 + 居中阅读）'),
+                  child: Text('多列瀑布流'),
                 ),
               ],
             ),
           ),
           SwitchListTile(
             title: const Text('宽屏显示顶部多标签栏'),
-            subtitle: const Text('支持全部标签页下拉预览、鼠标中键关闭与右键菜单管理'),
             value: settings.showWideTabBar,
             onChanged: (value) => settings.showWideTabBar = value,
           ),
@@ -64,19 +62,16 @@ class _WideLayoutSettings extends StatelessWidget {
           ),
           SwitchListTile(
             title: const Text('启用桌面端悬停交互'),
-            subtitle: const Text('鼠标悬停预览引用串、临时显影反白内容与卡片快捷操作（不影响触屏端）'),
             value: settings.enableDesktopHover,
             onChanged: (value) => settings.enableDesktopHover = value,
           ),
           ListTile(
             title: const Text('快捷键与键鼠操作指南'),
-            subtitle: const Text('查看常用快捷键、鼠标前进后退与按住滚轮滚屏说明（? / F1）'),
             trailing: const Icon(Icons.keyboard_outlined, size: 20.0),
             onTap: showShortcutCheatSheetDialog,
           ),
           ListTile(
             title: const Text('瀑布流单列卡片最大宽度'),
-            subtitle: const Text('仅多列瀑布流模式生效；居中限宽展示（最多 4 列），宽度越大同屏列数越少'),
             trailing: Text('${settings.waterfallMaxCardWidth.toInt()} px'),
             onTap: () async {
               final width = await Get.dialog<double>(NumRangeDialog<double>(
@@ -92,7 +87,6 @@ class _WideLayoutSettings extends StatelessWidget {
           ),
           ListTile(
             title: const Text('瀑布流卡片最大预览行数'),
-            subtitle: const Text('仅多列瀑布流模式生效；减少正文预览行数可降低信息密度'),
             trailing: Text('${settings.waterfallMaxLines} 行'),
             onTap: () async {
               final lines = await Get.dialog<int>(NumRangeDialog<int>(
@@ -108,7 +102,6 @@ class _WideLayoutSettings extends StatelessWidget {
           ),
           ListTile(
             title: const Text('重置主从分栏左右宽度比例'),
-            subtitle: const Text('仅主从分栏模式生效，恢复默认 42% / 58% 分栏比例'),
             trailing: Text('${(settings.splitPaneRatio * 100).round()}%'),
             onTap: () {
               settings.splitPaneRatio = 0.42;
@@ -134,7 +127,6 @@ class _EndDrawerContent extends StatelessWidget {
       listenable: settings.endDrawerSettingListenable,
       builder: (context, child) => ListTile(
         title: const Text('右边侧边栏'),
-        subtitle: const Text('仅窄屏单栏模式生效，宽屏固定使用左侧常驻导航栏'),
         trailing: DropdownButton<int>(
           value: settings.endDrawerSetting,
           alignment: Alignment.centerRight,
@@ -176,7 +168,6 @@ class _AutoHideAppBar extends StatelessWidget {
       listenable: settings.autoHideAppBarListenable,
       builder: (context, child) => SwitchListTile(
         title: const Text('向下滑动时自动隐藏标题栏'),
-        subtitle: const Text('仅窄屏单栏模式生效，宽屏分栏与瀑布流下标题栏始终常驻'),
         value: settings.autoHideAppBar,
         onChanged: (value) => settings.autoHideAppBar = value,
       ),
@@ -197,7 +188,6 @@ class _FloatingButton extends StatelessWidget {
       listenable: settings.floatingButtonSettingListenable,
       builder: (context, child) => ListTile(
         title: const Text('右下角的悬浮球'),
-        subtitle: const Text('宽屏串详情已内置底部回复栏时自动隐藏，版块发串也可通过顶部按钮或快捷键 N 触发'),
         trailing: DropdownButton<int>(
           value: settings.floatingButtonSetting,
           alignment: Alignment.centerRight,
@@ -273,7 +263,6 @@ class _TransparentSystemNavigationBar extends StatelessWidget {
       listenable: settings.transparentSystemNavigationBarListListenable,
       builder: (context, child) => SwitchListTile(
         title: const Text('系统底部导航栏透明化'),
-        subtitle: const Text('更改后需要重启应用'),
         value: settings.transparentSystemNavigationBar,
         onChanged: (value) => settings.transparentSystemNavigationBar = value,
       ),
@@ -396,7 +385,6 @@ class _ShowRelativeTime extends StatelessWidget {
       listenable: settings.showRelativeTimeListenable,
       builder: (context, child) => SwitchListTile(
         title: const Text('串时间使用相对时间'),
-        subtitle: const Text('例如显示“几分钟前”而不是具体的时间'),
         value: settings.showRelativeTime,
         onChanged: (value) => settings.showRelativeTime = value,
       ),

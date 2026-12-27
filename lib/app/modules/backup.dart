@@ -215,7 +215,6 @@ class _Backup extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListTile(
         title: const Text('备份应用数据'),
-        subtitle: const Text('只支持保存备份数据在内部存储，备份数据时请勿退出或者关闭应用，备份后需要重启应用'),
         onTap: () async {
           if (!BackupData.isBackup && !RestoreData.isRestored) {
             if (await _requestStoragePermission()) {
@@ -422,7 +421,6 @@ class _Restore extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListTile(
         title: const Text('恢复合并应用数据'),
-        subtitle: const Text('恢复数据时请勿退出或者关闭应用，恢复后需要重启应用'),
         onTap: () async {
           if (!BackupData.isBackup && !RestoreData.isRestored) {
             if (await _requestStoragePermission()) {

@@ -65,7 +65,6 @@ class _CacheImageCount extends StatelessWidget {
       listenable: settings.cacheImageCountListenable,
       builder: (context, child) => ListTile(
         title: const Text('缓存图片存储数量'),
-        subtitle: const Text('更改后需要重启应用'),
         trailing: Text('${settings.cacheImageCount}'),
         onTap: () async {
           final n = await Get.dialog<int>(NumRangeDialog<int>(
@@ -109,7 +108,6 @@ class _FollowPlatformBrightness extends StatelessWidget {
       listenable: settings.followPlatformBrightnessListenable,
       builder: (context, child) => SwitchListTile(
         title: const Text('白天/黑夜模式跟随系统设置'),
-        subtitle: const Text('更改后需要重启应用'),
         value: settings.followPlatformBrightness,
         onChanged: (value) => settings.followPlatformBrightness = value,
       ),
@@ -206,7 +204,6 @@ class _MaxPagesEachTab extends StatelessWidget {
       builder: (context, child) => ListTile(
         title: const Text('每个标签页同时保持状态的最多页数'),
         // autocorrect: false
-        subtitle: const Text('仅单栏与瀑布流页面栈生效（主从分栏不受限）；设为较小数值可减少内存占用，0为无限制'),
         // autocorrect: true
         trailing: Text('${settings.maxPagesEachTab}'),
         onTap: () async {
@@ -292,7 +289,6 @@ class _ShowGuide extends StatelessWidget {
       listenable: settings.showGuideListenable,
       builder: (context, child) => SwitchListTile(
         title: const Text('下一次启动应用时显示用户指导'),
-        subtitle: const Text('仅窄屏单栏模式生效，更改后需要重启应用'),
         value: settings.rawShowGuide,
         onChanged: (value) => settings.showGuide = value,
       ),
