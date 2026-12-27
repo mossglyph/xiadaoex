@@ -224,7 +224,6 @@ class _ForumsState extends State<_Forums> {
       children: [
         ListTile(
           title: Text('显示版块', style: theme.textTheme.titleLarge),
-          subtitle: const Text('按分组管理顺序与显隐，长按或拖拽右侧手柄调整组内顺序'),
         ),
         for (int sectionIndex = 0;
             sectionIndex < _sections.length;

@@ -42,7 +42,7 @@ class _ConnectionTimeout extends StatelessWidget {
     return ListenBuilder(
       listenable: settings.connectionTimeoutListenable,
       builder: (context, child) => ListTile(
-        title: const Text('建立网络连接的超时时间（秒）'),
+        title: const Text('建立网络连接的超时时间'),
         trailing: Text('${settings.connectionTimeout}'),
         onTap: () async {
           final n = await Get.dialog<int>(NumRangeDialog<int>(
@@ -79,7 +79,7 @@ class _WebProxySettings extends StatelessWidget {
           children: [
             const Divider(height: 10.0, thickness: 1.0),
             ListTile(
-              title: const Text('反向代理网关地址（H5 跨域 / Cookie 转发）'),
+              title: const Text('反向代理网关地址'),
               subtitle: Text(
                 hasProxy
                     ? proxyUrl
@@ -147,7 +147,6 @@ class _WebProxySettings extends StatelessWidget {
             ),
             SwitchListTile(
               title: const Text('通过反向代理加载图片'),
-              subtitle: const Text('启用反代时一并代理 CDN 图片，避免浏览器跨域限制'),
               value: settings.proxyImages,
               onChanged: hasProxy ? (v) => settings.proxyImages = v : null,
             ),
