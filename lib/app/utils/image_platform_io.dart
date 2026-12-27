@@ -53,6 +53,29 @@ BaseCacheManager? get xdnmbImageCacheManagerOrNull => XdnmbImageCacheManager();
 
 const MethodChannel _mediaScannerChannel = MethodChannel('media_scanner');
 
+/// 安卓默认保存目录（公共相册 Pictures/xdnmb）走 MediaStore 写入，
+/// 无需存储权限，文件管理器与相册都能直接打开。
+bool get _useAndroidMediaStore =>
+    GetPlatform.isAndroid &&
+    ImageService.savePath == '/storage/emulated/0/Pictures/xdnmb';
+
+Future<bool> _saveToAndroidGallery(
+    {String? sourcePath, Uint8List? bytes, required String fileName}) async {
+  try {
+    final result = await _mediaScannerChannel.invokeMethod<bool>(
+        'saveToGallery', {
+      'sourcePath': sourcePath,
+      'bytes': bytes,
+      'fileName': fileName,
+      'relativePath': 'Pictures/xdnmb',
+    });
+    return result ?? false;
+  } catch (e) {
+    debugPrint('保存图片到相册失败：$e');
+    return false;
+  }
+}
+
 Future<void> _refreshAndroidGallery(String path) async {
   try {
     await _mediaScannerChannel.invokeMethod('refreshGallery', {'path': path});
@@ -104,6 +127,10 @@ Future<void> savePlatformPostImage(PostBase post) async {
         } else {
           showToast('没有图库权限无法保存图片');
         }
+      } else if (_useAndroidMediaStore) {
+        final success = await _saveToAndroidGallery(
+            sourcePath: info.file.path, fileName: fileName);
+        showToast(success ? '图片保存在 $savePath' : '保存图片失败');
       } else if (image.hasStoragePermission && savePath != null) {
         final path = join(savePath, fileName);
         final file = io.File(path);
@@ -174,6 +201,11 @@ Future<bool> savePlatformImageData(
         showToast('没有图库权限无法保存图片');
         return false;
       }
+    } else if (_useAndroidMediaStore) {
+      final success =
+          await _saveToAndroidGallery(bytes: imageData, fileName: filename);
+      showToast(success ? '图片保存在 $savePath' : '保存图片失败');
+      return success;
     } else if (image.hasStoragePermission && savePath != null) {
       final path = join(savePath, filename);
       final file = io.File(path);
