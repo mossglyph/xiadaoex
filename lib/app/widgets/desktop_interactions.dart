@@ -103,10 +103,10 @@ class ShortcutCheatSheetDialog extends StatelessWidget {
       (
         title: '浏览、滚轮与翻页',
         items: [
-          ('F5 / $mod + R', '刷新当前活跃面板（Shift+F5 强制刷新左侧列表）'),
-          ('Space / Shift+Space', '向下 / 向上翻屏（串底继续翻可加载新回复）'),
+          ('F5 / $mod + R', '刷新当前活跃面板'),
+          ('Space / Shift+Space', '向下 / 向上翻屏'),
           ('PageUp / PageDown / Home / End', '翻页 / 回到顶部 / 跳到底部'),
-          ('按住滚轮拖动 / 空白处单击滚轮', 'Windows 风格快速自动滚屏（移动控制速度）'),
+          ('按住滚轮拖动 / 空白处单击滚轮', 'Windows 风格快速自动滚屏'),
           ('串底继续向下滚轮', '自动拉取最新回复'),
           ('G / $mod + G', '打开跳页浮层'),
           ('[ / ]', '跳转上一页 / 下一页'),
@@ -185,7 +185,8 @@ class ShortcutCheatSheetDialog extends StatelessWidget {
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Container(
+                              Flexible(
+                                child: Container(
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 7.0,
                                   vertical: 2.0,
@@ -199,10 +200,12 @@ class ShortcutCheatSheetDialog extends StatelessWidget {
                                         .withValues(alpha: 0.3),
                                   ),
                                 ),
-                                child: Text(
-                                  keys,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    fontWeight: FontWeight.w600,
+                                  child: Text(
+                                    keys,
+                                    softWrap: true,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
                                 ),
                               ),
