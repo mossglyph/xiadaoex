@@ -376,9 +376,15 @@ jobs:
             echo "iOS signing: ON (method=$METHOD, profile=$PROFILE_NAME)"
           else
             flutter build ios --release --no-codesign --build-name="$VERSION_NAME" --build-number="$VERSION_CODE"
-            ditto -c -k --keepParent build/ios/iphoneos/Runner.app \
-              "dist/${APP_NAME}-${APP_VERSION}-ios-unsigned-app.zip"
-            echo "::warning::iOS signing secrets not set - artifact is an UNSIGNED .app, not an installable IPA. Needs an Apple Developer certificate + provisioning profile. See docs/ci-and-signing.md"
+            # No Apple Developer account: ship an unsigned IPA (Payload/*.app)
+            # that users can self-sign with their own Apple ID via
+            # AltStore / Sideloadly (free accounts re-sign every 7 days).
+            rm -rf build/ios/ipa-unsigned
+            mkdir -p build/ios/ipa-unsigned/Payload
+            cp -R build/ios/iphoneos/Runner.app build/ios/ipa-unsigned/Payload/
+            ditto -c -k --keepParent build/ios/ipa-unsigned/Payload \
+              "dist/${APP_NAME}-${APP_VERSION}-ios-unsigned.ipa"
+            echo "::warning::iOS signing secrets not set - artifact is an UNSIGNED IPA for self-signing (AltStore/Sideloadly). See docs/ci-and-signing.md"
           fi
           (cd dist && find . -type f ! -name SHA256SUMS.txt -exec shasum -a 256 {} + > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
@@ -447,7 +453,7 @@ jobs:
           NOTES=$(cat <<EOF
           霞岛EX $VERSION_NAME (build $VERSION_CODE)，由 dev 合并到 main 后自动构建发布。
 
-          包含 Android (APK/AAB)、Windows、Linux、Web、macOS、iOS 六个平台的产物，校验和见 SHA256SUMS.txt。各平台签名状态取决于仓库 secrets 是否配置，未配置时为兜底签名/未签名，详见 docs/ci-and-signing.md。
+          包含 Android (APK/AAB)、Windows、Linux、Web、macOS、iOS 六个平台的产物，校验和见 SHA256SUMS.txt。各平台签名状态取决于仓库 secrets 是否配置，未配置时为兜底签名/未签名，详见 docs/ci-and-signing.md。iOS 为未签名 IPA，需用自己的 Apple ID 通过 AltStore / Sideloadly 自签安装（免费账号 7 天续签一次）。
           EOF
           )
           if gh release view "$RELEASE_TAG" > /dev/null 2>&1; then

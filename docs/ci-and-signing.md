@@ -39,7 +39,7 @@
 | Android | 用正式 keystore 签 APK + AAB | debug 密钥签名，**装不上覆盖正式签名版** |
 | Windows | Authenticode 签名 + 时间戳 | 未签名，SmartScreen 会警告 |
 | macOS | Developer ID 签名 + 公证（notarize） | 仅 ad-hoc 签名，Gatekeeper 会警告 |
-| iOS | 签出可安装的 IPA | 未签名 `.app` 压缩包，**不能直接安装** |
+| iOS | 签出可安装的 IPA | 未签名 IPA，供用户用自己的 Apple ID 通过 AltStore / Sideloadly 自签安装（免费账号 7 天续签一次） |
 | Linux / Web | GPG 签名校验和文件 | 只有 SHA256 校验和 |
 
 ## 各平台要配的 Secrets
