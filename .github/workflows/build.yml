@@ -1,10 +1,12 @@
 # Branch rules (see AGENTS.md): feat/fix/... branches merge into dev only;
 # main is locked and only dev may merge into it. Merging dev into main
 # builds every platform, bumps the patch version by 1 (first release 0.0.1+1,
-# then 0.0.2+2, see scripts/ci/compute_version.sh) and tags the release.
+# then 0.0.2+2, see scripts/ci/compute_version.sh), tags the release and
+# publishes a GitHub Release with all platform packages attached (the app's
+# update check reads the latest Release tag).
 # A dev -> main release PR also builds every platform as pre-merge
-# validation (with the upcoming release version, but no tag); merging
-# it then builds again for real and tags. PRs into dev only run the
+# validation (with the upcoming release version, but no tag/release);
+# merging it then builds again for real, tags and publishes the Release. PRs into dev only run the
 # branch guard. Manual workflow_dispatch runs (available once this
 # file is on main) use the pubspec version and never consume a release.
 #
@@ -386,8 +388,8 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  tag-release:
-    name: Tag release version
+  release:
+    name: Publish GitHub Release
     if: github.event_name == 'push' && github.ref_name == 'main'
     needs: [android, windows, linux, web, macos, ios]
     runs-on: ubuntu-latest
@@ -399,19 +401,62 @@ jobs:
           fetch-depth: 0
       - name: Compute version
         run: bash scripts/ci/compute_version.sh
-      - name: Create and push release tag
+      - name: Download platform artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: ${{ env.APP_NAME }}-*
+          path: artifacts
+      - name: Collect release assets
+        run: |
+          mkdir -p release-assets
+          # Platform packages (file names already carry the version).
+          find artifacts -type f \( -name '*.apk' -o -name '*.aab' -o -name '*.zip' \
+            -o -name '*.tar.gz' -o -name '*.ipa' \) \
+            -exec cp {} release-assets/ \;
+          # Per-platform checksum signatures would collide by name; rename.
+          for platform in linux web; do
+            asc=$(find artifacts -path "*${platform}*" -name 'SHA256SUMS.txt.asc' | head -1)
+            if [ -n "$asc" ]; then
+              cp "$asc" "release-assets/SHA256SUMS-${platform}.txt.asc"
+            fi
+          done
+          if [ -f artifacts/${APP_NAME}-${APP_VERSION}-android/signing-info.txt ]; then
+            cp artifacts/${APP_NAME}-${APP_VERSION}-android/signing-info.txt \
+              release-assets/android-signing-info.txt
+          fi
+          (cd release-assets && sha256sum -- * > ../SHA256SUMS.txt && mv ../SHA256SUMS.txt .)
+          ls -la release-assets
+      - name: Create tag and publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           if git rev-parse "$RELEASE_TAG" > /dev/null 2>&1; then
             EXISTING=$(git rev-list -n 1 "$RELEASE_TAG")
-            if [ "$EXISTING" = "$GITHUB_SHA" ]; then
-              echo "Tag $RELEASE_TAG already exists at this commit (re-run), nothing to do."
-              exit 0
+            if [ "$EXISTING" != "$GITHUB_SHA" ]; then
+              echo "::error::Tag $RELEASE_TAG already exists at $EXISTING, refusing to move it."
+              exit 1
             fi
-            echo "::error::Tag $RELEASE_TAG already exists at $EXISTING, refusing to move it."
-            exit 1
+            echo "Tag $RELEASE_TAG already exists at this commit (re-run)."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "$RELEASE_TAG" -m "Release $VERSION_NAME+$VERSION_CODE (dev merged into main)"
+            git push origin "$RELEASE_TAG"
+            echo "Tagged release $RELEASE_TAG at $GITHUB_SHA"
           fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git tag -a "$RELEASE_TAG" -m "Release $VERSION_NAME+$VERSION_CODE (dev merged into main)"
-          git push origin "$RELEASE_TAG"
-          echo "Tagged release $RELEASE_TAG at $GITHUB_SHA"
+          NOTES=$(cat <<EOF
+          霞岛EX $VERSION_NAME (build $VERSION_CODE)，由 dev 合并到 main 后自动构建发布。
+
+          包含 Android (APK/AAB)、Windows、Linux、Web、macOS、iOS 六个平台的产物，校验和见 SHA256SUMS.txt。各平台签名状态取决于仓库 secrets 是否配置，未配置时为兜底签名/未签名，详见 docs/ci-and-signing.md。
+          EOF
+          )
+          if gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
+            echo "Release $RELEASE_TAG already exists (re-run), refreshing assets."
+            gh release upload "$RELEASE_TAG" release-assets/* --clobber
+          else
+            gh release create "$RELEASE_TAG" release-assets/* \
+              --title "霞岛EX $VERSION_NAME" \
+              --notes "$NOTES" \
+              --verify-tag
+          fi
+          echo "Published https://github.com/${GITHUB_REPOSITORY}/releases/tag/${RELEASE_TAG}"

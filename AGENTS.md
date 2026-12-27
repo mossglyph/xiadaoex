@@ -11,7 +11,8 @@
 - `dev` 一合并进 `main`，自动编译六个平台（Android、Windows、Linux、Web、
   macOS、iOS），且**小版本（版本号第三位）+1**，构建号同步 +1
   （首次发布 `0.0.1+1`，之后 `0.0.2+2` → `0.0.3+3`）。
-  版本号用发布 tag 记账（`v0.0.1+1`），不回写 `main`；
+  版本号用发布 tag 记账（`v0.0.1+1`），不回写 `main`；六平台编译成功后自动发布
+  同名 GitHub Release 并挂上全部产物，应用内更新检查读最新 Release 标签；
   详见 `docs/ci-and-signing.md`。
 
 ## 所有提交走功能分支合并到 dev
