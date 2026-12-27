@@ -203,6 +203,8 @@ jobs:
       - name: Collect artifacts and sign checksum
         run: |
           mkdir -p dist
+          cp assets/icons/icon.png build/linux/x64/release/bundle/nmbxd.png
+          cp linux/dev.mossglyph.nmbxd.desktop build/linux/x64/release/bundle/
           tar -czf "dist/${APP_NAME}-${APP_VERSION}-linux-x64.tar.gz" -C build/linux/x64/release/bundle .
           (cd dist && sha256sum *.tar.gz > SHA256SUMS.txt)
           if [ -n "$GPG_PRIVATE_KEY" ]; then
