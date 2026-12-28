@@ -327,8 +327,7 @@ class AdvancedSettingsView extends StatelessWidget {
                 const _SaveImagePath(),
               if (!kIsWeb) const _CacheImageCount(),
               const _ClearImageCache(),
-              if (GetPlatform.isMobile || GetPlatform.isMacOS)
-                const _FollowPlatformBrightness(),
+              const _FollowPlatformBrightness(),
               const _AddBlueIslandEmoticons(),
               const _RestoreForumPage(),
               const _AddDeleteFeedInThread(),

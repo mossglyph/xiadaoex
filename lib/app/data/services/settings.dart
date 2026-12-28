@@ -285,18 +285,17 @@ class SettingsService extends GetxService {
   set cacheImageCount(int count) =>
       _settingsBox.put(Settings.cacheImageCount, count);
 
-  bool get followPlatformBrightness => (GetPlatform.isMobile ||
-          GetPlatform.isMacOS)
-      ? _settingsBox.get(Settings.followPlatformBrightness, defaultValue: false)
-      : false;
+  // 跟随系统全平台一致：所有平台的系统深浅色都通过
+  // platformDispatcher.platformBrightness 读取和监听，
+  // 不再把这个选项限制在移动端和 macOS。
+  bool get followPlatformBrightness =>
+      _settingsBox.get(Settings.followPlatformBrightness, defaultValue: false);
 
   set followPlatformBrightness(bool followPlatformBrightness) {
-    if (GetPlatform.isMobile || GetPlatform.isMacOS) {
-      _settingsBox.put(
-          Settings.followPlatformBrightness, followPlatformBrightness);
-      followPlatformBrightnessRx.value = followPlatformBrightness;
-      _applyFollowPlatformBrightness();
-    }
+    _settingsBox.put(
+        Settings.followPlatformBrightness, followPlatformBrightness);
+    followPlatformBrightnessRx.value = followPlatformBrightness;
+    _applyFollowPlatformBrightness();
   }
 
   /// 当前外观模式（跟随系统优先于手动黑夜开关）
@@ -320,17 +319,14 @@ class SettingsService extends GetxService {
     }
   }
 
-  /// 是否支持跟随系统（移动端与 macOS）
-  bool get canFollowPlatformBrightness =>
-      GetPlatform.isMobile || GetPlatform.isMacOS;
+  /// 是否支持跟随系统（全平台都支持）
+  bool get canFollowPlatformBrightness => true;
 
-  /// 白天 -> 黑夜 -> 跟随系统 -> 白天 循环切换（不支持跟随系统的平台跳过该档）
+  /// 白天 -> 黑夜 -> 跟随系统 -> 白天 循环切换
   void cycleThemeMode() {
     themeModeSetting = switch (themeModeSetting) {
       AppThemeModeSetting.light => AppThemeModeSetting.dark,
-      AppThemeModeSetting.dark => canFollowPlatformBrightness
-          ? AppThemeModeSetting.system
-          : AppThemeModeSetting.light,
+      AppThemeModeSetting.dark => AppThemeModeSetting.system,
       AppThemeModeSetting.system => AppThemeModeSetting.light,
     };
   }
