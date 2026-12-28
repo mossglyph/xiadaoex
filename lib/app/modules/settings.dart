@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
-import '../data/services/settings.dart';
 import '../data/services/version.dart';
 import '../routes/routes.dart';
 import '../utils/responsive.dart';
@@ -17,54 +16,6 @@ import 'blacklist.dart';
 import 'cookie.dart';
 import 'network_settings.dart';
 import 'post_settings.dart';
-
-class _DarkMode extends StatelessWidget {
-  const _DarkMode();
-
-  @override
-  Widget build(BuildContext context) {
-    final settings = SettingsService.to;
-
-    return Obx(() {
-      final mode = SettingsService.themeModeRx.value;
-      return ListTile(
-        title: const Text('外观模式'),
-        trailing: DropdownButton<AppThemeModeSetting>(
-          value: mode,
-          underline: const SizedBox.shrink(),
-          items: const [
-            DropdownMenuItem(
-              value: AppThemeModeSetting.light,
-              child: Text('白天'),
-            ),
-            DropdownMenuItem(
-              value: AppThemeModeSetting.dark,
-              child: Text('黑夜'),
-            ),
-            DropdownMenuItem(
-              value: AppThemeModeSetting.system,
-              child: Text('跟随系统'),
-            ),
-          ],
-          onChanged: (value) {
-            if (value != null) {
-              settings.themeModeSetting = value;
-            }
-          },
-        ),
-      );
-    });
-  }
-}
-
-class _AppearanceSettings extends StatelessWidget {
-  const _AppearanceSettings();
-
-  @override
-  Widget build(BuildContext context) => Scaffold(body: ResponsivePageBody(maxWidth: double.infinity, child: ListView(children: const [_DarkMode()]),
-    ),
-  );
-}
 
 class _Feedback extends StatelessWidget {
   const _Feedback();
@@ -219,11 +170,6 @@ const List<_SettingsGroup> _settingsGroups = [
     title: '外观与界面',
     entries: [
       _SettingsEntry(
-        title: '外观模式',
-        icon: Icons.brightness_6_outlined,
-        builder: _buildAppearanceSettings,
-      ),
-      _SettingsEntry(
         title: '界面基本设置',
         icon: Icons.view_quilt_outlined,
         builder: _buildBasicUISettings,
@@ -298,8 +244,6 @@ const List<_SettingsGroup> _settingsGroups = [
   ),
 ];
 
-Widget _buildAppearanceSettings(BuildContext context) =>
-    const _AppearanceSettings();
 Widget _buildBasicUISettings(BuildContext context) =>
     const BasicUISettingsView(embedded: true);
 Widget _buildPostFontSettings(BuildContext context) =>
