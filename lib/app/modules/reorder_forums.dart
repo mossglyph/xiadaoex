@@ -1360,19 +1360,10 @@ class ReorderForumsView extends StatelessWidget {
     return Obx(() {
       final ready = forums.isReady.value;
       final theme = Theme.of(context);
-      // 顶栏三个操作共用同一套样式，颜色跟标题和返回箭头一致，
-      // 字号也统一；两个添加操作都带文字标签，不靠图标猜区别。
+      // 顶栏三个操作都是图标按钮，颜色跟标题和返回箭头一致，
+      // 图标各不相同，区别写在悬停提示里。
       final actionColor =
           theme.appBarTheme.foregroundColor ?? theme.colorScheme.onPrimary;
-      final actionStyle = TextButton.styleFrom(
-        foregroundColor: actionColor,
-        textStyle: const TextStyle(fontSize: 16.0),
-        padding: const EdgeInsets.symmetric(horizontal: 8.0),
-        minimumSize: Size.zero,
-      );
-      // 窄屏顶栏放不下三个文字按钮，恢复默认收进溢出菜单，
-      // 两个添加操作保留文字标签常驻。
-      final narrow = MediaQuery.sizeOf(context).width < 600.0;
       void showRestoreDefault() {
         showDialog<void>(
           context: context,
@@ -1385,16 +1376,17 @@ class ReorderForumsView extends StatelessWidget {
         appBar: AppBar(
           title: const Text('显示版块'),
           actions: [
-            if (!narrow)
-              TextButton(
-                key: const ValueKey<String>('restore-default'),
-                style: actionStyle,
-                onPressed: ready ? showRestoreDefault : null,
-                child: const Text('恢复默认'),
-              ),
-            TextButton.icon(
+            IconButton(
+              key: const ValueKey<String>('restore-default'),
+              tooltip: '恢复默认',
+              color: actionColor,
+              onPressed: ready ? showRestoreDefault : null,
+              icon: const Icon(Icons.settings_backup_restore),
+            ),
+            IconButton(
               key: const ValueKey<String>('add-group'),
-              style: actionStyle,
+              tooltip: '新建分组',
+              color: actionColor,
               onPressed: ready
                   ? () async {
                       final group = await forums.addGroup();
@@ -1404,32 +1396,15 @@ class ReorderForumsView extends StatelessWidget {
                       );
                     }
                   : null,
-              icon: const Icon(Icons.add, size: 20.0),
-              label: const Text('分组'),
+              icon: const Icon(Icons.create_new_folder),
             ),
-            Tooltip(
-              message: '按ID添加隐藏版块',
-              child: TextButton.icon(
-                key: const ValueKey<String>('add-forum'),
-                style: actionStyle,
-                onPressed: ready ? () => Get.dialog(_AddForum()) : null,
-                icon: const Icon(Icons.add, size: 20.0),
-                label: const Text('版块'),
-              ),
+            IconButton(
+              key: const ValueKey<String>('add-forum'),
+              tooltip: '按ID添加隐藏版块',
+              color: actionColor,
+              onPressed: ready ? () => Get.dialog(_AddForum()) : null,
+              icon: const Icon(Icons.library_add),
             ),
-            if (narrow)
-              PopupMenuButton<String>(
-                key: const ValueKey<String>('restore-default-menu'),
-                icon: Icon(Icons.more_vert, color: actionColor),
-                enabled: ready,
-                onSelected: (_) => showRestoreDefault(),
-                itemBuilder: (context) => const [
-                  PopupMenuItem<String>(
-                    value: 'restore-default',
-                    child: Text('恢复默认'),
-                  ),
-                ],
-              ),
           ],
         ),
         body: ResponsivePageBody(
