@@ -631,8 +631,10 @@ class PickImageBytes extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IconButton(
+        // 与输入栏其他图标按钮一致：compact 密度下 40 高，图标 21。
+        visualDensity: VisualDensity.compact,
         tooltip: '加载图片',
         onPressed: () => pickImageBytes(onPickImage),
-        icon: const Icon(Icons.image),
+        icon: const Icon(Icons.image, size: 21.0),
       );
 }
