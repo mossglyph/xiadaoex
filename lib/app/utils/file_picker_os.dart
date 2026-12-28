@@ -4,6 +4,9 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:fs_picker/fs_picker.dart';
+import 'package:material_ui/material_ui.dart' show Colors;
+
+import 'theme.dart';
 import 'package:get/get.dart';
 
 /// 文件 / 文件夹选择：安卓优先委托 OS 文件管理器，
@@ -71,11 +74,20 @@ Future<String?> getDirectoryPathOsFirst(
   String? initialDirectory,
 }) async {
   if (GetPlatform.isAndroid) {
+    final accent =
+        Get.isDarkMode ? AppTheme.primaryColorDark : AppTheme.primaryColorLight;
     return FsPicker.pickDirectory(
       context,
       title: dialogTitle,
       initialDirectory: initialDirectory,
       localeCode: 'zh',
+      roots: _androidRoots(),
+      theme: FsPickerTheme(
+        accentColor: accent,
+        onAccentColor: Colors.white,
+        folderIconColor: accent,
+        selectedTileColor: accent.withValues(alpha: 0.15),
+      ),
     );
   }
   // ignore: deprecated_member_use
@@ -84,3 +96,26 @@ Future<String?> getDirectoryPathOsFirst(
     initialDirectory: initialDirectory,
   );
 }
+
+/// 安卓存储根目录：内部存储只给一个（fs_picker 默认探测会重复），
+/// 有 SD 卡等外置卷时再加上。
+List<FsRoot> _androidRoots() {
+  final roots = <FsRoot>[
+    const FsRoot(
+      path: '/storage/emulated/0',
+      kind: FsRootKind.internalStorage,
+    ),
+  ];
+  try {
+    for (final entity in Directory('/storage').listSync()) {
+      final name = entity.path.split('/').last;
+      if (entity is Directory && name != 'emulated' && name != 'self') {
+        roots.add(FsRoot(path: entity.path, kind: FsRootKind.externalStorage));
+      }
+    }
+  } catch (_) {
+    // 探测失败只保留内部存储
+  }
+  return roots;
+}
+
