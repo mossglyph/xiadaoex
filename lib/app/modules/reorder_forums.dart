@@ -1161,52 +1161,55 @@ class ForumTreeEditorState extends State<ForumTreeEditor> {
   }
 
   /// 收藏节点：固定最上方，和分组一样点按展开/收起，
-  /// 不可拖动换位、不可改名删除。
+  /// 不可拖动换位、不可改名删除。标题的背景、字色、内边距和
+  /// 高度都与分组标题一致，只多一颗星作为标记。
   Widget _favoritesRow() {
     final theme = Theme.of(context);
+    final groupColor = forumGroupHeaderColor(context);
     final starColor = theme.brightness == Brightness.dark
         ? Colors.amber.shade400
         : Colors.amber.shade800;
     return Material(
-      color: theme.colorScheme.primary.withValues(
-        alpha: theme.brightness == Brightness.dark ? 0.30 : 0.16,
-      ),
+      color: theme.dividerColor.withValues(alpha: 0.06),
       child: InkWell(
         key: const ValueKey<String>('favorites-row'),
         onTap: () => widget.onToggleFavorites(),
         child: Padding(
           padding: const EdgeInsets.only(
             left: 12.0,
-            right: 16.0,
-            top: 10.0,
-            bottom: 10.0,
+            right: 8.0,
+            top: 4.0,
+            bottom: 4.0,
           ),
-          child: Row(
-            children: [
-              AnimatedRotation(
-                turns: _tree.favoritesExpanded ? 0.0 : -0.25,
-                duration: const Duration(milliseconds: 160),
-                child: Icon(
-                  Icons.expand_more,
-                  size: 20.0,
-                  color: theme.colorScheme.onSurface,
-                ),
-              ),
-              const SizedBox(width: 6.0),
-              Icon(Icons.star, size: 18.0, color: starColor),
-              const SizedBox(width: 8.0),
-              Expanded(
-                child: Text(
-                  '收藏 ($_favoriteCount)',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: theme.colorScheme.onSurface,
-                    fontWeight: FontWeight.bold,
+          child: SizedBox(
+            height: 40.0,
+            child: Row(
+              children: [
+                AnimatedRotation(
+                  turns: _tree.favoritesExpanded ? 0.0 : -0.25,
+                  duration: const Duration(milliseconds: 160),
+                  child: Icon(
+                    Icons.expand_more,
+                    size: 20.0,
+                    color: groupColor,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
-              ),
-            ],
+                const SizedBox(width: 6.0),
+                Icon(Icons.star, size: 18.0, color: starColor),
+                const SizedBox(width: 8.0),
+                Expanded(
+                  child: Text(
+                    '收藏 ($_favoriteCount)',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: groupColor,
+                      fontWeight: FontWeight.bold,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1215,30 +1218,40 @@ class ForumTreeEditorState extends State<ForumTreeEditor> {
 
   Widget _hiddenHeader() {
     final theme = Theme.of(context);
+    final groupColor = forumGroupHeaderColor(context);
     final hiddenCount = _hiddenForums.length;
-    final header = Padding(
-      padding: const EdgeInsets.only(
-        left: 16.0,
-        right: 8.0,
-        top: 14.0,
-        bottom: 6.0,
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              '隐藏版块 ($hiddenCount)',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
+    // 与收藏和分组标题同一套背景、字色、内边距和高度。
+    final header = Material(
+      color: theme.dividerColor.withValues(alpha: 0.06),
+      child: Padding(
+        padding: const EdgeInsets.only(
+          left: 12.0,
+          right: 8.0,
+          top: 4.0,
+          bottom: 4.0,
+        ),
+        child: SizedBox(
+          height: 40.0,
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '隐藏版块 ($hiddenCount)',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: groupColor,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ),
-            ),
+              TextButton(
+                key: const ValueKey<String>('show-all-hidden'),
+                style: TextButton.styleFrom(foregroundColor: groupColor),
+                onPressed: hiddenCount == 0 ? null : widget.onShowAllHidden,
+                child: const Text('全部显示'),
+              ),
+            ],
           ),
-          TextButton(
-            key: const ValueKey<String>('show-all-hidden'),
-            onPressed: hiddenCount == 0 ? null : widget.onShowAllHidden,
-            child: const Text('全部显示'),
-          ),
-        ],
+        ),
       ),
     );
     // 拖到隐藏区标题上即隐藏（保留原所属分组）。
@@ -1314,7 +1327,6 @@ class ForumTreeEditorState extends State<ForumTreeEditor> {
       }
     }
 
-    children.add(const Divider(height: 16.0, thickness: 1.0));
     children.add(_hiddenHeader());
     for (final leaf in _tree.leaves) {
       final forum = widget.forums[leaf.key];

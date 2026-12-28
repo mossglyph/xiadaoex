@@ -575,6 +575,39 @@ void main() {
         'g:4',
       );
     });
+    testWidgets('favorites, group and hidden headers share one style',
+        (tester) async {
+      final harness = _Harness();
+      await tester.pumpWidget(harness.app());
+      await tester.pumpAndSettle();
+
+      Finder headerMaterial(Finder title) => find
+          .ancestor(of: title, matching: find.byType(Material))
+          .first;
+      final favorites = headerMaterial(find.text('收藏 (1)'));
+      final group = headerMaterial(richText('综合 (1)'));
+      final hidden = headerMaterial(find.text('隐藏版块 (1)'));
+
+      final colors = [favorites, group, hidden]
+          .map((finder) => tester.widget<Material>(finder).color)
+          .toSet();
+      expect(colors, hasLength(1));
+
+      final heights = [favorites, group, hidden]
+          .map((finder) => tester.getSize(finder).height)
+          .toSet();
+      expect(heights, hasLength(1));
+
+      final favoritesColor =
+          tester.widget<Text>(find.text('收藏 (1)')).style!.color;
+      final hiddenColor =
+          tester.widget<Text>(find.text('隐藏版块 (1)')).style!.color;
+      final groupColor =
+          tester.widget<RichText>(richText('综合 (1)')).text.style!.color;
+      expect(favoritesColor, groupColor);
+      expect(hiddenColor, groupColor);
+    });
+
   });
 }
 
