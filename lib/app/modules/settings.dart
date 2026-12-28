@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:get/get.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
@@ -54,20 +55,67 @@ class _AppLicense extends StatelessWidget {
   );
 }
 
+/// 更新记录的 Markdown 渲染，只用在设置里的更新记录弹窗。
+/// 论坛串内容不走这里，仍然按原来的方式解析和显示。
+class ChangelogMarkdown extends StatelessWidget {
+  final String data;
+
+  const ChangelogMarkdown(this.data, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final styleSheet = MarkdownStyleSheet.fromTheme(theme).copyWith(
+      h1: theme.textTheme.titleLarge,
+      h2: theme.textTheme.titleMedium,
+      h3: theme.textTheme.titleSmall?.copyWith(
+        color: theme.colorScheme.primary,
+      ),
+      p: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
+      listBullet: theme.textTheme.bodyMedium?.copyWith(height: 1.5),
+      code: theme.textTheme.bodyMedium?.copyWith(
+        fontFamily: 'monospace',
+        backgroundColor: theme.colorScheme.surfaceContainerHighest,
+      ),
+      a: TextStyle(
+        color: theme.colorScheme.primary,
+        decoration: TextDecoration.underline,
+      ),
+    );
+
+    return MarkdownBody(
+      data: data,
+      selectable: true,
+      styleSheet: styleSheet,
+      onTapLink: (text, href, title) {
+        if (href != null && href.isNotEmpty) {
+          launchURL(href);
+        }
+      },
+    );
+  }
+}
+
 class _AppChangelog extends StatelessWidget {
   const _AppChangelog();
 
   @override
   Widget build(BuildContext context) => ListTile(
     title: const Text('更新记录'),
-    onTap: () async => Get.dialog(
-      ConfirmCancelDialog(
-        content: await DefaultAssetBundle.of(
-          context,
-        ).loadString('CHANGELOG.md'),
-        onConfirm: () => Get.back(),
-      ),
-    ),
+    onTap: () async {
+      final changelog = await DefaultAssetBundle.of(
+        context,
+      ).loadString('CHANGELOG.md');
+      if (!context.mounted) {
+        return;
+      }
+      Get.dialog(
+        ConfirmCancelDialog(
+          contentWidget: ChangelogMarkdown(changelog),
+          onConfirm: () => Get.back(),
+        ),
+      );
+    },
   );
 }
 
