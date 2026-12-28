@@ -15,8 +15,11 @@ import '../widgets/scroll.dart';
 class _Confirm extends StatelessWidget {
   final PostFontSettingsController controller;
 
+  /// 嵌入设置详情时没有独立页面可返回，保存后停留在原地。
+  final bool embedded;
+
   // ignore: unused_element
-  const _Confirm(this.controller);
+  const _Confirm(this.controller, {this.embedded = false});
 
   @override
   Widget build(BuildContext context) => IconButton(
@@ -41,7 +44,9 @@ class _Confirm extends StatelessWidget {
           AppTheme.updatePostTextStyles();
           ControllerStacksService.to.notifier.notify();
           Get.forceAppUpdate();
-          Get.back();
+          if (!embedded) {
+            Get.back();
+          }
         },
         icon: const Icon(Icons.check),
       );
@@ -322,6 +327,11 @@ class PostFontSettingsView extends GetView<PostFontSettingsController> {
           child: LayoutBuilder(
             builder: (context, constraints) => Column(
             children: [
+              if (embedded)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: _Confirm(controller, embedded: true),
+                ),
               Obx(
                 () => ConstrainedBox(
                   constraints:
