@@ -38,9 +38,10 @@ AppVersion={#AppVersion}
 AppVerName=霞岛EX {#AppVersion} (build {#AppBuild})
 AppPublisher=霞岛EX
 VersionInfoVersion={#AppVersion}.{#AppBuild}
-; 默认按当前用户安装，不弹 UAC；目录名用英文，避免中文路径的兼容问题。
-PrivilegesRequired=lowest
-DefaultDirName={localappdata}\Programs\xiadaoex
+; 按系统级安装，程序装到 Program Files，不往用户目录里散落程序文件；
+; 安装时需要管理员权限。目录名用英文，避免中文路径的兼容问题。
+PrivilegesRequired=admin
+DefaultDirName={autopf}\xiadaoex
 DefaultGroupName=霞岛EX
 DisableProgramGroupPage=yes
 AllowNoIcons=yes

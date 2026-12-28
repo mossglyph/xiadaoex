@@ -57,7 +57,7 @@
 
 ## 下载
 
-正式版本在仓库的 Releases 页发布。Windows 版提供两种包，安装版是 `xiadaoex-<版本>-windows-x64-setup.exe`，双击后按向导安装，默认装到当前用户的 `%LOCALAPPDATA%\Programs\xiadaoex` 目录，不需要管理员权限，安装时可以勾选创建桌面快捷方式，开始菜单里也会有霞岛EX的入口，卸载走系统设置里的标准卸载项即可。便携版是 `xiadaoex-<版本>-windows-x64-portable.zip`，解压后直接运行里面的 `nmbxd.exe`，不需要安装。
+正式版本在仓库的 Releases 页发布。Windows 版提供两种包，安装版是 `xiadaoex-<版本>-windows-x64-setup.exe`，双击后按向导安装，默认装到系统级的 `C:\Program Files\xiadaoex` 目录，安装时需要管理员权限，安装时可以勾选创建桌面快捷方式，开始菜单里也会有霞岛EX的入口，卸载走系统设置里的标准卸载项即可。便携版是 `xiadaoex-<版本>-windows-x64-portable.zip`，解压后直接运行里面的 `nmbxd.exe`，不需要安装。
 
 两种包共用同一份用户数据，饼干、设置和历史记录都保存在系统的 AppData 应用支持目录里，不在程序目录中，所以在安装版和便携版之间切换、升级安装版或者卸载安装版，都不会丢失这些数据。
 

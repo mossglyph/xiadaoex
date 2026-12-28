@@ -78,7 +78,7 @@ release 构建自动退回 debug 签名，保证 CI 能出包。
 | `WINDOWS_CERT_BASE64` | 代码签名证书 `.pfx` 的 base64 文本 |
 | `WINDOWS_CERT_PASSWORD` | `.pfx` 密码 |
 
-Windows 每次发布出两个包：安装版 `xiadaoex-<版本>-windows-x64-setup.exe` 和便携版 `xiadaoex-<版本>-windows-x64-portable.zip`，两个文件都会挂到 GitHub Release 附件里，校验和也同时写进 Windows 产物的 `SHA256SUMS.txt`。安装包由 Inno Setup 编译，脚本在 `windows/installer/xiadaoex.iss`，简体中文语言文件随仓库提供在 `windows/installer/languages/` 目录里，CI 优先使用 runner 预装的 Inno Setup 6，找不到时用 Chocolatey 补装。安装版默认按当前用户安装到 `%LOCALAPPDATA%\Programs\xiadaoex`，不弹 UAC，开始菜单快捷方式默认创建，桌面快捷方式是安装向导里的可选项，卸载走标准卸载项。安装版与便携版共用同一份用户数据，饼干、设置和历史记录保存在 AppData 应用支持目录里，安装、升级和卸载都不会触碰这些数据。
+Windows 每次发布出两个包：安装版 `xiadaoex-<版本>-windows-x64-setup.exe` 和便携版 `xiadaoex-<版本>-windows-x64-portable.zip`，两个文件都会挂到 GitHub Release 附件里，校验和也同时写进 Windows 产物的 `SHA256SUMS.txt`。安装包由 Inno Setup 编译，脚本在 `windows/installer/xiadaoex.iss`，简体中文语言文件随仓库提供在 `windows/installer/languages/` 目录里，CI 优先使用 runner 预装的 Inno Setup 6，找不到时用 Chocolatey 补装。安装版按系统级安装，默认装到 `C:\Program Files\xiadaoex`，安装时需要管理员权限，开始菜单快捷方式默认创建，桌面快捷方式是安装向导里的可选项，卸载走标准卸载项。安装版与便携版共用同一份用户数据，饼干、设置和历史记录保存在 AppData 应用支持目录里，安装、升级和卸载都不会触碰这些数据。
 
 可信的 Windows 签名需要向证书机构购买 OV/EV 代码签名证书（或用
 Azure Trusted Signing 这类服务）。自签名证书虽然能签，但用户电脑不信任它，
