@@ -119,4 +119,6 @@ abstract class Settings {
   static const String waterfallMaxLines = 'waterfallMaxLines';
 
   static const String enableDesktopHover = 'enableDesktopHover';
+
+  static const String debugLogEnabled = 'debugLogEnabled';
 }

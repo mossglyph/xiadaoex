@@ -11,6 +11,7 @@ import 'package:uuid/uuid.dart';
 import 'package:xdnmb_api/xdnmb_api.dart';
 
 import '../../utils/backup.dart';
+import '../../utils/debug_log.dart';
 import '../../utils/extensions.dart';
 import '../../utils/responsive.dart';
 import '../../utils/theme.dart';
@@ -415,6 +416,18 @@ class SettingsService extends GetxService with WidgetsBindingObserver {
 
   set showGuide(bool showGuide) =>
       _settingsBox.put(Settings.showGuide, showGuide);
+
+  /// 调试日志开关，默认关闭，打开后日志写入应用支持目录 logs/debug.log。
+  bool get debugLogEnabled =>
+      _settingsBox.get(Settings.debugLogEnabled, defaultValue: false);
+
+  set debugLogEnabled(bool value) {
+    _settingsBox.put(Settings.debugLogEnabled, value);
+    DebugLog.enabled = value;
+    if (value) {
+      DebugLog.log('调试日志已打开');
+    }
+  }
 
   bool get showDrawerAndEndDrawerGuide => _settingsBox
       .get(Settings.showDrawerAndEndDrawerGuide, defaultValue: true);
@@ -906,6 +919,8 @@ class SettingsService extends GetxService with WidgetsBindingObserver {
 
   late final ValueListenable<Box> showGuideListenable;
 
+  late final ValueListenable<Box> debugLogListenable;
+
   late final ValueListenable<Box> endDrawerSettingListenable;
 
   late final ValueListenable<Box> autoHideAppBarListenable;
@@ -1170,6 +1185,8 @@ class SettingsService extends GetxService with WidgetsBindingObserver {
     fixMissingFontListenable =
         _settingsBox.listenable(keys: [Settings.fixMissingFont]);
     showGuideListenable = _settingsBox.listenable(keys: [Settings.showGuide]);
+    debugLogListenable =
+        _settingsBox.listenable(keys: [Settings.debugLogEnabled]);
     endDrawerSettingListenable =
         _settingsBox.listenable(keys: [Settings.endDrawerContent]);
     autoHideAppBarListenable =
@@ -1217,6 +1234,7 @@ class SettingsService extends GetxService with WidgetsBindingObserver {
     _waterfallMaxCardWidth = waterfallMaxCardWidth.obs;
     _waterfallMaxLines = waterfallMaxLines.obs;
     _enableDesktopHover = enableDesktopHover.obs;
+    DebugLog.enabled = debugLogEnabled;
     shouldShowGuide = kIsWeb ? false : showGuide;
     isShowGuide = shouldShowGuide;
 
