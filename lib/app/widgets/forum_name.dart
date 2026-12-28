@@ -13,28 +13,34 @@ import 'dialog.dart';
 import 'listenable.dart';
 import 'tag.dart';
 
+/// 版块名 span 的缓存键必须带上生成它时用的完整文字样式。
+///
+/// 系统深浅色切换时主题会走一段过渡动画，中间帧拿到的文字颜色是
+/// 白天和黑夜之间插值出来的。以前缓存只按深浅色分开存，中间帧
+/// 生成的半深不浅的 span 会被当成黑夜版存下来，动画结束之后也
+/// 一直命中这条缓存，版块名就停在发灰发暗的颜色上。把样式本身
+/// 放进缓存键之后，中间帧的 span 只会命中它自己那条，动画结束
+/// 样式回到最终颜色时自然生成并命中正确的一条。
 class _ForumName {
   final String forumName;
 
-  final bool isDarkMode;
+  final TextStyle? textStyle;
 
-  const _ForumName(this.forumName, this.isDarkMode);
+  const _ForumName(this.forumName, this.textStyle);
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is _ForumName &&
           forumName == other.forumName &&
-          isDarkMode == other.isDarkMode);
+          textStyle == other.textStyle);
 
   @override
-  int get hashCode => Object.hash(forumName, isDarkMode);
+  int get hashCode => Object.hash(forumName, textStyle);
 }
 
 abstract class _ForumNameCache {
-  static final HashMap<_ForumName, TextSpan> _bodyLarge = HashMap();
-
-  static final HashMap<String, TextSpan> _bodySmallWithHeaderColor = HashMap();
+  static final HashMap<_ForumName, TextSpan> _spans = HashMap();
 }
 
 enum ForumNameStyle {
@@ -42,34 +48,18 @@ enum ForumNameStyle {
   bodySmallWithHeaderColor;
 
   TextSpan _getForumName(BuildContext context, String forumName) {
-    switch (this) {
-      case bodyLarge:
-        final key = _ForumName(forumName, Get.isDarkMode);
-        final text = _ForumNameCache._bodyLarge[key];
-        if (text == null) {
-          final span = htmlToTextSpan(context, forumName,
-              textStyle: Theme.of(context).textTheme.bodyLarge);
-          _ForumNameCache._bodyLarge[key] = span;
-
-          return span;
-        } else {
-          return text;
-        }
-      case bodySmallWithHeaderColor:
-        final text = _ForumNameCache._bodySmallWithHeaderColor[forumName];
-        if (text == null) {
-          final span = htmlToTextSpan(context, forumName,
-              textStyle: Theme.of(context)
-                  .textTheme
-                  .bodySmall
-                  ?.apply(color: AppTheme.headerColor));
-          _ForumNameCache._bodySmallWithHeaderColor[forumName] = span;
-
-          return span;
-        } else {
-          return text;
-        }
-    }
+    final textStyle = switch (this) {
+      bodyLarge => Theme.of(context).textTheme.bodyLarge,
+      bodySmallWithHeaderColor => Theme.of(context)
+          .textTheme
+          .bodySmall
+          ?.apply(color: AppTheme.headerColor),
+    };
+    final key = _ForumName(forumName, textStyle);
+    return _ForumNameCache._spans.putIfAbsent(
+      key,
+      () => htmlToTextSpan(context, forumName, textStyle: textStyle),
+    );
   }
 }
 

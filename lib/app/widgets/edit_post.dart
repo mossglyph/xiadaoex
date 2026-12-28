@@ -129,11 +129,11 @@ class _ForumName extends StatelessWidget {
                 icon: Icon(
                   Icons.forum_outlined,
                   size: 15.0,
-                  color: AppTheme.highlightColor,
+                  color: AppTheme.highlightColorOf(context),
                 ),
                 label: ForumNameText(
                   forumName: forumName,
-                  textStyle: TextStyle(color: AppTheme.highlightColor),
+                  textStyle: TextStyle(color: AppTheme.highlightColorOf(context)),
                   maxLines: 1,
                 ),
               )

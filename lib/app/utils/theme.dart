@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:get/get.dart';
 
 import '../data/services/settings.dart';
 import '../utils/extensions.dart';
@@ -33,17 +32,29 @@ abstract class AppTheme {
 
   //static const Color cardColorDark = Color(0xff424242);
 
-  static Color get specialTextColor =>
-      Get.isDarkMode ? AppTheme.colorDark : AppTheme.primaryColorLight;
+  // 这几个颜色按当前主题亮度取，必须传 context 走 Theme.of，
+  // 这样系统深浅色切换时用到的界面会跟着主题重建。
+  // 不能用全局的深浅色判断再缓存结果：主题过渡动画的中间帧
+  // 颜色是插值出来的，一旦被缓存就会一直停在半深不浅的状态。
+  static Color specialTextColorOf(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+          ? AppTheme.colorDark
+          : AppTheme.primaryColorLight;
 
-  static Color get textColor =>
-      Get.isDarkMode ? AppTheme.colorDark : Colors.black;
+  static Color textColorOf(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+          ? AppTheme.colorDark
+          : Colors.black;
 
-  static Color get highlightColor =>
-      Get.isDarkMode ? Colors.white : AppTheme.primaryColorLight;
+  static Color highlightColorOf(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+          ? Colors.white
+          : AppTheme.primaryColorLight;
 
-  static Color get inactiveSettingColor =>
-      Get.isDarkMode ? const Color(0xff848284) : Colors.grey;
+  static Color inactiveSettingColorOf(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark
+          ? const Color(0xff848284)
+          : Colors.grey;
 
   static const String defaultFontFamily = 'Source Han Sans SC';
 

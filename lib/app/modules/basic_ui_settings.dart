@@ -407,7 +407,7 @@ class _ShowLatestPostTimeInFeed extends StatelessWidget {
         title: Text(
           '订阅界面里的串显示最后回复时间',
           style: TextStyle(
-            color: settings.useHtmlFeed ? AppTheme.inactiveSettingColor : null,
+            color: settings.useHtmlFeed ? AppTheme.inactiveSettingColorOf(context) : null,
           ),
         ),
         trailing: DropdownButton<int>(
