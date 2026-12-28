@@ -27,7 +27,6 @@ import '../utils/toast.dart';
 import '../utils/url.dart';
 import 'anchored_popover.dart';
 import 'bilistview.dart';
-import 'desktop_interactions.dart';
 import 'dialog.dart';
 import 'edit_post.dart';
 import 'forum_name.dart';
@@ -418,47 +417,6 @@ class _ForumBodyState extends State<ForumBody> {
                                 '已在新标签页后台打开 ${mainPost.toPostNumber()}',
                               );
                             },
-                            hoverActions: [
-                              HoverQuickAction(
-                                icon: Icons.rss_feed,
-                                tooltip: '订阅此串',
-                                onTap: () async {
-                                  try {
-                                    await XdnmbClientService.to.client
-                                        .xdnmbAddFeed(mainPost.id);
-                                    showToast(
-                                        '订阅 ${mainPost.toPostNumber()} 成功');
-                                  } catch (e) {
-                                    showToast(
-                                        '订阅 ${mainPost.toPostNumber()} 失败：${exceptionMessage(e)}');
-                                  }
-                                },
-                              ),
-                              HoverQuickAction(
-                                icon: Icons.open_in_new,
-                                tooltip: '新标签页后台打开',
-                                onTap: () {
-                                  openNewTabBackground(ThreadController(
-                                    id: mainPost.id,
-                                    page: 1,
-                                    mainPost: mainPost,
-                                  ));
-                                  showToast(
-                                    '已在新标签页后台打开 ${mainPost.toPostNumber()}',
-                                  );
-                                },
-                              ),
-                              HoverQuickAction(
-                                icon: Icons.tag,
-                                tooltip: '复制串号引用',
-                                onTap: () async {
-                                  await Clipboard.setData(ClipboardData(
-                                      text: mainPost.id.toPostReference()));
-                                  showToast(
-                                      '已复制 ${mainPost.id.toPostReference()}');
-                                },
-                              ),
-                            ],
                             onLongPress: (post) => postListDialog(
                               _ForumDialog(controller: controller, post: post),
                             ),

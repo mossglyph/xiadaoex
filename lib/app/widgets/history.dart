@@ -28,7 +28,6 @@ import '../utils/toast.dart';
 import '../utils/url.dart';
 import 'anchored_popover.dart';
 import 'bilistview.dart';
-import 'desktop_interactions.dart';
 import 'dialog.dart';
 import 'listenable.dart';
 import 'list_tile.dart';
@@ -523,38 +522,6 @@ class _BrowseHistoryItemState extends State<_BrowseHistoryItem> {
                         );
                         showToast('已在新标签页后台打开 ${post.toPostNumber()}');
                       },
-                      hoverActions: [
-                        HoverQuickAction(
-                          icon: Icons.open_in_new,
-                          tooltip: '新标签页后台打开',
-                          onTap: () {
-                            openNewTabBackground(
-                              ThreadController(
-                                id: _history.id,
-                                page: 1,
-                                mainPost: _history,
-                              ),
-                            );
-                            showToast(
-                                '已在新标签页后台打开 ${_history.toPostNumber()}');
-                          },
-                        ),
-                        HoverQuickAction(
-                          icon: Icons.tag,
-                          tooltip: '复制串号引用',
-                          onTap: () async {
-                            await Clipboard.setData(ClipboardData(
-                                text: _history.id.toPostReference()));
-                            showToast('已复制 ${_history.id.toPostReference()}');
-                          },
-                        ),
-                        HoverQuickAction(
-                          icon: Icons.label_outline,
-                          tooltip: '添加标签',
-                          onTap: () => postListDialog(
-                              AddOrReplacePostTagDialog(post: _history)),
-                        ),
-                      ],
                       onSecondaryTapUp: (post, pos) =>
                           _showHistoryPostContextMenu(
                         context: context,
@@ -788,50 +755,6 @@ class _PostHistoryItemState extends State<_PostHistoryItem> {
                                 }
                               }
                             : null,
-                        hoverActions: [
-                          if (_post.hasPostId && postBase.isNormalPost)
-                            HoverQuickAction(
-                              icon: Icons.open_in_new,
-                              tooltip: '新标签页后台打开',
-                              onTap: () {
-                                openNewTabBackground(ThreadController(
-                                  id: postBase.id,
-                                  page: 1,
-                                  mainPost: postBase,
-                                ));
-                                showToast(
-                                    '已在新标签页后台打开 ${postBase.toPostNumber()}');
-                              },
-                            ),
-                          if (_post.hasPostId && postBase.isNormalPost)
-                            HoverQuickAction(
-                              icon: Icons.tag,
-                              tooltip: '复制串号引用',
-                              onTap: () async {
-                                await Clipboard.setData(ClipboardData(
-                                    text: postBase.id.toPostReference()));
-                                showToast(
-                                    '已复制 ${postBase.id.toPostReference()}');
-                              },
-                            )
-                          else
-                            HoverQuickAction(
-                              icon: Icons.copy_outlined,
-                              tooltip: '复制串的内容',
-                              onTap: () async {
-                                await Clipboard.setData(ClipboardData(
-                                    text: htmlToPlainText(
-                                        context, postBase.content)));
-                                showToast('已复制串的内容');
-                              },
-                            ),
-                          HoverQuickAction(
-                            icon: Icons.label_outline,
-                            tooltip: '添加标签',
-                            onTap: () => postListDialog(
-                                AddOrReplacePostTagDialog(post: postBase)),
-                          ),
-                        ],
                         onSecondaryTapUp: (post, pos) =>
                             _showHistoryPostContextMenu(
                           context: context,
@@ -1073,41 +996,6 @@ class _ReplyHistoryItemState extends State<_ReplyHistoryItem> {
                             '已在新标签页后台打开 ${_reply.mainPostId.toPostNumber()}',
                           );
                         },
-                        hoverActions: [
-                          HoverQuickAction(
-                            icon: Icons.open_in_new,
-                            tooltip: '新标签页后台打开主串',
-                            onTap: () {
-                              openNewTabBackground(ThreadController(
-                                id: _reply.mainPostId,
-                                page: _reply.page ?? 1,
-                                jumpToId:
-                                    _reply.isComplete ? _reply.postId : null,
-                              ));
-                              showToast(
-                                '已在新标签页后台打开 ${_reply.mainPostId.toPostNumber()}',
-                              );
-                            },
-                          ),
-                          HoverQuickAction(
-                            icon: Icons.tag,
-                            tooltip: '复制串号引用',
-                            onTap: () async {
-                              final targetId = _reply.hasPostId
-                                  ? _reply.postId!
-                                  : _reply.mainPostId;
-                              await Clipboard.setData(ClipboardData(
-                                  text: targetId.toPostReference()));
-                              showToast('已复制 ${targetId.toPostReference()}');
-                            },
-                          ),
-                          HoverQuickAction(
-                            icon: Icons.label_outline,
-                            tooltip: '添加标签',
-                            onTap: () => postListDialog(
-                                AddOrReplacePostTagDialog(post: postBase)),
-                          ),
-                        ],
                         onSecondaryTapUp: (post, pos) =>
                             _showHistoryPostContextMenu(
                           context: context,

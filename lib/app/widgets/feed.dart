@@ -31,7 +31,6 @@ import '../utils/toast.dart';
 import '../utils/url.dart';
 import 'anchored_popover.dart';
 import 'bilistview.dart';
-import 'desktop_interactions.dart';
 import 'dialog.dart';
 import 'edit_post.dart';
 import 'listenable.dart';
@@ -361,33 +360,6 @@ class _FeedItemState extends State<_FeedItem> {
               );
               showToast('已在新标签页后台打开 ${_feed.toPostNumber()}');
             },
-            hoverActions: [
-              HoverQuickAction(
-                icon: Icons.open_in_new,
-                tooltip: '新标签页后台打开',
-                onTap: () {
-                  openNewTabBackground(
-                    ThreadController(id: _feed.id, page: 1, mainPost: _feed),
-                  );
-                  showToast('已在新标签页后台打开 ${_feed.toPostNumber()}');
-                },
-              ),
-              HoverQuickAction(
-                icon: Icons.tag,
-                tooltip: '复制串号引用',
-                onTap: () async {
-                  await Clipboard.setData(
-                      ClipboardData(text: _feed.id.toPostReference()));
-                  showToast('已复制 ${_feed.id.toPostReference()}');
-                },
-              ),
-              HoverQuickAction(
-                icon: Icons.label_outline,
-                tooltip: '添加标签',
-                onTap: () =>
-                    postListDialog(AddOrReplacePostTagDialog(post: _feed)),
-              ),
-            ],
             onSecondaryTapUp: (post, pos) => _showFeedContextMenu(
               context: context,
               globalPosition: pos,

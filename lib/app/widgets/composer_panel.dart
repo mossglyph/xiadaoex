@@ -2135,7 +2135,7 @@ class ComposerForumPanel extends StatefulWidget {
 
 class _ComposerForumPanelState extends State<ComposerForumPanel> {
   final TextEditingController _searchController = TextEditingController();
-  final Set<int> _collapsedGroupIds = <int>{};
+  final Set<String> _collapsedGroupIds = <String>{};
   String _query = '';
 
   @override
@@ -2156,8 +2156,7 @@ class _ComposerForumPanelState extends State<ComposerForumPanel> {
     }
 
     final forumService = ForumListService.to;
-    final sections = forumService.groupSectionsFor(
-      forumService.forums,
+    final entries = forumService.treeEntriesFor(
       onlyForum: true,
     );
     final trimmed = _query.trim().toLowerCase();
@@ -2211,8 +2210,54 @@ class _ComposerForumPanelState extends State<ComposerForumPanel> {
           child: ListView(
             padding: const EdgeInsets.symmetric(vertical: 6.0, horizontal: 8.0),
             children: [
-              for (final section in sections) ...[
-                () {
+              for (final entry in entries)
+                switch (entry) {
+                  ForumTreeRootEntry(:final forum) => () {
+                      if (trimmed.isNotEmpty) {
+                        final plain =
+                            htmlToPlainText(context, forum.forumDisplayName)
+                                .toLowerCase();
+                        if (!plain.contains(trimmed) &&
+                            !forum.name.toLowerCase().contains(trimmed)) {
+                          return const SizedBox.shrink();
+                        }
+                      }
+                      return Padding(
+                        padding: const EdgeInsets.only(
+                            left: 8.0, top: 2.0, bottom: 6.0),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: _HoverableChip(
+                            backgroundColor:
+                                forum.id == widget.selectedForumId
+                                    ? theme.colorScheme.primary
+                                        .withValues(alpha: 0.16)
+                                    : (isDark
+                                        ? Colors.white
+                                            .withValues(alpha: 0.05)
+                                        : Colors.black
+                                            .withValues(alpha: 0.035)),
+                            hoverColor: theme.colorScheme.primary
+                                .withValues(alpha: 0.14),
+                            onTap: () => widget.onSelect(forum),
+                            child: ForumName(
+                              forumId: forum.id,
+                              isTimeline: forum.isTimeline,
+                              textStyle:
+                                  theme.textTheme.bodyMedium?.copyWith(
+                                fontSize: 13.0,
+                                fontWeight:
+                                    forum.id == widget.selectedForumId
+                                        ? FontWeight.w700
+                                        : null,
+                              ),
+                              maxLines: 1,
+                            ),
+                          ),
+                        ),
+                      );
+                    }(),
+                  ForumTreeGroupEntry(:final section) => () {
                   final filteredForums = trimmed.isEmpty
                       ? section.forums
                       : section.forums.where((f) {
@@ -2305,8 +2350,8 @@ class _ComposerForumPanelState extends State<ComposerForumPanel> {
                         ),
                     ],
                   );
-                }(),
-              ],
+                    }(),
+                },
             ],
           ),
         ),

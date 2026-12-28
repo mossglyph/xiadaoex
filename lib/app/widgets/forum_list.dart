@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../data/models/forum.dart';
+import '../data/models/forum_tree.dart';
 import '../data/services/forum.dart';
 import '../data/services/settings.dart';
 import '../data/services/stack.dart';
@@ -113,7 +114,7 @@ class _Dialog extends StatelessWidget {
 }
 
 class _GroupDialog extends StatelessWidget {
-  final ForumGroupData group;
+  final ForumTreeGroup group;
 
   const _GroupDialog({required this.group});
 
@@ -135,7 +136,7 @@ class _GroupDialog extends StatelessWidget {
             await forums.toggleGroupExpanded(group.id);
             Get.back();
           },
-          child: Text(group.isExpanded ? '收起此分组' : '展开此分组', style: textStyle),
+          child: Text(group.expanded ? '收起此分组' : '展开此分组', style: textStyle),
         ),
         SimpleDialogOption(
           onPressed: () async {
@@ -263,6 +264,55 @@ class ForumList extends StatelessWidget {
 
               final item = items[index];
               switch (item) {
+                case ForumSidebarFavoritesHeader(:final count):
+                  final starColor = theme.brightness == Brightness.dark
+                      ? Colors.amber.shade400
+                      : Colors.amber.shade800;
+                  return Material(
+                    color: theme.colorScheme.primary.withValues(
+                        alpha: theme.brightness == Brightness.dark
+                            ? 0.30
+                            : 0.16),
+                    child: InkWell(
+                      key: const ValueKey<String>('sidebarFavorites'),
+                      onTap: () {
+                        AppRoutes.toFavoriteForums();
+                        onTapEnd();
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16.0,
+                          vertical: 10.0,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.star, size: 18.0, color: starColor),
+                            const SizedBox(width: 8.0),
+                            Expanded(
+                              child: Text(
+                                '收藏 ($count)',
+                                style:
+                                    (theme.textTheme.titleSmall ??
+                                            const TextStyle(fontSize: 14.0))
+                                        .copyWith(
+                                  color:
+                                      theme.colorScheme.onSurface,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            Icon(
+                              Icons.chevron_right,
+                              size: 20.0,
+                              color: theme.colorScheme.onSurface,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
                 case ForumSidebarGroupHeader(
                     :final section,
                     :final isGuideTarget
@@ -273,7 +323,7 @@ class ForumList extends StatelessWidget {
                         highlightedForumId,
                         highlightedIsTimeline,
                       );
-                  final isCollapsedActive = !group.isExpanded && containsActive;
+                  final isCollapsedActive = !group.expanded && containsActive;
 
                   void openGroupMenu() {
                     Get.dialog(_GroupDialog(group: group));
@@ -287,10 +337,10 @@ class ForumList extends StatelessWidget {
                       header: htmlToPlainText(context, group.name),
                       items: [
                         CursorContextMenuItem(
-                          icon: group.isExpanded
+                          icon: group.expanded
                               ? Icons.unfold_less
                               : Icons.unfold_more,
-                          label: group.isExpanded ? '收起此分组' : '展开此分组',
+                          label: group.expanded ? '收起此分组' : '展开此分组',
                           onTap: () => forums.toggleGroupExpanded(group.id),
                         ),
                         CursorContextMenuItem(
@@ -345,7 +395,7 @@ class ForumList extends StatelessWidget {
                                 ),
                               ),
                               AnimatedRotation(
-                                turns: group.isExpanded ? 0.0 : -0.25,
+                                turns: group.expanded ? 0.0 : -0.25,
                                 duration: const Duration(milliseconds: 180),
                                 curve: Curves.easeOutCubic,
                                 child: Icon(
@@ -365,7 +415,11 @@ class ForumList extends StatelessWidget {
                       ? ForumListGuide(headerWidget)
                       : headerWidget;
 
-                case ForumSidebarForumTile(:final forum, :final isGuideTarget):
+                case ForumSidebarForumTile(
+                    :final forum,
+                    :final indent,
+                    :final isGuideTarget
+                  ):
                   Future<void> openForumMenu() async {
                     if (await Get.dialog<bool>(_Dialog(forum: forum)) ??
                         false) {
@@ -457,8 +511,8 @@ class ForumList extends StatelessWidget {
                       onSecondaryTapUp: (details) =>
                           openForumContextMenu(details.globalPosition),
                       child: ListTile(
-                        contentPadding:
-                            const EdgeInsets.only(left: 24.0, right: 16.0),
+                        contentPadding: EdgeInsets.only(
+                            left: indent ? 24.0 : 16.0, right: 16.0),
                         visualDensity: const VisualDensity(vertical: -1.0),
                         onTap: () {
                           DesktopInteractionHub.logClickDecision(

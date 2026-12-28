@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:extended_image/extended_image.dart';
@@ -10,6 +11,7 @@ import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 import 'package:nmbxd/app/data/models/controller.dart';
 import 'package:nmbxd/app/data/models/emoticon.dart';
 import 'package:nmbxd/app/data/models/forum.dart';
+import 'package:nmbxd/app/data/models/forum_tree.dart';
 import 'package:nmbxd/app/data/models/post.dart';
 import 'package:nmbxd/app/data/models/reply.dart';
 import 'package:nmbxd/app/data/models/tagged_post.dart';
@@ -406,26 +408,39 @@ void main() {
         ),
       ];
 
-      final sections = ForumListService.buildGroupSections(
+      final visibleForums =
+          sampleForums.where((f) => !f.isDeprecated).toList();
+      final tree = ForumTreeState.migrateFromLegacy(
         persistedGroups: groups,
-        forums: sampleForums.where((f) => !f.isDeprecated),
+        forumsInBoxOrder: visibleForums,
       );
-      final sidebarItems = ForumListService.buildSidebarItems(sections);
+      final byKey = {
+        for (final f in visibleForums) ForumKey.fromForumData(f): f,
+      };
+      final sidebarItems = ForumListService.buildSidebarItemsFromTree(
+        tree: tree,
+        forumByKey: (key) => byKey[key],
+        favoriteCount: 0,
+      );
 
-      // 时间线(收起) -> 综合(展开: 综合版1, DANGER/U/) -> 亚文化(收起) -> 创作(落入其他)
-      expect(sidebarItems.length, 7);
-      expect(sidebarItems[0], isA<ForumSidebarGroupHeader>());
-      expect((sidebarItems[0] as ForumSidebarGroupHeader).section.group.name,
-          '时间线');
+      // 收藏 -> 时间线(收起) -> 综合(展开: 综合版1, DANGER/U/)
+      // -> 亚文化(收起) -> 其他(展开: 跑团)
+      expect(sidebarItems.length, 8);
+      expect(sidebarItems[0], isA<ForumSidebarFavoritesHeader>());
       expect(sidebarItems[1], isA<ForumSidebarGroupHeader>());
+      expect((sidebarItems[1] as ForumSidebarGroupHeader).section.group.name,
+          '时间线');
+      expect(sidebarItems[2], isA<ForumSidebarGroupHeader>());
       expect(
-          (sidebarItems[1] as ForumSidebarGroupHeader).section.group.name, '综合');
-      expect(sidebarItems[2], isA<ForumSidebarForumTile>());
-      final firstVisibleTile = sidebarItems[2] as ForumSidebarForumTile;
+          (sidebarItems[2] as ForumSidebarGroupHeader).section.group.name, '综合');
+      expect(sidebarItems[3], isA<ForumSidebarForumTile>());
+      final firstVisibleTile = sidebarItems[3] as ForumSidebarForumTile;
       expect(firstVisibleTile.forum.id, 4);
       expect(firstVisibleTile.isGuideTarget, isTrue);
-      expect(sections[0].containsForum(1, true), isTrue);
-      expect(sections[0].containsForum(4, false), isFalse);
+      final timelineSection =
+          (sidebarItems[1] as ForumSidebarGroupHeader).section;
+      expect(timelineSection.containsForum(1, true), isTrue);
+      expect(timelineSection.containsForum(4, false), isFalse);
     });
   });
 
@@ -1267,51 +1282,48 @@ void main() {
       expect(ctrl.selectGalleryIndex(3), isFalse);
     });
 
-    testWidgets('PostHoverActionOverlay shows actions only on mouse hover and ShortcutCheatSheetDialog renders cleanly', (tester) async {
-      bool tapped = false;
+    testWidgets('post hover quick action toolbar no longer appears and ShortcutCheatSheetDialog renders cleanly', (tester) async {
+      // 悬停快捷操作栏已整个移除：组件与调用点都不应再存在。
+      for (final path in [
+        'lib/app/widgets/post.dart',
+        'lib/app/widgets/desktop_interactions.dart',
+        'lib/app/widgets/thread.dart',
+        'lib/app/widgets/forum.dart',
+        'lib/app/widgets/feed.dart',
+        'lib/app/widgets/history.dart',
+        'lib/app/widgets/tagged.dart',
+      ]) {
+        final source = File(path).readAsStringSync();
+        expect(source.contains('PostHoverActionOverlay'), isFalse,
+            reason: path);
+        expect(source.contains('HoverQuickAction'), isFalse, reason: path);
+        expect(source.contains('hoverActions'), isFalse, reason: path);
+      }
+
       await tester.pumpWidget(
         GetMaterialApp(
           theme: AppTheme.theme,
-          home: Scaffold(
+          home: const Scaffold(
             body: Center(
               child: SizedBox(
                 width: 300,
                 height: 120,
-                child: PostHoverActionOverlay(
-                  actions: [
-                    HoverQuickAction(
-                      icon: Icons.reply_outlined,
-                      tooltip: '引用回复',
-                      onTap: () => tapped = true,
-                    ),
-                  ],
-                  child: const Card(child: Center(child: Text('测试串卡片'))),
-                ),
+                child: Card(child: Center(child: Text('测试串卡片'))),
               ),
             ),
           ),
         ),
       );
 
-      // 初始未悬停不展示快捷图标
-      expect(find.byIcon(Icons.reply_outlined), findsNothing);
-
-      // 鼠标移入后显现快捷操作并可点击
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       await mouse.addPointer(location: Offset.zero);
       await tester.pump();
       await mouse.moveTo(tester.getCenter(find.text('测试串卡片')));
       await tester.pumpAndSettle();
 
-      expect(find.byIcon(Icons.reply_outlined), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.reply_outlined));
-      await tester.pump();
-      expect(tapped, isTrue);
-
-      // 鼠标移出后隐藏
-      await mouse.moveTo(const Offset(5, 5));
-      await tester.pumpAndSettle();
       expect(find.byIcon(Icons.reply_outlined), findsNothing);
+      expect(find.byIcon(Icons.tag), findsNothing);
+      expect(find.byIcon(Icons.label_outline), findsNothing);
       await mouse.removePointer();
 
       // 快捷键速查表正常弹出无溢出

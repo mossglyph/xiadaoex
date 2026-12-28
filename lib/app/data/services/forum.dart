@@ -1,4 +1,5 @@
 import 'dart:collection';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
@@ -9,6 +10,7 @@ import '../../utils/backup.dart';
 import '../../utils/toast.dart';
 import '../../widgets/listenable.dart';
 import '../models/forum.dart';
+import '../models/forum_tree.dart';
 import '../models/hive.dart';
 import 'xdnmb_client.dart';
 
@@ -78,13 +80,50 @@ class ForumGroupSection {
       forums.any((f) => f.id == forumId && f.isTimeline == isTimeline);
 }
 
-/// 侧边栏分组版块列表渲染项（扁平化供 `ListView.builder` 懒加载并保持滚动位置）
+/// 树中一个分组及其下属版块（侧栏与选版块共用）
+class ForumTreeSection {
+  final ForumTreeGroup group;
+
+  final List<ForumData> forums;
+
+  const ForumTreeSection({required this.group, required this.forums});
+
+  bool containsForum(int? forumId, bool isTimeline) =>
+      forumId != null &&
+      forums.any((f) => f.id == forumId && f.isTimeline == isTimeline);
+}
+
+/// 选版块列表的渲染项：分组段，或直接挂在根下的版块。
+sealed class ForumTreeEntry {
+  const ForumTreeEntry();
+}
+
+class ForumTreeGroupEntry extends ForumTreeEntry {
+  final ForumTreeSection section;
+
+  const ForumTreeGroupEntry(this.section);
+}
+
+class ForumTreeRootEntry extends ForumTreeEntry {
+  final ForumData forum;
+
+  const ForumTreeRootEntry(this.forum);
+}
+
+/// 侧边栏版块列表渲染项（扁平化供 `ListView.builder` 懒加载并保持滚动位置）
 sealed class ForumSidebarItem {
   const ForumSidebarItem();
 }
 
+/// 侧栏最上方的收藏入口，带收藏数量。
+class ForumSidebarFavoritesHeader extends ForumSidebarItem {
+  final int count;
+
+  const ForumSidebarFavoritesHeader({required this.count});
+}
+
 class ForumSidebarGroupHeader extends ForumSidebarItem {
-  final ForumGroupSection section;
+  final ForumTreeSection section;
 
   final bool isGuideTarget;
 
@@ -97,10 +136,14 @@ class ForumSidebarGroupHeader extends ForumSidebarItem {
 class ForumSidebarForumTile extends ForumSidebarItem {
   final ForumData forum;
 
+  /// 组内版块缩进，根下版块与分组齐平。
+  final bool indent;
+
   final bool isGuideTarget;
 
   const ForumSidebarForumTile({
     required this.forum,
+    this.indent = true,
     this.isGuideTarget = false,
   });
 }
@@ -112,6 +155,11 @@ class ForumListService extends GetxService {
 
   late final Box<ForumGroupData> _forumGroupBox;
 
+  late final Box<dynamic> _forumTreeBox;
+
+  /// 显示版块的树状态（结构、顺序、收藏），见 [ForumTreeState]。
+  ForumTreeState _tree = ForumTreeState();
+
   final RxBool isReady = false.obs;
 
   final Notifier updateForumNameNotifier = Notifier();
@@ -121,7 +169,7 @@ class ForumListService extends GetxService {
   /// key 为顺序，value 为 [_forumBox] 里的 index
   final HashMap<int, int> _displayedForumIndexMap = HashMap();
 
-  final List<ForumGroupSection> _displayedGroupSections = <ForumGroupSection>[];
+  final List<ForumTreeSection> _displayedGroupSections = <ForumTreeSection>[];
 
   final List<ForumSidebarItem> _sidebarItems = <ForumSidebarItem>[];
 
@@ -139,13 +187,30 @@ class ForumListService extends GetxService {
 
   Iterable<ForumGroupData> get forumGroups => _forumGroupBox.values;
 
-  List<ForumGroupSection> get displayedGroupSections =>
+  List<ForumTreeSection> get displayedGroupSections =>
       List.unmodifiable(_displayedGroupSections);
+
+  /// 当前树状态。只读使用，改动走本服务的各个方法。
+  ForumTreeState get tree => _tree;
+
+  /// 已收藏的版块，按收藏先后排列。隐藏的版块也算在内。
+  List<ForumData> get favoriteForums {
+    final byKey = {
+      for (final f in forums) ForumKey.fromForumData(f): f,
+    };
+    return [
+      for (final key in _tree.favorites) ?byKey[key],
+    ];
+  }
+
+  int get favoriteCount => favoriteForums.length;
+
+  bool isFavorite(ForumData forum) =>
+      _tree.isFavorite(ForumKey.fromForumData(forum));
 
   List<ForumSidebarItem> get sidebarItems => List.unmodifiable(_sidebarItems);
 
-  bool get hasAnyCollapsedGroup =>
-      _displayedGroupSections.any((s) => !s.group.isExpanded);
+  bool get hasAnyCollapsedGroup => _tree.groups.any((g) => !g.expanded);
 
   Iterable<ForumData> get forums => _forumBox.values;
 
@@ -268,61 +333,165 @@ class ForumListService extends GetxService {
         includeEmptyGroups: includeEmptyGroups,
       );
 
-  @visibleForTesting
-  static List<ForumSidebarItem> buildSidebarItems(
-      List<ForumGroupSection> sections) {
-    final hasExpandedForum =
-        sections.any((s) => s.group.isExpanded && s.forums.isNotEmpty);
-    bool assignedGuide = false;
-    final items = <ForumSidebarItem>[];
+  ForumData? _forumByKey(ForumKey key) {
+    for (final f in forums) {
+      if (f.id == key.id && f.isTimeline == key.isTimeline) return f;
+    }
+    return null;
+  }
 
-    for (final section in sections) {
-      final headerGuide = !hasExpandedForum && !assignedGuide;
-      if (headerGuide) {
-        assignedGuide = true;
-      }
-      items.add(ForumSidebarGroupHeader(
-        section: section,
-        isGuideTarget: headerGuide,
-      ));
-
-      if (section.group.isExpanded) {
-        for (final forum in section.forums) {
-          final tileGuide = hasExpandedForum && !assignedGuide;
-          if (tileGuide) {
-            assignedGuide = true;
+  /// 按当前树列出选版块条目：分组段与根下版块交错排列。
+  ///
+  /// 默认包含隐藏版块（与旧选版块行为一致），[onlyForum] 时
+  /// 去掉时间线。空分组不出现。
+  List<ForumTreeEntry> treeEntriesFor({
+    bool onlyForum = false,
+    bool includeHidden = true,
+  }) {
+    bool include(ForumData f) =>
+        (!onlyForum || f.isForum) && (includeHidden || f.isDisplayed);
+    final entries = <ForumTreeEntry>[];
+    for (final node in _tree.topLevel) {
+      switch (node) {
+        case ForumTreeGroup group:
+          final children = <ForumData>[];
+          for (final leaf in _tree.childrenOf(group.id)) {
+            final f = _forumByKey(leaf.key);
+            if (f != null && include(f)) children.add(f);
           }
-          items.add(ForumSidebarForumTile(
-            forum: forum,
-            isGuideTarget: tileGuide,
-          ));
-        }
+          if (children.isNotEmpty) {
+            entries.add(ForumTreeGroupEntry(
+                ForumTreeSection(group: group, forums: children)));
+          }
+        case ForumTreeLeaf leaf:
+          final f = _forumByKey(leaf.key);
+          if (f != null && include(f)) entries.add(ForumTreeRootEntry(f));
       }
     }
+    return entries;
+  }
 
+  /// 由树状态构建侧栏条目：收藏置顶，根下版块与分组齐平，
+  /// 隐藏版块不出现，空分组不出现。
+  @visibleForTesting
+  static List<ForumSidebarItem> buildSidebarItemsFromTree({
+    required ForumTreeState tree,
+    required ForumData? Function(ForumKey key) forumByKey,
+    required int favoriteCount,
+  }) {
+    final items = <ForumSidebarItem>[
+      ForumSidebarFavoritesHeader(count: favoriteCount),
+    ];
+
+    // 先算出每个分组的可见版块，决定引导目标落在哪一项上。
+    final visibleChildren = <String, List<ForumData>>{};
+    for (final group in tree.groups) {
+      visibleChildren[group.id] = [
+        for (final leaf in tree.childrenOf(group.id))
+          if (forumByKey(leaf.key) case final f? when f.isDisplayed) f,
+      ];
+    }
+    final hasExpandedForum = tree.groups.any(
+        (g) => g.expanded && (visibleChildren[g.id]?.isNotEmpty ?? false));
+    var assignedGuide = false;
+
+    for (final node in tree.topLevel) {
+      switch (node) {
+        case ForumTreeGroup group:
+          final children = visibleChildren[group.id] ?? const <ForumData>[];
+          if (children.isEmpty) continue;
+          final headerGuide = !hasExpandedForum && !assignedGuide;
+          if (headerGuide) assignedGuide = true;
+          items.add(ForumSidebarGroupHeader(
+            section: ForumTreeSection(group: group, forums: children),
+            isGuideTarget: headerGuide,
+          ));
+          if (group.expanded) {
+            for (final forum in children) {
+              final tileGuide = hasExpandedForum && !assignedGuide;
+              if (tileGuide) assignedGuide = true;
+              items.add(ForumSidebarForumTile(
+                forum: forum,
+                indent: true,
+                isGuideTarget: tileGuide,
+              ));
+            }
+          }
+        case ForumTreeLeaf leaf:
+          final forum = forumByKey(leaf.key);
+          if (forum == null || forum.isHidden) continue;
+          final tileGuide = hasExpandedForum && !assignedGuide;
+          if (tileGuide) assignedGuide = true;
+          items.add(ForumSidebarForumTile(
+            forum: forum,
+            indent: false,
+            isGuideTarget: tileGuide,
+          ));
+      }
+    }
     return items;
   }
 
   void _updateDisplayedForumIndexNotifier() {
+    final boxIndex = <ForumKey, int>{
+      for (final (i, f) in forums.indexed) ForumKey.fromForumData(f): i,
+    };
     _displayedForumIndexMap.clear();
-    _displayedForumIndexMap.addAll(
-        (Map<int, ForumData>.of(forums.toList().asMap())
-              ..removeWhere((key, forum) => forum.isHidden))
-            .keys
-            .toList()
-            .asMap());
+    var index = 0;
+    void addVisible(ForumKey key) {
+      final forum = _forumByKey(key);
+      if (forum != null && forum.isDisplayed) {
+        _displayedForumIndexMap[index++] = boxIndex[key]!;
+      }
+    }
+
+    for (final node in _tree.topLevel) {
+      switch (node) {
+        case ForumTreeGroup group:
+          for (final leaf in _tree.childrenOf(group.id)) {
+            addVisible(leaf.key);
+          }
+        case ForumTreeLeaf leaf:
+          addVisible(leaf.key);
+      }
+    }
 
     _displayedGroupSections
       ..clear()
-      ..addAll(buildGroupSections(
-        persistedGroups: _forumGroupBox.values,
-        forums: displayedForums,
-      ));
+      ..addAll([
+        for (final group in _tree.groups)
+          if (_tree
+              .childrenOf(group.id)
+              .any((leaf) => _forumByKey(leaf.key)?.isDisplayed ?? false))
+            ForumTreeSection(
+              group: group,
+              forums: [
+                for (final leaf in _tree.childrenOf(group.id))
+                  if (_forumByKey(leaf.key) case final f?
+                      when f.isDisplayed)
+                    f,
+              ],
+            ),
+      ]);
     _sidebarItems
       ..clear()
-      ..addAll(buildSidebarItems(_displayedGroupSections));
+      ..addAll(buildSidebarItemsFromTree(
+        tree: _tree,
+        forumByKey: _forumByKey,
+        favoriteCount: favoriteCount,
+      ));
 
     displayedForumIndexNotifier.notify();
+  }
+
+  Future<void> _saveTree() async {
+    await _forumTreeBox.put('state', jsonEncode(_tree.toJson()));
+  }
+
+  /// 树改动后统一落盘并刷新侧栏。
+  Future<void> _commitTree() async {
+    await _saveTree();
+    _updateDisplayedForumIndexNotifier();
   }
 
   void _updateForumMap() {
@@ -375,6 +544,7 @@ class ForumListService extends GetxService {
         ForumGroupData.timeline(),
         for (final g in sortedApiGroups) ForumGroupData.fromForumGroup(g),
       ]);
+      _followServerGroupNames(sortedApiGroups);
       return;
     }
 
@@ -416,56 +586,115 @@ class ForumListService extends GetxService {
 
     await _forumGroupBox.clear();
     await _forumGroupBox.addAll(updated);
+    _followServerGroupNames(sortedApiGroups);
   }
 
-  Future<void> _ensurePersistedGroupsMaterialized() async {
-    if (_forumGroupBox.isNotEmpty) return;
-    final sections = buildGroupSections(
-      persistedGroups: const <ForumGroupData>[],
-      forums: forums,
-      includeEmptyGroups: true,
-    );
-    if (sections.isNotEmpty) {
-      await _forumGroupBox.addAll([for (final s in sections) s.group.copy()]);
-    }
-  }
-
-  Future<void> toggleGroupExpanded(int groupId) async {
-    await _ensurePersistedGroupsMaterialized();
-    ForumGroupData? target;
-    for (final g in _forumGroupBox.values) {
-      if (g.id == groupId) {
-        target = g;
-        break;
+  /// 服务器分组改名时，没被改过名的树分组跟随新名字；
+  /// 改过名的、已删除的和自建分组都不动。
+  void _followServerGroupNames(List<ForumGroup> apiGroups) {
+    for (final apiGroup in apiGroups) {
+      final group = _tree.groupByServerId(apiGroup.id);
+      if (group != null && !group.customName) {
+        group.name = apiGroup.name;
       }
     }
-    if (target != null) {
-      await target.setIsExpanded(!target.isExpanded);
-    } else if (groupId == ForumGroupData.otherGroupId) {
-      await _forumGroupBox.add(ForumGroupData.other(isExpanded: false));
-    } else if (groupId == ForumGroupData.timelineGroupId) {
-      await _forumGroupBox.add(ForumGroupData.timeline(isExpanded: false));
-    } else {
-      await _forumGroupBox
-          .add(ForumGroupData.fallback(groupId, isExpanded: false));
-    }
+  }
 
-    _updateDisplayedForumIndexNotifier();
+  Future<void> toggleGroupExpanded(String groupId) async {
+    final group = _tree.groupById(groupId);
+    if (group == null) return;
+    group.expanded = !group.expanded;
+    await _commitTree();
   }
 
   Future<void> setAllGroupsExpanded(bool expanded) async {
-    await _ensurePersistedGroupsMaterialized();
-    for (final g in _forumGroupBox.values) {
-      if (g.isExpanded != expanded) {
-        await g.setIsExpanded(expanded);
+    for (final group in _tree.groups) {
+      group.expanded = expanded;
+    }
+    await _commitTree();
+  }
+
+  /// 点星切换收藏。收藏与显隐互不影响，隐藏版块照样能收藏。
+  Future<bool> toggleFavorite(ForumData forum) async {
+    final result = _tree.toggleFavorite(ForumKey.fromForumData(forum));
+    await _commitTree();
+    return result;
+  }
+
+  /// 新建分组，插到最上方，返回新分组。
+  Future<ForumTreeGroup> addGroup() async {
+    final group = _tree.addGroup('新分组');
+    await _commitTree();
+    return group;
+  }
+
+  Future<void> renameGroup(String groupId, String name) async {
+    _tree.renameGroup(groupId, name);
+    await _commitTree();
+  }
+
+  /// 删除分组，组里版块全部进隐藏区，收藏不受影响。
+  /// 返回被移进隐藏区的版块（按组内原顺序）。
+  Future<List<ForumData>> deleteGroup(String groupId) async {
+    final movedKeys = _tree.deleteGroup(groupId);
+    final moved = <ForumData>[];
+    for (final key in movedKeys) {
+      final forum = _forumByKey(key);
+      if (forum != null) {
+        forum.isHidden = true;
+        await forum.save();
+        moved.add(forum);
       }
     }
-    if (_displayedGroupSections.any((s) => s.group.isOtherGroup) &&
-        !_forumGroupBox.values.any((g) => g.isOtherGroup)) {
-      await _forumGroupBox.add(ForumGroupData.other(isExpanded: expanded));
-    }
+    await _commitTree();
+    return moved;
+  }
 
-    _updateDisplayedForumIndexNotifier();
+  /// 拖动版块落位。[parentGroupId] 为 null 表示移到根下，
+  /// [beforeNodeId] 为落点节点，不给则排到目标末尾。
+  /// [visible] 给出时同时改显隐（拖进隐藏区、从隐藏区拖出等）。
+  Future<void> moveForum(
+    ForumData forum, {
+    required String? parentGroupId,
+    String? beforeNodeId,
+    bool? visible,
+  }) async {
+    _tree.moveLeaf(
+      ForumKey.fromForumData(forum),
+      parentGroupId: parentGroupId,
+      beforeNodeId: beforeNodeId,
+    );
+    if (visible != null && forum.isHidden == visible) {
+      forum.isHidden = !visible;
+      await forum.save();
+    }
+    await _commitTree();
+  }
+
+  /// 分组只在根下换序。
+  Future<void> moveGroup(String groupId, {String? beforeNodeId}) async {
+    _tree.moveGroup(groupId, beforeNodeId: beforeNodeId);
+    await _commitTree();
+  }
+
+  /// 恢复默认：分组、顺序、显隐、改名全部回到服务器默认，
+  /// 收藏保留。
+  Future<void> restoreDefault() async {
+    final (tree, hiddenByDefault) = ForumTreeState.buildDefault(
+      serverGroups: _forumGroupBox.values.toList(),
+      forums: forums.toList(),
+      favorites: _tree.favorites,
+    );
+    _tree = tree;
+    for (final forum in forums) {
+      forum.userDefinedName = null;
+      forum.isHidden =
+          hiddenByDefault.contains(ForumKey.fromForumData(forum));
+      await forum.save();
+    }
+    await _commitTree();
+    _updateForumMap();
+    _notifyUpdateForumName();
   }
 
   Future<void> updateForums(
@@ -476,11 +705,30 @@ class ForumListService extends GetxService {
     if (forumGroupList != null && forumGroupList.isNotEmpty) {
       await _syncForumGroups(forumGroupList);
     }
+    final timelineSort = <int, int>{
+      for (final (i, t) in timelineMap.values.indexed) t.id: i,
+    };
     if (_forumBox.isEmpty) {
       await _forumBox.addAll(timelineMap.values
-          .map((timeline) => ForumData.fromTimeline(timeline))
+          .map((timeline) => ForumData.fromTimeline(timeline,
+              sort: timelineSort[timeline.id] ?? 0))
           .followedBy(
               forumMap.values.map((forum) => ForumData.fromForum(forum))));
+      // 首次同步按服务器默认结构建树。
+      final (tree, hiddenByDefault) = ForumTreeState.buildDefault(
+        serverGroups: _forumGroupBox.values.toList(),
+        forums: forums.toList(),
+        favorites: _tree.favorites,
+      );
+      _tree = tree;
+      for (final forum in forums) {
+        final hidden =
+            hiddenByDefault.contains(ForumKey.fromForumData(forum));
+        if (forum.isHidden != hidden) {
+          forum.isHidden = hidden;
+          await forum.save();
+        }
+      }
     } else {
       for (final entry in forums.toList().asMap().entries) {
         if (entry.value.isTimeline) {
@@ -490,7 +738,8 @@ class ForumListService extends GetxService {
               timeline != null
                   ? ForumData.fromTimeline(timeline,
                       userDefinedName: entry.value.userDefinedName,
-                      isHidden: entry.value.isHidden)
+                      isHidden: entry.value.isHidden,
+                      sort: timelineSort[timeline.id] ?? entry.value.sort)
                   : entry.value.deprecate());
         } else {
           final forum = forumMap[entry.value.id];
@@ -508,7 +757,8 @@ class ForumListService extends GetxService {
       final newForums = <ForumData>[];
       for (final timeline in timelineMap.values) {
         if (!_forumMap.containsKey(_ForumKey.fromTimeline(timeline))) {
-          newForums.add(ForumData.fromTimeline(timeline));
+          newForums.add(ForumData.fromTimeline(timeline,
+              sort: timelineSort[timeline.id] ?? 0));
         }
       }
       for (final forum in forumMap.values) {
@@ -522,10 +772,54 @@ class ForumListService extends GetxService {
             newForums.map((forum) => forum.forumDisplayName).join(' ');
         showToast('新版块：$newForumString');
 
+        // 新版块优先进它的默认分组；默认分组已被删掉时进隐藏区，
+        // 不自动把分组建回来。已有版块的位置一律不动。
+        for (final forum in newForums) {
+          final defaultGroupId = forum.isTimeline
+              ? ForumGroupData.timelineGroupId
+              : forum.forumGroupId;
+          final group = defaultGroupId == null
+              ? null
+              : _tree.groupByServerId(defaultGroupId);
+          if (group != null) {
+            forum.isHidden = false;
+            _tree.addLeaf(ForumKey.fromForumData(forum),
+                parentGroupId: group.id);
+          } else {
+            forum.isHidden = true;
+            _tree.addLeaf(ForumKey.fromForumData(forum));
+          }
+        }
         await _forumBox.addAll(newForums);
       }
     }
 
+    // 树里若还有没挂上的版块（例如旧备份恢复后），按默认分组补挂；
+    // 默认分组不存在的进隐藏区。收藏只清理已不存在的版块。
+    final existingKeys = {
+      for (final f in forums) ForumKey.fromForumData(f),
+    };
+    _tree.reconcile(existingKeys);
+    for (final forum in forums) {
+      final key = ForumKey.fromForumData(forum);
+      if (_tree.leafOf(key) == null) {
+        final defaultGroupId = forum.isTimeline
+            ? ForumGroupData.timelineGroupId
+            : forum.forumGroupId;
+        final group = defaultGroupId == null
+            ? null
+            : _tree.groupByServerId(defaultGroupId);
+        if (group != null && !forum.isDeprecated) {
+          _tree.addLeaf(key, parentGroupId: group.id);
+        } else {
+          forum.isHidden = true;
+          await forum.save();
+          _tree.addLeaf(key);
+        }
+      }
+    }
+
+    await _saveTree();
     _updateDisplayedForumIndexNotifier();
     _updateForumMap();
     _notifyUpdateForumName();
@@ -537,20 +831,6 @@ class ForumListService extends GetxService {
     return index_ != null ? _forumBox.getAt(index_) : null;
   }
 
-  Future<void> saveForums(
-      {required List<ForumData> displayedForums,
-      required List<ForumData> hiddenForums,
-      List<ForumGroupData>? orderedGroups}) async {
-    if (orderedGroups != null) {
-      await _forumGroupBox.clear();
-      await _forumGroupBox.addAll(orderedGroups.map((g) => g.copy()));
-    }
-    await _forumBox.clear();
-    await _forumBox.addAll(displayedForums.followedBy(hiddenForums));
-
-    _updateDisplayedForumIndexNotifier();
-  }
-
   Future<void> displayForum(ForumData forum) async {
     await forum.setIsHidden(false);
 
@@ -560,6 +840,17 @@ class ForumListService extends GetxService {
   Future<void> hideForum(ForumData forum) async {
     await forum.setIsHidden(true);
 
+    _updateDisplayedForumIndexNotifier();
+  }
+
+  /// 隐藏区「全部显示」：只改显隐，分组与顺序不动。
+  Future<void> showAllHiddenForums() async {
+    for (final forum in forums) {
+      if (forum.isHidden) {
+        forum.isHidden = false;
+        await forum.save();
+      }
+    }
     _updateDisplayedForumIndexNotifier();
   }
 
@@ -594,6 +885,8 @@ class ForumListService extends GetxService {
 
   Future<void> addForum(ForumData forum) async {
     await _forumBox.add(forum);
+    _tree.addLeaf(ForumKey.fromForumData(forum));
+    await _saveTree();
 
     _updateDisplayedForumIndexNotifier();
     _updateForumMap();
@@ -611,6 +904,60 @@ class ForumListService extends GetxService {
   Future<void> updateForum(int index, ForumData forum) =>
       _forumBox.putAt(index, forum);
 
+  /// 读取树状态。没有存过时按旧分组、顺序、显隐迁移一份；
+  /// 版块表还是空的（首次同步前）则先空着，等同步时按默认建树。
+  Future<void> _loadTree() async {
+    final raw = _forumTreeBox.get('state');
+    ForumTreeState? loaded;
+    if (raw is String && raw.isNotEmpty) {
+      try {
+        loaded = ForumTreeState.fromJson(
+            Map<String, dynamic>.from(jsonDecode(raw) as Map));
+      } catch (e) {
+        debugPrint('读取版块树状态失败，按旧数据重新迁移：$e');
+      }
+    }
+    if (loaded != null) {
+      _tree = loaded;
+      final existingKeys = {
+        for (final f in forums) ForumKey.fromForumData(f),
+      };
+      if (_tree.reconcile(existingKeys)) {
+        await _saveTree();
+      }
+    } else if (_forumBox.isNotEmpty) {
+      _tree = ForumTreeState.migrateFromLegacy(
+        persistedGroups: _forumGroupBox.values.toList(),
+        forumsInBoxOrder: forums.toList(),
+      );
+      await _saveTree();
+    } else {
+      _tree = ForumTreeState();
+    }
+  }
+
+  /// 备份恢复后重新对齐树：备份里有树状态就用备份的，
+  /// 没有就按恢复后的旧数据重新迁移，收藏保留。
+  Future<void> _reloadTreeAfterRestore({required bool treeRestored}) async {
+    if (treeRestored) {
+      await _loadTree();
+    } else {
+      final favorites = _tree.favorites;
+      _tree = ForumTreeState.migrateFromLegacy(
+        persistedGroups: _forumGroupBox.values.toList(),
+        forumsInBoxOrder: forums.toList(),
+      );
+      _tree.favorites.addAll(favorites);
+      _tree.reconcile({
+        for (final f in forums) ForumKey.fromForumData(f),
+      });
+      await _saveTree();
+    }
+    _updateDisplayedForumIndexNotifier();
+    _updateForumMap();
+    _notifyUpdateForumName();
+  }
+
   @override
   void onInit() async {
     super.onInit();
@@ -618,8 +965,11 @@ class ForumListService extends GetxService {
     _forumBox = await Hive.openBox<ForumData>(HiveBoxName.forums);
     _forumGroupBox =
         await Hive.openBox<ForumGroupData>(HiveBoxName.forumGroups);
+    _forumTreeBox = await Hive.openBox<dynamic>(HiveBoxName.forumTree);
 
     forumsListenable = _forumBox.listenable();
+
+    await _loadTree();
 
     _updateDisplayedForumIndexNotifier();
     _updateForumMap();
@@ -633,6 +983,7 @@ class ForumListService extends GetxService {
     updateForumNameNotifier.dispose();
     await _forumBox.close();
     await _forumGroupBox.close();
+    await _forumTreeBox.close();
     isReady.value = false;
 
     super.onClose();
@@ -649,10 +1000,14 @@ class ForumListBackupData extends BackupData {
   Future<void> backup(String dir) async {
     await ForumListService.to._forumBox.close();
     await ForumListService.to._forumGroupBox.close();
+    await ForumListService.to._forumTreeBox.close();
 
     await copyHiveFileToBackupDir(dir, HiveBoxName.forums);
     if (await hiveFile(HiveBoxName.forumGroups).exists()) {
       await copyHiveFileToBackupDir(dir, HiveBoxName.forumGroups);
+    }
+    if (await hiveFile(HiveBoxName.forumTree).exists()) {
+      await copyHiveFileToBackupDir(dir, HiveBoxName.forumTree);
     }
     progress = 1.0;
   }
@@ -737,6 +1092,23 @@ class ForumListRestoreData extends RestoreData {
       await groupFile.delete();
       await deleteHiveBackupLockFile(HiveBoxName.forumGroups);
     }
+
+    var treeRestored = false;
+    if (await hiveBackupFileInDir(dir, HiveBoxName.forumTree).exists()) {
+      final treeFile =
+          await copyHiveBackupFile(dir, HiveBoxName.forumTree);
+      final treeBox = await Hive.openBox<dynamic>(
+          hiveBackupName(HiveBoxName.forumTree));
+      final state = treeBox.get('state');
+      if (state is String && state.isNotEmpty) {
+        await forumService._forumTreeBox.put('state', state);
+        treeRestored = true;
+      }
+      await treeBox.close();
+      await treeFile.delete();
+      await deleteHiveBackupLockFile(HiveBoxName.forumTree);
+    }
+    await forumService._reloadTreeAfterRestore(treeRestored: treeRestored);
 
     progress = 1.0;
   }

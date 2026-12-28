@@ -5,6 +5,8 @@ abstract class HiveBoxName {
 
   static const String forumGroups = 'forumGroups';
 
+  static const String forumTree = 'forumTree';
+
   static const String settings = 'settings';
 
   static const String user = 'user';
