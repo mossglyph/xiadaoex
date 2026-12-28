@@ -59,7 +59,8 @@ class _XdnmbApp extends StatelessWidget {
   const _XdnmbApp();
 
   @override
-  Widget build(BuildContext context) => GetMaterialApp(
+  Widget build(BuildContext context) => Obx(
+        () => GetMaterialApp(
         title: '霞岛EX',
         scrollBehavior: const AppScrollBehavior(),
         initialBinding: servicesBindings(),
@@ -69,6 +70,9 @@ class _XdnmbApp extends StatelessWidget {
         onGenerateRoute: onGenerateRoute,
         theme: AppTheme.theme,
         darkTheme: AppTheme.darkTheme,
+        // 白天 / 黑夜 / 跟随系统三态原样传给原生 themeMode，
+        // 跟随系统由框架监听系统深浅色并切换 theme 与 darkTheme。
+        themeMode: SettingsService.themeModeRx.value.themeMode,
         builder: (context, child) => Obx(() {
           // 状态栏颜色随外观模式走，避免手动黑夜时仍停留在白天粉红
           // （builder 的 context 在主题之上，Theme.of 拿到的是默认浅色）
@@ -103,5 +107,6 @@ class _XdnmbApp extends StatelessWidget {
           Locale('en', 'US'),
         ],
         debugShowCheckedModeBanner: false,
+        ),
       );
 }
