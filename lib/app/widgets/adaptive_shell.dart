@@ -178,15 +178,28 @@ class WideSidebar extends StatelessWidget {
                   icon: const Icon(Icons.keyboard_outlined),
                   onPressed: showShortcutCheatSheetDialog,
                 ),
-                IconButton(
-                  tooltip: Get.isDarkMode ? '切换日间模式' : '切换黑夜模式',
-                  icon: Icon(
-                    Get.isDarkMode
-                        ? Icons.wb_sunny_outlined
-                        : Icons.dark_mode_outlined,
-                  ),
-                  onPressed: () => settings.isDarkMode = !settings.isDarkMode,
-                ),
+                Obx(() {
+                  settings.isDarkModeRx.value;
+                  settings.followPlatformBrightnessRx.value;
+                  final mode = settings.themeModeSetting;
+                  return IconButton(
+                    tooltip: switch (mode) {
+                      AppThemeModeSetting.light => '白天模式，点按切换黑夜',
+                      AppThemeModeSetting.dark =>
+                        settings.canFollowPlatformBrightness
+                            ? '黑夜模式，点按跟随系统'
+                            : '黑夜模式，点按切换白天',
+                      AppThemeModeSetting.system => '跟随系统，点按切换白天',
+                    },
+                    icon: Icon(switch (mode) {
+                      AppThemeModeSetting.light => Icons.wb_sunny_outlined,
+                      AppThemeModeSetting.dark => Icons.dark_mode_outlined,
+                      AppThemeModeSetting.system =>
+                        Icons.brightness_auto_outlined,
+                    }),
+                    onPressed: settings.cycleThemeMode,
+                  );
+                }),
                 const SettingsButton(),
                 SizedBox(height: bottomPadding > 0 ? bottomPadding : 8.0),
               ],

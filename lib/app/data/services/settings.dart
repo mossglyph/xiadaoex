@@ -31,6 +31,9 @@ final ForumData defaultForum = ForumData(
     maxPage: 20,
     isTimeline: true);
 
+/// 外观模式：白天 / 黑夜 / 跟随系统
+enum AppThemeModeSetting { light, dark, system }
+
 /// 设置服务
 class SettingsService extends GetxService {
   static const int defaultConnectionTimeout = 15;
@@ -106,6 +109,8 @@ class SettingsService extends GetxService {
   late final Box _settingsBox;
 
   final RxBool isDarkModeRx = false.obs;
+
+  final RxBool followPlatformBrightnessRx = false.obs;
 
   late final RxInt _endDrawerContent;
 
@@ -289,7 +294,45 @@ class SettingsService extends GetxService {
     if (GetPlatform.isMobile || GetPlatform.isMacOS) {
       _settingsBox.put(
           Settings.followPlatformBrightness, followPlatformBrightness);
+      followPlatformBrightnessRx.value = followPlatformBrightness;
+      _applyFollowPlatformBrightness();
     }
+  }
+
+  /// 当前外观模式（跟随系统优先于手动黑夜开关）
+  AppThemeModeSetting get themeModeSetting => followPlatformBrightness
+      ? AppThemeModeSetting.system
+      : (isDarkMode ? AppThemeModeSetting.dark : AppThemeModeSetting.light);
+
+  set themeModeSetting(AppThemeModeSetting mode) {
+    switch (mode) {
+      case AppThemeModeSetting.light:
+        followPlatformBrightness = false;
+        isDarkMode = false;
+        break;
+      case AppThemeModeSetting.dark:
+        followPlatformBrightness = false;
+        isDarkMode = true;
+        break;
+      case AppThemeModeSetting.system:
+        followPlatformBrightness = true;
+        break;
+    }
+  }
+
+  /// 是否支持跟随系统（移动端与 macOS）
+  bool get canFollowPlatformBrightness =>
+      GetPlatform.isMobile || GetPlatform.isMacOS;
+
+  /// 白天 -> 黑夜 -> 跟随系统 -> 白天 循环切换（不支持跟随系统的平台跳过该档）
+  void cycleThemeMode() {
+    themeModeSetting = switch (themeModeSetting) {
+      AppThemeModeSetting.light => AppThemeModeSetting.dark,
+      AppThemeModeSetting.dark => canFollowPlatformBrightness
+          ? AppThemeModeSetting.system
+          : AppThemeModeSetting.light,
+      AppThemeModeSetting.system => AppThemeModeSetting.light,
+    };
   }
 
   bool get addBlueIslandEmoticons =>
@@ -972,6 +1015,23 @@ class SettingsService extends GetxService {
       WidgetsBinding.instance.platformDispatcher.platformBrightness ==
           Brightness.dark;
 
+  /// 跟随系统开关即时生效：开启时同步当前系统亮度并监听变化，关闭时解除监听
+  void _applyFollowPlatformBrightness() {
+    if (followPlatformBrightness) {
+      _setDarkModeWithPlatformBrightness();
+      WidgetsBinding.instance.platformDispatcher.onPlatformBrightnessChanged =
+          () {
+        WidgetsBinding.instance.handlePlatformBrightnessChanged();
+        if (followPlatformBrightness) {
+          _setDarkModeWithPlatformBrightness();
+        }
+      };
+    } else {
+      WidgetsBinding.instance.platformDispatcher.onPlatformBrightnessChanged =
+          WidgetsBinding.instance.handlePlatformBrightnessChanged;
+    }
+  }
+
   void _setSystemUIOverlayStyle() =>
       SystemChrome.setSystemUIOverlayStyle((isDarkModeRx.value
               ? (transparentSystemNavigationBar
@@ -1041,14 +1101,8 @@ class SettingsService extends GetxService {
 
     await _updateTransparentSystemNavigationBar();
 
-    if (followPlatformBrightness) {
-      _setDarkModeWithPlatformBrightness();
-      WidgetsBinding.instance.platformDispatcher.onPlatformBrightnessChanged =
-          () {
-        WidgetsBinding.instance.handlePlatformBrightnessChanged();
-        _setDarkModeWithPlatformBrightness();
-      };
-    }
+    followPlatformBrightnessRx.value = followPlatformBrightness;
+    _applyFollowPlatformBrightness();
     Get.changeThemeMode(isDarkMode ? ThemeMode.dark : ThemeMode.light);
     _darkModeSubscription =
         _settingsBox.watch(key: Settings.isDarkMode).listen((event) async {

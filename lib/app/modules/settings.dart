@@ -29,11 +29,45 @@ class _DarkMode extends StatelessWidget {
 
     return ListenBuilder(
       listenable: settings.isDarkModeListenable,
-      builder: (context, child) => SwitchListTile(
-        title: const Text('黑夜模式'),
-        subtitle: settings.isDarkMode ? const Text('光来！') : const Text('暗来！'),
-        value: settings.isDarkMode,
-        onChanged: (value) => settings.isDarkMode = value,
+      builder: (context, child) => ListenBuilder(
+        listenable: settings.followPlatformBrightnessListenable,
+        builder: (context, child) {
+          final mode = settings.themeModeSetting;
+          return ListTile(
+            title: const Text('外观模式'),
+            subtitle: Padding(
+              padding: const EdgeInsets.only(top: 8.0),
+              child: Wrap(
+                spacing: 8.0,
+                children: [
+                  ChoiceChip(
+                    label: const Text('白天'),
+                    avatar: const Icon(Icons.wb_sunny_outlined, size: 18.0),
+                    selected: mode == AppThemeModeSetting.light,
+                    onSelected: (_) =>
+                        settings.themeModeSetting = AppThemeModeSetting.light,
+                  ),
+                  ChoiceChip(
+                    label: const Text('黑夜'),
+                    avatar: const Icon(Icons.dark_mode_outlined, size: 18.0),
+                    selected: mode == AppThemeModeSetting.dark,
+                    onSelected: (_) =>
+                        settings.themeModeSetting = AppThemeModeSetting.dark,
+                  ),
+                  if (settings.canFollowPlatformBrightness)
+                    ChoiceChip(
+                      label: const Text('跟随系统'),
+                      avatar: const Icon(Icons.brightness_auto_outlined,
+                          size: 18.0),
+                      selected: mode == AppThemeModeSetting.system,
+                      onSelected: (_) => settings.themeModeSetting =
+                          AppThemeModeSetting.system,
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }
