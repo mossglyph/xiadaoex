@@ -17,6 +17,13 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   // Initialize OLE/COM so clipboard, plugins, and native drag-and-drop work.
   ::OleInitialize(nullptr);
 
+  // Hold a named mutex for the whole process lifetime so the installer's
+  // AppMutex check can detect a running instance. We deliberately do not
+  // enforce single-instance behavior here: if the mutex already exists we
+  // keep the handle and continue startup as before.
+  HANDLE app_mutex =
+      ::CreateMutexW(nullptr, FALSE, L"xiadaoex_nmbxd_app_mutex");
+
   flutter::DartProject project(L"data");
 
   std::vector<std::string> command_line_arguments =
@@ -28,6 +35,9 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   Win32Window::Point origin(10, 10);
   Win32Window::Size size(1280, 720);
   if (!window.Create(L"霞岛EX", origin, size)) {
+    if (app_mutex != nullptr) {
+      ::CloseHandle(app_mutex);
+    }
     return EXIT_FAILURE;
   }
   window.SetQuitOnClose(true);
@@ -39,5 +49,8 @@ int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
   }
 
   ::OleUninitialize();
+  if (app_mutex != nullptr) {
+    ::CloseHandle(app_mutex);
+  }
   return EXIT_SUCCESS;
 }
