@@ -258,8 +258,6 @@ abstract class AppRoutes {
 
   static Future<T?>? toPaint<T>([PaintController? controller]) =>
       Get.toNamed<T>(paint, arguments: controller);
-
-  static void toFeedback<T>() => toThread(mainPostId: feedbackId);
 }
 
 abstract class PathNames {
