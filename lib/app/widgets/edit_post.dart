@@ -983,7 +983,9 @@ class _CookieButton extends StatelessWidget {
                       ? theme.colorScheme.primary.withValues(alpha: 0.14)
                       : null,
                   padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                  minimumSize: const Size(0, 34),
+                  // 与相邻的 compact IconButton 等高（40），否则在底部对齐的
+                  // 输入栏 Row 里按钮更矮、中心更低，看起来像下沉一截。
+                  minimumSize: const Size(0, 40),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 onPressed: () {
