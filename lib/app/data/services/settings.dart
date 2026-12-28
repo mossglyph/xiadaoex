@@ -989,7 +989,10 @@ class SettingsService extends GetxService {
                       systemNavigationBarContrastEnforced: false)
                   : SystemUiOverlayStyle.dark))
           .copyWith(
-              statusBarColor: Colors.transparent,
+              // 状态栏纯色，与 AppBar 同色，不再透明露黑底
+              statusBarColor: isDarkModeRx.value
+                  ? AppTheme.primaryColorDark
+                  : AppTheme.primaryColorLight,
               statusBarIconBrightness: Brightness.light,
               systemStatusBarContrastEnforced: false));
 

@@ -2,6 +2,11 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:fs_picker/fs_picker.dart';
+import 'package:material_ui/material_ui.dart' show Colors;
+
+import 'theme.dart';
 import 'package:get/get.dart';
 
 /// 文件 / 文件夹选择：安卓优先委托 OS 文件管理器，
@@ -60,28 +65,30 @@ Future<OsPickedFile?> pickFileOsFirst({
   return OsPickedFile(path: path, name: file.name);
 }
 
-/// 选文件夹。用户取消返回 null，不回退；OS 委托失败才回退谷歌。
-Future<String?> getDirectoryPathOsFirst({
+/// 选文件夹。安卓用应用内文件浏览器（fs_picker），不委托系统选择器：
+/// OS 文件管理器没有公开的选文件夹入口，系统目录选择只有谷歌选择器。
+/// 其他平台用 file_picker 的系统原生对话框。用户取消返回 null。
+Future<String?> getDirectoryPathOsFirst(
+  BuildContext context, {
   String? dialogTitle,
   String? initialDirectory,
 }) async {
   if (GetPlatform.isAndroid) {
-    try {
-      final result = await _osPickerChannel.invokeMapMethod<String, dynamic>(
-        'pickDirectory',
-      );
-      if (result != null) {
-        if (result['cancelled'] == true) {
-          return null;
-        }
-        final path = result['path'] as String?;
-        if (path != null) {
-          return path;
-        }
-      }
-    } on PlatformException {
-      // OS 委托失败，走谷歌兜底
-    }
+    final accent =
+        Get.isDarkMode ? AppTheme.primaryColorDark : AppTheme.primaryColorLight;
+    return FsPicker.pickDirectory(
+      context,
+      title: dialogTitle,
+      initialDirectory: initialDirectory,
+      localeCode: 'zh',
+      roots: _androidRoots(),
+      theme: FsPickerTheme(
+        accentColor: accent,
+        onAccentColor: Colors.white,
+        folderIconColor: accent,
+        selectedTileColor: accent.withValues(alpha: 0.15),
+      ),
+    );
   }
   // ignore: deprecated_member_use
   return FilePicker.getDirectoryPath(
@@ -89,3 +96,26 @@ Future<String?> getDirectoryPathOsFirst({
     initialDirectory: initialDirectory,
   );
 }
+
+/// 安卓存储根目录：内部存储只给一个（fs_picker 默认探测会重复），
+/// 有 SD 卡等外置卷时再加上。
+List<FsRoot> _androidRoots() {
+  final roots = <FsRoot>[
+    const FsRoot(
+      path: '/storage/emulated/0',
+      kind: FsRootKind.internalStorage,
+    ),
+  ];
+  try {
+    for (final entity in Directory('/storage').listSync()) {
+      final name = entity.path.split('/').last;
+      if (entity is Directory && name != 'emulated' && name != 'self') {
+        roots.add(FsRoot(path: entity.path, kind: FsRootKind.externalStorage));
+      }
+    }
+  } catch (_) {
+    // 探测失败只保留内部存储
+  }
+  return roots;
+}
+

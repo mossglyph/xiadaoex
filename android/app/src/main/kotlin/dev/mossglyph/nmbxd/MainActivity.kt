@@ -122,13 +122,10 @@ class MainActivity : FlutterActivity() {
             return
         }
         val intent = if (isDirectory) {
-            // OS 文件管理器一般不支持 OPEN_DOCUMENT_TREE，
-            // 用 OPEN_DOCUMENT + 目录 MIME 让 OS 选择器选文件夹；
-            // 没有 OS 候选时报错，Dart 侧回退谷歌的 OPEN_DOCUMENT_TREE。
-            Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-                addCategory(Intent.CATEGORY_OPENABLE)
-                type = "vnd.android.document/directory"
-            }
+            // 选文件夹必须用 OPEN_DOCUMENT_TREE：之前用 OPEN_DOCUMENT +
+            // 目录 MIME 委托 OS 文件管理器，在 vivo 上会被当成选文件。
+            // OS 没有能处理目录树的应用时报错，Dart 侧回退谷歌选择器。
+            Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)
         } else {
             Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
                 addCategory(Intent.CATEGORY_OPENABLE)
@@ -164,7 +161,9 @@ class MainActivity : FlutterActivity() {
         )
         intent.addFlags(
             Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION,
+                Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
+                Intent.FLAG_GRANT_PREFIX_URI_PERMISSION,
         )
         pendingPickerResult = result
         pendingPickerIsDirectory = isDirectory
