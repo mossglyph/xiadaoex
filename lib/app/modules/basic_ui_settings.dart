@@ -10,6 +10,100 @@ import '../widgets/desktop_interactions.dart';
 import '../widgets/dialog.dart';
 import '../widgets/listenable.dart';
 
+/// 外观模式：白天 / 黑夜 / 跟随系统，只有一项，
+/// 直接放在界面基本设置里，不再单独占一个条目和页面。
+class _AppearanceMode extends StatelessWidget {
+  const _AppearanceMode();
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = SettingsService.to;
+    final textStyle = Theme.of(context).textTheme.bodyMedium;
+
+    return Obx(() {
+      final mode = SettingsService.themeModeRx.value;
+      return ListTile(
+        title: const Text('外观模式'),
+        trailing: DropdownButton<AppThemeModeSetting>(
+          value: mode,
+          alignment: Alignment.centerRight,
+          underline: const SizedBox.shrink(),
+          icon: const SizedBox.shrink(),
+          style: textStyle,
+          onChanged: (value) {
+            if (value != null) {
+              settings.themeModeSetting = value;
+            }
+          },
+          items: const [
+            DropdownMenuItem<AppThemeModeSetting>(
+              value: AppThemeModeSetting.light,
+              alignment: Alignment.centerRight,
+              child: Text('白天'),
+            ),
+            DropdownMenuItem<AppThemeModeSetting>(
+              value: AppThemeModeSetting.dark,
+              alignment: Alignment.centerRight,
+              child: Text('黑夜'),
+            ),
+            DropdownMenuItem<AppThemeModeSetting>(
+              value: AppThemeModeSetting.system,
+              alignment: Alignment.centerRight,
+              child: Text('跟随系统'),
+            ),
+          ],
+        ),
+      );
+    });
+  }
+}
+
+/// 字体二选一：系统字体 / 内置字体（思源黑体），
+/// 与首次启动弹窗同一选项，存储键和取值不变。
+class _FontChoice extends StatelessWidget {
+  const _FontChoice();
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = SettingsService.to;
+    final textStyle = Theme.of(context).textTheme.bodyMedium;
+
+    return ListenBuilder(
+      listenable: settings.fixMissingFontListenable,
+      builder: (context, child) => ListTile(
+        title: const Text('字体'),
+        trailing: DropdownButton<bool>(
+          value: settings.fixMissingFont,
+          alignment: Alignment.centerRight,
+          underline: const SizedBox.shrink(),
+          icon: const SizedBox.shrink(),
+          style: textStyle,
+          onChanged: (value) async {
+            if (value == null) {
+              return;
+            }
+            await settings.saveFontChoice(value);
+            AppTheme.updatePostTextStyles();
+            Get.forceAppUpdate();
+          },
+          items: const [
+            DropdownMenuItem<bool>(
+              value: false,
+              alignment: Alignment.centerRight,
+              child: Text('系统字体'),
+            ),
+            DropdownMenuItem<bool>(
+              value: true,
+              alignment: Alignment.centerRight,
+              child: Text('内置字体'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _WideLayoutSettings extends StatelessWidget {
   const _WideLayoutSettings();
 
@@ -461,6 +555,9 @@ class BasicUISettingsView extends StatelessWidget {
           maxWidth: embedded ? double.infinity : 760.0,
           child: ListView(
             children: [
+              const _AppearanceMode(),
+              const _FontChoice(),
+              const Divider(height: 10.0, thickness: 1.0),
               const _WideLayoutSettings(),
               const Divider(height: 10.0, thickness: 1.0),
               const _EndDrawerContent(),

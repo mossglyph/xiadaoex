@@ -21,7 +21,6 @@ import '../modules/post_settings.dart';
 import '../modules/reorder_forums.dart';
 import '../modules/settings.dart';
 import '../modules/scanner.dart';
-import '../modules/ui_settings.dart';
 import '../widgets/feed.dart';
 import '../widgets/forum.dart';
 import '../widgets/history.dart';
@@ -383,7 +382,7 @@ Route? onGenerateRoute(RouteSettings settings) {
             builder: (context) => const NetworkSettingsView());
       case AppRoutes.uiSettingsPath:
         return MaterialPageRoute(
-            settings: settings, builder: (context) => const UISettingsView());
+            settings: settings, builder: (context) => const SettingsView());
       case AppRoutes.basicUISettingsPath:
         return MaterialPageRoute(
             settings: settings,

@@ -4,7 +4,6 @@ import 'package:get/get.dart';
 
 import '../data/services/image.dart';
 import '../data/services/settings.dart';
-import '../routes/routes.dart';
 import '../utils/file_picker_os.dart';
 import '../utils/image.dart';
 import '../utils/responsive.dart';
@@ -282,11 +281,7 @@ class AdvancedSettingsView extends StatelessWidget {
   /// 宽屏设置主从分栏中嵌入右侧时为 true，不显示返回按钮。
   final bool embedded;
 
-  /// 嵌入时点「网络设置」的回调（切换右侧详情），为空时走路由跳转。
-  final VoidCallback? onOpenNetworkSettings;
-
-  const AdvancedSettingsView(
-      {super.key, this.embedded = false, this.onOpenNetworkSettings});
+  const AdvancedSettingsView({super.key, this.embedded = false});
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -298,10 +293,6 @@ class AdvancedSettingsView extends StatelessWidget {
           maxWidth: embedded ? double.infinity : 760.0,
           child: ListView(
             children: [
-              ListTile(
-                  title: const Text('网络设置'),
-                  onTap: onOpenNetworkSettings ??
-                      AppRoutes.toNetworkSettings),
               if (!kIsWeb &&
                   !(GetPlatform.isIOS || GetPlatform.isMacOS) &&
                   ImageService.to.hasStoragePermission)
