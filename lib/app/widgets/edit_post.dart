@@ -2026,7 +2026,7 @@ class _InlineThreadComposerBarState extends State<InlineThreadComposerBar> {
                             style: theme.textTheme.bodyMedium,
                             decoration: const InputDecoration(
                               isDense: true,
-                              hintText: '标题（可选）',
+                              hintText: '标题',
                               contentPadding: EdgeInsets.symmetric(
                                 horizontal: 8.0,
                                 vertical: 6.0,
@@ -2041,7 +2041,7 @@ class _InlineThreadComposerBarState extends State<InlineThreadComposerBar> {
                             style: theme.textTheme.bodyMedium,
                             decoration: const InputDecoration(
                               isDense: true,
-                              hintText: '名称（可选）',
+                              hintText: '名称',
                               contentPadding: EdgeInsets.symmetric(
                                 horizontal: 8.0,
                                 vertical: 6.0,
@@ -2154,7 +2154,7 @@ class _InlineThreadComposerBarState extends State<InlineThreadComposerBar> {
                           decoration: InputDecoration(
                             isDense: true,
                             hintText: _c.threadId != null
-                                ? '回复 ${_c.threadId!.toPostNumber()}… (Ctrl+Enter 发送)'
+                                ? '回复 ${_c.threadId!.toPostNumber()}…'
                                 : '输入回复内容…',
                             hintStyle: theme.textTheme.bodyMedium?.copyWith(
                               color: theme.hintColor,
@@ -2243,7 +2243,7 @@ class _InlineThreadComposerBarState extends State<InlineThreadComposerBar> {
                     ),
                     IconButton(
                       visualDensity: VisualDensity.compact,
-                      tooltip: '发送 (Ctrl+Enter)',
+                      tooltip: '发送',
                       color: canSend
                           ? (isDark
                               ? AppTheme.colorDark
@@ -3055,7 +3055,7 @@ class _EditPostState extends State<EditPost> {
                                     style: textStyle,
                                     decoration: const InputDecoration(
                                       isDense: true,
-                                      hintText: '标题（可选）',
+                                      hintText: '标题',
                                     ),
                                   ),
                                 ),
@@ -3066,7 +3066,7 @@ class _EditPostState extends State<EditPost> {
                                     style: textStyle,
                                     decoration: const InputDecoration(
                                       isDense: true,
-                                      hintText: '名称（可选）',
+                                      hintText: '名称',
                                     ),
                                   ),
                                 ),
@@ -3153,7 +3153,7 @@ class _EditPostState extends State<EditPost> {
                                 decoration: InputDecoration(
                                   isDense: true,
                                   contentPadding: const EdgeInsets.all(12.0),
-                                  hintText: '正文 (Ctrl+Enter 发送)',
+                                  hintText: '正文',
                                   filled: true,
                                   fillColor: fillColor,
                                   enabledBorder: border,
@@ -3298,7 +3298,7 @@ class _EditPostState extends State<EditPost> {
                   ),
                   IconButton(
                     visualDensity: VisualDensity.compact,
-                    tooltip: '发送 (Ctrl+Enter)',
+                    tooltip: '发送',
                     color: isDark
                         ? AppTheme.colorDark
                         : theme.colorScheme.primary,

@@ -259,7 +259,7 @@ class _PageButtonState extends State<PageButton> {
     final theme = Theme.of(context);
 
     return Tooltip(
-      message: '跳转页数 (G / Ctrl+G)',
+      message: '跳转页数',
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
         child: TextButton(

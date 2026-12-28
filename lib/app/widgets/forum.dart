@@ -436,7 +436,7 @@ class _ForumBodyState extends State<ForumBody> {
                               ),
                               HoverQuickAction(
                                 icon: Icons.open_in_new,
-                                tooltip: '新标签页后台打开 (中键 / Ctrl+点击)',
+                                tooltip: '新标签页后台打开',
                                 onTap: () {
                                   openNewTabBackground(ThreadController(
                                     id: mainPost.id,

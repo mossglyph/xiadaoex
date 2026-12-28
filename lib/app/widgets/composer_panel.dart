@@ -745,9 +745,6 @@ class _EmoticonPickerViewState extends State<EmoticonPickerView> {
   }) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final chipBg = isDark
-        ? Colors.white.withValues(alpha: 0.05)
-        : Colors.black.withValues(alpha: 0.035);
     final hoverBg = theme.colorScheme.primary.withValues(
       alpha: isDark ? 0.25 : 0.12,
     );
@@ -756,7 +753,8 @@ class _EmoticonPickerViewState extends State<EmoticonPickerView> {
       width: width,
       height: height,
       child: _HoverableChip(
-        backgroundColor: chipBg,
+        // 静止状态不要框和背景，只在悬停时高亮
+        backgroundColor: Colors.transparent,
         hoverColor: hoverBg,
         padding: const EdgeInsets.symmetric(horizontal: 6.0, vertical: 4.0),
         alignment: Alignment.center,
@@ -914,11 +912,6 @@ class _EmoticonPickerViewState extends State<EmoticonPickerView> {
     bool isCustom = false,
   }) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final cardBg = isDark
-        ? Colors.white.withValues(alpha: 0.05)
-        : Colors.black.withValues(alpha: 0.035);
-    final borderColor = theme.dividerColor.withValues(alpha: 0.3);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -945,8 +938,9 @@ class _EmoticonPickerViewState extends State<EmoticonPickerView> {
                         _scheduleHideAsciiPreview(item);
                       }
                     },
+                    // 静止状态不要边框卡片，只留内容，悬停时靠 InkWell 高亮
                     child: Material(
-                      color: cardBg,
+                      color: Colors.transparent,
                       borderRadius: BorderRadius.circular(10.0),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(10.0),
@@ -956,17 +950,8 @@ class _EmoticonPickerViewState extends State<EmoticonPickerView> {
                               ClipboardData(text: item.text));
                           showToast('已复制 ${item.name}');
                         },
-                        child: Container(
+                        child: Padding(
                           padding: const EdgeInsets.all(8.0),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(10.0),
-                            border: Border.all(
-                              color: _hoveredAsciiArt == item
-                                  ? theme.colorScheme.primary
-                                      .withValues(alpha: 0.65)
-                                  : borderColor,
-                            ),
-                          ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,

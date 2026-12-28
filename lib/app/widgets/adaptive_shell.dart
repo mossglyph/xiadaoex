@@ -151,7 +151,7 @@ class WideSidebar extends StatelessWidget {
                   color: appBarBg,
                   alignment: Alignment.center,
                   child: IconButton(
-                    tooltip: '展开侧边栏 (Ctrl+B)',
+                    tooltip: '展开侧边栏',
                     icon: Icon(Icons.menu, color: onAppBar),
                     onPressed: () => settings.wideSidebarExpanded = true,
                   ),
@@ -174,7 +174,7 @@ class WideSidebar extends StatelessWidget {
                 const HistoryButton(),
                 const FeedButton(),
                 IconButton(
-                  tooltip: '快捷键与键鼠指南 (? / F1)',
+                  tooltip: '快捷键与键鼠指南',
                   icon: const Icon(Icons.keyboard_outlined),
                   onPressed: showShortcutCheatSheetDialog,
                 ),
@@ -248,12 +248,12 @@ class WideSidebar extends StatelessWidget {
                       SearchButton(iconColor: onAppBar),
                       SettingsButton(iconColor: onAppBar),
                       IconButton(
-                        tooltip: '快捷键与键鼠指南 (? / F1)',
+                        tooltip: '快捷键与键鼠指南',
                         icon: Icon(Icons.keyboard_outlined, color: onAppBar),
                         onPressed: showShortcutCheatSheetDialog,
                       ),
                       IconButton(
-                        tooltip: '收起侧边栏 (Ctrl+B)',
+                        tooltip: '收起侧边栏',
                         icon: Icon(Icons.menu_open, color: onAppBar),
                         onPressed: () => settings.wideSidebarExpanded = false,
                       ),
@@ -455,7 +455,7 @@ class _WideTabsPopoverContent extends StatelessWidget {
                   if (stacks.canReopenClosedTab)
                     IconButton(
                       visualDensity: VisualDensity.compact,
-                      tooltip: '恢复已关闭标签页 (Ctrl+Shift+T)',
+                      tooltip: '恢复已关闭标签页',
                       icon: const Icon(Icons.restore, size: 18.0),
                       onPressed: () {
                         _reopenClosedWideTab();
@@ -464,7 +464,7 @@ class _WideTabsPopoverContent extends StatelessWidget {
                     ),
                   IconButton(
                     visualDensity: VisualDensity.compact,
-                    tooltip: '新建标签页 (Ctrl+T)',
+                    tooltip: '新建标签页',
                     icon: const Icon(Icons.add, size: 19.0),
                     onPressed: () {
                       _openNewDefaultWideTab();
@@ -643,19 +643,19 @@ class _WideTabBarState extends State<WideTabBar> {
       items: [
         CursorContextMenuItem(
           icon: Icons.add_box_outlined,
-          label: '新建标签页 (Ctrl+T)',
+          label: '新建标签页',
           onTap: _openNewDefaultWideTab,
         ),
         if (stacks.canReopenClosedTab)
           CursorContextMenuItem(
             icon: Icons.restore,
-            label: '恢复已关闭标签页 (Ctrl+Shift+T)',
+            label: '恢复已关闭标签页',
             onTap: _reopenClosedWideTab,
           ),
         if (stacks.length > 1)
           CursorContextMenuItem(
             icon: Icons.close,
-            label: '关闭此标签页 (Ctrl+W)',
+            label: '关闭此标签页',
             dividerBefore: true,
             onTap: () => _closeWideTab(index),
           ),
@@ -724,7 +724,7 @@ class _WideTabBarState extends State<WideTabBar> {
             ),
             IconButton(
               visualDensity: VisualDensity.compact,
-              tooltip: '新建标签页 (Ctrl+T)',
+              tooltip: '新建标签页',
               icon: const Icon(Icons.add, size: 19.0),
               onPressed: _openNewDefaultWideTab,
             ),
@@ -949,8 +949,8 @@ class WideLayoutModeToggleButton extends StatelessWidget {
       return IconButton(
         visualDensity: VisualDensity.compact,
         tooltip: isSplitMode
-            ? '主从分栏（Ctrl+\\ 切换）'
-            : '多列瀑布流（Ctrl+\\ 切换）',
+            ? '主从分栏'
+            : '多列瀑布流',
         icon: Icon(
           isSplitMode
               ? Icons.vertical_split_outlined

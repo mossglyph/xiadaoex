@@ -5,6 +5,19 @@ import '../routes/routes.dart';
 import 'extensions.dart';
 import 'theme.dart';
 
+/// 正文切段结果：[text] 与 [referenceId] 二选一
+class ContentSegment {
+  final String? text;
+
+  final int? referenceId;
+
+  const ContentSegment.text(this.text) : referenceId = null;
+
+  const ContentSegment.reference(this.referenceId) : text = null;
+
+  bool get isReference => referenceId != null;
+}
+
 abstract class Regex {
   static const String _link =
       r'((?:https?:\/\/)*(?:www\.)?nmbxd[0-9]*\.com\/f\/[^\s]+|https?:\/\/(?:[a-zA-Z0-9]+\.)?[a-zA-Z0-9-]+\.[a-zA-Z]{2,}[-a-zA-Z0-9@%_+.~#?&/=|:;,]*|www[0-9]*\.[a-zA-Z0-9-]+\.[a-zA-Z]{2,}[-a-zA-Z0-9@%_+.~#?&/=|:;,]*)';
@@ -99,6 +112,68 @@ abstract class Regex {
     }
 
     return null;
+  }
+
+  static final RegExp _hiddenBlockRegex =
+      RegExp(r'\[h\].*?\[/h\]', dotAll: true);
+
+  static final RegExp _htmlTagRegex = RegExp(r'<[^>]*>');
+
+  static final RegExp _segmentEdgeRegex =
+      RegExp(r'^(?:<br\s*/?>|&nbsp;|\s)+|(?:<br\s*/?>|&nbsp;|\s)+$');
+
+  /// 按与 [onText] 相同的规则把正文切成文字段与引用段。
+  ///
+  /// 链接、隐藏文字块和 HTML 标签内部的数字不算引用；没有引用时
+  /// 返回单个文字段。文字段首尾的换行会被去掉，段与段之间的
+  /// 间距由引用块自身的边距承担。
+  static List<ContentSegment> splitReferences(String text) {
+    final protectedRanges = <(int, int)>[
+      for (final match in _hiddenBlockRegex.allMatches(text))
+        (match.start, match.end),
+      for (final match in _htmlTagRegex.allMatches(text))
+        (match.start, match.end),
+    ];
+
+    bool isProtected(int start, int end) => protectedRanges
+        .any((range) => start < range.$2 && end > range.$1);
+
+    final segments = <ContentSegment>[];
+    int cursor = 0;
+
+    void addText(int start, int end) {
+      if (end <= start) return;
+      final segment =
+          text.substring(start, end).replaceAll(_segmentEdgeRegex, '');
+      if (segment.isNotEmpty) {
+        segments.add(ContentSegment.text(segment));
+      }
+    }
+
+    for (final match in _contentRegex.allMatches(text)) {
+      if (match[1] != null) continue;
+      if (isProtected(match.start, match.end)) continue;
+
+      String? id = match[2] ?? match[3];
+      // 纯数字只有大于 50000000 才算是串号，与 onText 保持一致
+      if (id == null) {
+        final n = match[4];
+        if (n != null && int.parse(n) >= 50000000) {
+          id = n;
+        }
+      }
+      if (id == null) continue;
+
+      addText(cursor, match.start);
+      segments.add(ContentSegment.reference(int.parse(id)));
+      cursor = match.end;
+    }
+
+    if (segments.every((segment) => !segment.isReference)) {
+      return [ContentSegment.text(text)];
+    }
+    addText(cursor, text.length);
+    return segments;
   }
 
   static int? getPostId(String text) {

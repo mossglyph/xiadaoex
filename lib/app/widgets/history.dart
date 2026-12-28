@@ -526,7 +526,7 @@ class _BrowseHistoryItemState extends State<_BrowseHistoryItem> {
                       hoverActions: [
                         HoverQuickAction(
                           icon: Icons.open_in_new,
-                          tooltip: '新标签页后台打开 (中键 / Ctrl+点击)',
+                          tooltip: '新标签页后台打开',
                           onTap: () {
                             openNewTabBackground(
                               ThreadController(
@@ -792,7 +792,7 @@ class _PostHistoryItemState extends State<_PostHistoryItem> {
                           if (_post.hasPostId && postBase.isNormalPost)
                             HoverQuickAction(
                               icon: Icons.open_in_new,
-                              tooltip: '新标签页后台打开 (中键 / Ctrl+点击)',
+                              tooltip: '新标签页后台打开',
                               onTap: () {
                                 openNewTabBackground(ThreadController(
                                   id: postBase.id,
@@ -1076,7 +1076,7 @@ class _ReplyHistoryItemState extends State<_ReplyHistoryItem> {
                         hoverActions: [
                           HoverQuickAction(
                             icon: Icons.open_in_new,
-                            tooltip: '新标签页后台打开主串 (中键 / Ctrl+点击)',
+                            tooltip: '新标签页后台打开主串',
                             onTap: () {
                               openNewTabBackground(ThreadController(
                                 id: _reply.mainPostId,

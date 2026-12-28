@@ -366,7 +366,7 @@ class _TaggedPostListItemState extends State<_TaggedPostListItem> {
                       if (!_post.isPostHistory && _mainPostId != null)
                         HoverQuickAction(
                           icon: Icons.open_in_new,
-                          tooltip: '新标签页后台打开 (中键 / Ctrl+点击)',
+                          tooltip: '新标签页后台打开',
                           onTap: () {
                             openNewTabBackground(ThreadController(
                               id: _mainPostId!,

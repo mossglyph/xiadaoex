@@ -277,7 +277,7 @@ class _AddCookieForm extends StatelessWidget {
                   : null,
             ),
             TextFormField(
-              decoration: const InputDecoration(labelText: '备注（可不填）'),
+              decoration: const InputDecoration(labelText: '备注'),
               onSaved: (newValue) => note = newValue,
             ),
             // autocorrect: true

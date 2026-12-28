@@ -327,7 +327,7 @@ class SearchButton extends StatelessWidget {
   Widget build(BuildContext context) => IconButton(
       padding: iconPadding,
       onPressed: () => _onTap(context),
-      tooltip: '查询 (Ctrl+K / /)',
+      tooltip: '查询',
       icon: Icon(Icons.search, color: iconColor));
 }
 
@@ -516,7 +516,7 @@ class SettingsButton extends StatelessWidget {
   Widget build(BuildContext context) => IconButton(
       padding: iconPadding,
       onPressed: _onTap,
-      tooltip: '设置 (Ctrl+,)',
+      tooltip: '设置',
       icon: Icon(Icons.settings, color: iconColor));
 }
 

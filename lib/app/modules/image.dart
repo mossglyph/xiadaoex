@@ -500,7 +500,7 @@ class _BottomOverlay extends StatelessWidget {
       builder: (context, scale, _) {
         final int percent = (scale * 100).round();
         return Tooltip(
-          message: '点击重置为适应窗口 (0)',
+          message: '点击重置为适应窗口',
           child: InkWell(
             borderRadius: BorderRadius.circular(8.0),
             onTap: () => onSelectFitMode(ImageViewerFitMode.fitScreen),
@@ -556,14 +556,14 @@ class _BottomOverlay extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 IconButton(
-                  tooltip: '返回 (Esc)',
+                  tooltip: '返回',
                   onPressed: onBack,
                   icon: Icon(Icons.arrow_back, color: AppTheme.colorDark),
                 ),
                 if (galleryCount > 1) ...[
                   _divider(),
                   IconButton(
-                    tooltip: '上一张 (← / [)',
+                    tooltip: '上一张',
                     onPressed: onPrevImage,
                     icon: Icon(
                       Icons.chevron_left,
@@ -584,7 +584,7 @@ class _BottomOverlay extends StatelessWidget {
                     ),
                   ),
                   IconButton(
-                    tooltip: '下一张 (→ / ])',
+                    tooltip: '下一张',
                     onPressed: onNextImage,
                     icon: Icon(
                       Icons.chevron_right,
@@ -596,13 +596,13 @@ class _BottomOverlay extends StatelessWidget {
                 ],
                 _divider(),
                 IconButton(
-                  tooltip: '缩小 (-)',
+                  tooltip: '缩小',
                   onPressed: onZoomOut,
                   icon: Icon(Icons.zoom_out, color: AppTheme.colorDark),
                 ),
                 _zoomBadge(),
                 IconButton(
-                  tooltip: '放大 (+)',
+                  tooltip: '放大',
                   onPressed: onZoomIn,
                   icon: Icon(Icons.zoom_in, color: AppTheme.colorDark),
                 ),
@@ -615,28 +615,28 @@ class _BottomOverlay extends StatelessWidget {
                       _modeButton(
                         mode: ImageViewerFitMode.fitScreen,
                         activeMode: activeMode,
-                        tooltip: '适应窗口 (0)',
+                        tooltip: '适应窗口',
                         icon: const Icon(Icons.fit_screen),
                       ),
                       const SizedBox(width: 2.0),
                       _modeButton(
                         mode: ImageViewerFitMode.actualSize,
                         activeMode: activeMode,
-                        tooltip: '原图 1:1 (1)',
+                        tooltip: '原图 1:1',
                         icon: const Text('1:1'),
                       ),
                       const SizedBox(width: 2.0),
                       _modeButton(
                         mode: ImageViewerFitMode.fitWidth,
                         activeMode: activeMode,
-                        tooltip: '适应宽度 (W)',
+                        tooltip: '适应宽度',
                         icon: const Icon(Icons.swap_horiz),
                       ),
                       const SizedBox(width: 2.0),
                       _modeButton(
                         mode: ImageViewerFitMode.fitHeight,
                         activeMode: activeMode,
-                        tooltip: '适应高度 (H)',
+                        tooltip: '适应高度',
                         icon: const Icon(Icons.swap_vert),
                       ),
                     ],
@@ -644,14 +644,14 @@ class _BottomOverlay extends StatelessWidget {
                 ),
                 _divider(),
                 IconButton(
-                  tooltip: '旋转 (R)',
+                  tooltip: '旋转',
                   onPressed: onRotate,
                   icon: Icon(Icons.rotate_right, color: AppTheme.colorDark),
                 ),
                 ValueListenableBuilder<bool>(
                   valueListenable: mirrorListenable,
                   builder: (context, isMirrored, _) => IconButton(
-                    tooltip: '镜像 (M)',
+                    tooltip: '镜像',
                     onPressed: onToggleMirror,
                     icon: Icon(
                       Icons.flip,
@@ -665,7 +665,7 @@ class _BottomOverlay extends StatelessWidget {
                   icon: Icon(Icons.brush, color: AppTheme.colorDark),
                 ),
                 IconButton(
-                  tooltip: '保存 (Ctrl+S)',
+                  tooltip: '保存',
                   onPressed: onSaveImage,
                   icon: Icon(Icons.save_alt, color: AppTheme.colorDark),
                 ),
@@ -1780,7 +1780,7 @@ class _ImageViewState extends State<ImageView> {
                                   color: const Color(0x991E1E1E),
                                   shape: const CircleBorder(),
                                   child: IconButton(
-                                    tooltip: '上一张 (← / [)',
+                                    tooltip: '上一张',
                                     iconSize: 28.0,
                                     color: Colors.white,
                                     icon: const Icon(Icons.chevron_left),
@@ -1799,7 +1799,7 @@ class _ImageViewState extends State<ImageView> {
                                   color: const Color(0x991E1E1E),
                                   shape: const CircleBorder(),
                                   child: IconButton(
-                                    tooltip: '下一张 (→ / ])',
+                                    tooltip: '下一张',
                                     iconSize: 28.0,
                                     color: Colors.white,
                                     icon: const Icon(Icons.chevron_right),

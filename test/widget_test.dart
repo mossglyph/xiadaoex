@@ -767,6 +767,60 @@ void main() {
       expect(find.text('F5欧拉'), findsOneWidget);
     });
 
+    testWidgets('emoticon items have no box or background at rest',
+        (tester) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.theme,
+          home: Scaffold(
+            body: SizedBox(
+              width: 360,
+              height: 460,
+              child: EmoticonPickerView(
+                includeBlueIslandOverride: true,
+                customEmoticonsOverride: const <EmoticonData>[],
+                recentTextsOverride: const <String>[],
+                onInsert: (_, [_]) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      void expectNoBoxes() {
+        final listView = find.byType(ListView);
+        final materials = tester.widgetList<Material>(
+          find.descendant(of: listView, matching: find.byType(Material)),
+        );
+        for (final material in materials) {
+          expect(material.color, Colors.transparent);
+        }
+        expect(
+          find.descendant(
+            of: listView,
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is Container &&
+                  widget.decoration is BoxDecoration &&
+                  (widget.decoration as BoxDecoration).border != null,
+            ),
+          ),
+          findsNothing,
+        );
+      }
+
+      // 颜文字项静止状态无背景填充
+      expect(find.text('|∀ﾟ'), findsOneWidget);
+      expectNoBoxes();
+
+      // 字符画项静止状态无边框卡片
+      await tester.tap(find.text('字符画'));
+      await tester.pumpAndSettle();
+      expect(find.text('F5欧拉'), findsOneWidget);
+      expectNoBoxes();
+    });
+
     testWidgets('ComposerSidePanel switches to Tools tab and inserts dice preset',
         (tester) async {
       ComposerPanelTab activeTab = ComposerPanelTab.emoticons;
