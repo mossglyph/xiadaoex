@@ -1656,14 +1656,14 @@ class SearchDialog extends StatelessWidget {
             postListDialog(const ConfirmCancelDialog(
               // autocorrect: false
               contentWidget: Text.rich(TextSpan(
-                text: "搜索内容尽量不要是HTML标签和样式相关字符串，比如'font'、'color'、'br'。\n通配符 ",
+                text: "避免搜 HTML 标签/样式词，如 'font'、'color'、'br'。\n通配符 ",
                 children: [
                   TextSpan(
                     children: [
                       TextSpan(text: '*', style: AppTheme.boldRed),
-                      TextSpan(text: ' 匹配零个或多个任意字符。\n通配符 '),
+                      TextSpan(text: ' 匹配零个或多个字符。\n通配符 '),
                       TextSpan(text: '?', style: AppTheme.boldRed),
-                      TextSpan(text: ' 匹配任意一个字符，通常汉字包含三个或四个字符。'),
+                      TextSpan(text: ' 匹配一个字符（汉字通常 3-4 个字符）。'),
                     ],
                   ),
                 ],

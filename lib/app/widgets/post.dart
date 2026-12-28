@@ -400,7 +400,7 @@ class _PostSage extends StatelessWidget {
         )),
         const SizedBox(width: 5.0),
         QuestionTooltip(
-          message: '被SAGE的串不会因为新回复而被顶上来，且一定时间后无法回复',
+          message: 'SAGE 后不顶串，到期不能回复',
           size: fontSize != null ? (fontSize - 2.0) : null,
         ),
       ],

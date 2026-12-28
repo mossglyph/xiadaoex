@@ -42,7 +42,7 @@ class _ConnectionTimeout extends StatelessWidget {
     return ListenBuilder(
       listenable: settings.connectionTimeoutListenable,
       builder: (context, child) => ListTile(
-        title: const Text('建立网络连接的超时时间'),
+        title: const Text('连接超时'),
         trailing: Text('${settings.connectionTimeout}'),
         onTap: () async {
           final n = await Get.dialog<int>(NumRangeDialog<int>(

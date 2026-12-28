@@ -128,7 +128,7 @@ class _RestoreForumPage extends StatelessWidget {
     return ListenBuilder(
       listenable: settings.restoreForumPageListenable,
       builder: (context, child) => SwitchListTile(
-        title: const Text('恢复标签页时恢复时间线和版块的页数'),
+        title: const Text('恢复标签页页数'),
         value: settings.restoreForumPage,
         onChanged: (value) => settings.restoreForumPage = value,
       ),
@@ -147,7 +147,7 @@ class _AddDeleteFeedInThread extends StatelessWidget {
     return ListenBuilder(
       listenable: settings.addDeleteFeedInThreadListenable,
       builder: (context, child) => SwitchListTile(
-        title: const Text('串页面右上角菜单增加取消订阅选项'),
+        title: const Text('串菜单显示取消订阅'),
         value: settings.addDeleteFeedInThread,
         onChanged: (value) => settings.addDeleteFeedInThread = value,
       ),
@@ -166,7 +166,7 @@ class _LongPressButtonToOpenNewTab extends StatelessWidget {
     return ListenBuilder(
       listenable: settings.longPressButtonToOpenNewTabListenable,
       builder: (context, child) => SwitchListTile(
-        title: const Text('长按历史或订阅/标签按钮会在新标签页打开对应页面'),
+        title: const Text('长按历史/订阅按钮新标签页打开'),
         value: settings.longPressButtonToOpenNewTab,
         onChanged: (value) => settings.longPressButtonToOpenNewTab = value,
       ),
@@ -185,7 +185,7 @@ class _MaxPagesEachTab extends StatelessWidget {
     return ListenBuilder(
       listenable: settings.maxPagesEachTabListenable,
       builder: (context, child) => ListTile(
-        title: const Text('每个标签页同时保持状态的最多页数'),
+        title: const Text('每标签页保留页数上限'),
         // autocorrect: false
         // autocorrect: true
         trailing: Text('${settings.maxPagesEachTab}'),
@@ -213,7 +213,7 @@ class _ImageDisposeDistance extends StatelessWidget {
     return ListenBuilder(
       listenable: settings.imageDisposeDistanceListenable,
       builder: (context, child) => ListTile(
-        title: const Text('非适应模式下移动未放大的图片导致返回的最小距离'),
+        title: const Text('未放大图片滑动返回距离'),
         trailing: Text('${settings.imageDisposeDistance}'),
         onTap: () async {
           final n = await Get.dialog<int>(NumRangeDialog<int>(
@@ -242,7 +242,7 @@ class _FixedImageDisposeRatio extends StatelessWidget {
     return ListenBuilder(
       listenable: settings.fixedImageDisposeRatioListenable,
       builder: (context, child) => ListTile(
-        title: const Text('适应模式下移动未缩放的大图导致返回的最小距离占屏幕高度或宽度的比例'),
+        title: const Text('大图滑动返回距离比例'),
         trailing: Text('${settings.fixedImageDisposeRatio}'),
         onTap: () async {
           final ratio = await Get.dialog<double>(NumRangeDialog<double>(
@@ -271,7 +271,7 @@ class _ShowGuide extends StatelessWidget {
     return ListenBuilder(
       listenable: settings.showGuideListenable,
       builder: (context, child) => SwitchListTile(
-        title: const Text('下一次启动应用时显示用户指导'),
+        title: const Text('下次启动显示用户指导'),
         value: settings.rawShowGuide,
         onChanged: (value) => settings.showGuide = value,
       ),

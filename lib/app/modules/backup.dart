@@ -188,7 +188,7 @@ class _BackupDialogState extends State<_BackupDialog> {
 
                   final file = await BackupData.backupData(
                       path, backups, (value) => num.value = value);
-                  _showDialog('备份应用数据成功，请马上重启应用，备份文件保存在 $file');
+                  _showDialog('备份成功，请重启应用。文件：$file');
                 }
               } else {
                 debugPrint('用户放弃或者获取备份保存文件夹失败');
@@ -376,7 +376,7 @@ class _RestoreDialogState extends State<_RestoreDialog> {
                         return '恢复 ${restore.title} 的数据出现错误：$e';
                       }).followedBy([
                         if (errors.length < restores.length)
-                          '其余应用数据恢复成功，请马上重启应用'
+                          '恢复成功，请重启应用'
                         else
                           '请马上重启应用'
                       ]).join('\n');

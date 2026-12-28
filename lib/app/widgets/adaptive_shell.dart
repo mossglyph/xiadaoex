@@ -949,8 +949,8 @@ class WideLayoutModeToggleButton extends StatelessWidget {
       return IconButton(
         visualDensity: VisualDensity.compact,
         tooltip: isSplitMode
-            ? '当前：主从分栏（Ctrl+\\ 切换为多列瀑布流）'
-            : '当前：多列瀑布流（Ctrl+\\ 切换为主从分栏）',
+            ? '主从分栏（Ctrl+\\ 切换）'
+            : '多列瀑布流（Ctrl+\\ 切换）',
         icon: Icon(
           isSplitMode
               ? Icons.vertical_split_outlined
@@ -1063,7 +1063,7 @@ class EmptyDetailPane extends StatelessWidget {
                     borderRadius: BorderRadius.circular(20.0),
                   ),
                   child: Text(
-                    '从左侧列表选择任意串开始并排阅读',
+                    '选择左侧的串开始阅读',
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: hintColor,
                       fontWeight: FontWeight.w500,
@@ -1089,12 +1089,6 @@ class EmptyDetailPane extends StatelessWidget {
                       label: const Text('查看岛内公告'),
                     ),
                   ],
-                ),
-                const SizedBox(height: 14.0),
-                Text(
-                  '拖拽中间分隔线可调节分栏宽度 · 打开串后底部即可直接快捷回复并在右侧展开表情栏',
-                  style: theme.textTheme.bodySmall?.copyWith(color: hintColor),
-                  textAlign: TextAlign.center,
                 ),
               ],
             ),
