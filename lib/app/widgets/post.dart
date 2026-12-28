@@ -21,6 +21,7 @@ import '../utils/toast.dart';
 import 'content.dart';
 import 'desktop_interactions.dart';
 import 'dialog.dart';
+import 'expanded_reference.dart';
 import 'forum_name.dart';
 import 'listenable.dart';
 import 'post_list_scope.dart';
@@ -209,6 +210,9 @@ class _PostId extends StatelessWidget {
   /// 串号被按时调用，参数是串号
   final ValueSetter<int>? onTapPostId;
 
+  /// 串号被长按时调用，参数是串号；不传则复制串号引用
+  final ValueSetter<int>? onLongPressPostId;
+
   final TextStyle? textStyle;
 
   const _PostId(
@@ -216,6 +220,7 @@ class _PostId extends StatelessWidget {
       {required this.postId,
       this.longPressPostIdToCopy = true,
       this.onTapPostId,
+      this.onLongPressPostId,
       this.textStyle});
 
   @override
@@ -236,6 +241,10 @@ class _PostId extends StatelessWidget {
               onTap: onTapPostId != null ? () => onTapPostId!(postId) : null,
               onLongPress: longPressPostIdToCopy
                   ? () async {
+                      if (onLongPressPostId != null) {
+                        onLongPressPostId!(postId);
+                        return;
+                      }
                       await Clipboard.setData(
                           ClipboardData(text: postId.toPostReference()));
                       showToast('已复制 ${postId.toPostReference()}');
@@ -246,6 +255,61 @@ class _PostId extends StatelessWidget {
           )
         : text;
   }
+}
+
+/// 串标题行：饼干、时间、串号，供展开引用复用
+class PostHeaderRow extends StatelessWidget {
+  final PostBase post;
+
+  final String? poUserHash;
+
+  final bool showPoTag;
+
+  final ValueSetter<int>? onTapPostId;
+
+  final ValueSetter<int>? onLongPressPostId;
+
+  final Widget? trailing;
+
+  const PostHeaderRow({
+    super.key,
+    required this.post,
+    this.poUserHash,
+    this.showPoTag = true,
+    this.onTapPostId,
+    this.onLongPressPostId,
+    this.trailing,
+  });
+
+  @override
+  Widget build(BuildContext context) => Row(
+        children: [
+          Flexible(
+            flex: 2,
+            child: _PostUser(
+              userHash: post.userHash,
+              isAdmin: post.isAdmin,
+              isPo: post.userHash == poUserHash,
+              showPoTag: showPoTag,
+            ),
+          ),
+          const SizedBox(width: 6.0),
+          Flexible(
+            flex: 2,
+            child: _PostTime(postTime: post.postTime),
+          ),
+          const SizedBox(width: 6.0),
+          Flexible(
+            flex: 2,
+            child: _PostId(
+              postId: post.id,
+              onTapPostId: onTapPostId,
+              onLongPressPostId: onLongPressPostId,
+            ),
+          ),
+          ?trailing,
+        ],
+      );
 }
 
 class _PostReplyCount extends StatelessWidget {
@@ -289,13 +353,12 @@ class _PostReplyCount extends StatelessWidget {
   }
 }
 
-class _PostTitle extends StatelessWidget {
+class PostTitle extends StatelessWidget {
   final String title;
 
   final TextStyle? textStyle;
 
-  // ignore: unused_element
-  const _PostTitle({required this.title, this.textStyle});
+  const PostTitle({super.key, required this.title, this.textStyle});
 
   @override
   Widget build(BuildContext context) {
@@ -328,13 +391,12 @@ class _PostTitle extends StatelessWidget {
   }
 }
 
-class _PostName extends StatelessWidget {
+class PostName extends StatelessWidget {
   final String name;
 
   final TextStyle? textStyle;
 
-  // ignore: unused_element
-  const _PostName({required this.name, this.textStyle});
+  const PostName({super.key, required this.name, this.textStyle});
 
   @override
   Widget build(BuildContext context) {
@@ -586,9 +648,9 @@ class PostDraft extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             if (title?.isNotEmpty ?? false)
-              _PostTitle(title: title!, textStyle: textStyle),
+              PostTitle(title: title!, textStyle: textStyle),
             if (name?.isNotEmpty ?? false)
-              _PostName(name: name!, textStyle: textStyle),
+              PostName(name: name!, textStyle: textStyle),
             if (content?.isNotEmpty ?? false)
               contentMaxLines != null
                   ? ExpandableText(
@@ -672,6 +734,10 @@ class PostContent extends StatelessWidget {
       Color? hiddenTextColor,
       TextStyle? contentTextStyle,
       OnTextCallback? onText,
+      bool expandReferences = true,
+      ReferenceFetcher? referenceFetcher,
+      ValueSetter<int>? onTapReferenceId,
+      ValueSetter<int>? onCopyReference,
       this.showFullTime = true,
       this.showPostId = true,
       this.showForumName = true,
@@ -712,7 +778,11 @@ class PostContent extends StatelessWidget {
         textStyle: contentTextStyle != null
             ? settings.postContentTextStyle(contentTextStyle)
             : AppTheme.postContentTextStyle,
-        onText: onText);
+        onText: onText,
+        expandReferences: expandReferences,
+        referenceFetcher: referenceFetcher,
+        onTapReferenceId: onTapReferenceId,
+        onCopyReference: onCopyReference);
   }
 
   @override
@@ -802,9 +872,9 @@ class PostContent extends StatelessWidget {
             ),
           ),
           if (post.title.isNotEmpty && post.title != '无标题')
-            _PostTitle(title: post.title, textStyle: contentTextStyle),
+            PostTitle(title: post.title, textStyle: contentTextStyle),
           if (post.name.isNotEmpty && post.name != '无名氏')
-            _PostName(name: post.name, textStyle: contentTextStyle),
+            PostName(name: post.name, textStyle: contentTextStyle),
           if (isSage != null && isSage) _PostSage(textStyle: contentTextStyle),
           if (contentMaxHeight != null)
             ConstrainedBox(
@@ -868,6 +938,10 @@ class PostInkWell extends StatelessWidget {
       Color? hiddenTextColor,
       TextStyle? contentTextStyle,
       OnTextCallback? onText,
+      bool expandReferences = true,
+      ReferenceFetcher? referenceFetcher,
+      ValueSetter<int>? onTapReferenceId,
+      ValueSetter<int>? onCopyReference,
       bool showFullTime = true,
       bool showPostId = true,
       bool showForumName = true,
@@ -906,6 +980,10 @@ class PostInkWell extends StatelessWidget {
             hiddenTextColor: hiddenTextColor,
             contentTextStyle: contentTextStyle,
             onText: onText,
+            expandReferences: expandReferences,
+            referenceFetcher: referenceFetcher,
+            onTapReferenceId: onTapReferenceId,
+            onCopyReference: onCopyReference,
             showFullTime: showFullTime,
             showPostId: showPostId,
             showForumName: showForumName,

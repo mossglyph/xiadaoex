@@ -14,6 +14,7 @@ import '../utils/regex.dart';
 import '../utils/text.dart';
 import '../utils/url.dart';
 import 'desktop_interactions.dart';
+import 'expanded_reference.dart';
 import 'image.dart';
 import 'listenable.dart';
 
@@ -104,6 +105,27 @@ class Content extends StatefulWidget {
 
   final OnTextCallback? onText;
 
+  /// 是否把正文里的引用默认展开；带行数上限的列表卡片不展开
+  final bool expandReferences;
+
+  /// 本串在引用链中的层数，普通串为 0
+  final int referenceDepth;
+
+  /// 当前批次允许展开到的层数
+  final int referenceLimit;
+
+  /// 引用请求函数，仅供测试注入
+  final ReferenceFetcher? referenceFetcher;
+
+  /// 引用串号被单击时调用，参数是串号；不传则弹引用预览
+  final ValueSetter<int>? onTapReferenceId;
+
+  /// 引用串号被长按时调用，参数是串号；不传则复制串号引用
+  final ValueSetter<int>? onCopyReference;
+
+  /// 覆盖正文文字，供引用切段后的文字段复用本组件
+  final String? contentOverride;
+
   const Content(
       {super.key,
       required this.post,
@@ -120,7 +142,14 @@ class Content extends StatefulWidget {
       this.enableLinkHoverPreview = true,
       this.hiddenTextColor,
       this.textStyle,
-      this.onText})
+      this.onText,
+      this.expandReferences = true,
+      this.referenceDepth = 0,
+      this.referenceLimit = referenceExpandBatch,
+      this.referenceFetcher,
+      this.onTapReferenceId,
+      this.onCopyReference,
+      this.contentOverride})
       : assert(onPaintImage == null || displayImage),
         assert(!canReturnImageData || (displayImage && onPaintImage != null)),
         assert(!canTapHiddenText || onTapLink != null);
@@ -147,6 +176,15 @@ class _ContentState extends State<Content> {
   BuildContext? _middleLinkContext;
 
   bool get _hasHiddenText => _text != null;
+
+  String get _content => widget.contentOverride ?? widget.post.content;
+
+  /// 切段结果；为空表示不展开引用，走原渲染路径
+  List<ContentSegment>? get _segments {
+    if (!widget.expandReferences || widget.maxLines != null) return null;
+    final segments = Regex.splitReferences(_content);
+    return segments.any((segment) => segment.isReference) ? segments : null;
+  }
 
   void _clearMiddleClickState() {
     _middlePointer = null;
@@ -319,7 +357,7 @@ class _ContentState extends State<Content> {
       _disposeLinkRecognizers();
       _htmlText = HtmlText(
         context,
-        widget.post.content,
+        _content,
         onTapLink: widget.onTapLink,
         onText: _onText,
         isParsingTextRecursively: true,
@@ -390,7 +428,7 @@ class _ContentState extends State<Content> {
   void initState() {
     super.initState();
 
-    _text = Regex.replaceHiddenTag(widget.post.content);
+    _text = Regex.replaceHiddenTag(_content);
 
     _setHtmlText();
   }
@@ -401,7 +439,7 @@ class _ContentState extends State<Content> {
 
     if (!_hasHiddenText &&
         (widget.textStyle != oldWidget.textStyle ||
-            widget.post.content != oldWidget.post.content ||
+            _content != (oldWidget.contentOverride ?? oldWidget.post.content) ||
             widget.mainPostId != oldWidget.mainPostId ||
             widget.poUserHash != oldWidget.poUserHash)) {
       assert(_hiddenTextList.isEmpty);
@@ -426,9 +464,90 @@ class _ContentState extends State<Content> {
     super.dispose();
   }
 
+  /// 引用展开渲染：文字段复用本组件，引用段交给 [ExpandedReference]，
+  /// 图片只在第一个文字段（或引用段之前）出现一次。
+  Widget _buildExpanded(BuildContext context, List<ContentSegment> segments) {
+    final settings = SettingsService.to;
+    final children = <Widget>[];
+    bool imagePlaced = false;
+
+    Widget thumbImage() => ThumbImage(
+          post: widget.post,
+          poUserHash: widget.poUserHash,
+          onPaintImage: widget.onPaintImage,
+          canReturnImageData: widget.canReturnImageData,
+          allowShowLargeImageInPlace: widget.allowShowLargeImageInPlace,
+        );
+
+    for (final segment in segments) {
+      if (segment.isReference) {
+        if (!imagePlaced &&
+            settings.showImage &&
+            widget.displayImage &&
+            widget.post.hasImage) {
+          children.add(Align(
+            alignment: Alignment.centerLeft,
+            child: thumbImage(),
+          ));
+          imagePlaced = true;
+        }
+        children.add(ExpandedReference(
+          postId: segment.referenceId!,
+          depth: widget.referenceDepth + 1,
+          limit: widget.referenceLimit,
+          mainPostId: widget.mainPostId,
+          poUserHash: widget.poUserHash,
+          onTapLink: widget.onTapLink,
+          canTapHiddenText: widget.canTapHiddenText,
+          enableTextSelection: widget.enableTextSelection,
+          hiddenTextColor: widget.hiddenTextColor,
+          textStyle: widget.textStyle,
+          onText: widget.onText,
+          fetcher: widget.referenceFetcher,
+          onTapReferenceId: widget.onTapReferenceId,
+          onCopyReference: widget.onCopyReference,
+        ));
+      } else {
+        children.add(Content(
+          post: widget.post,
+          mainPostId: widget.mainPostId,
+          poUserHash: widget.poUserHash,
+          onTapLink: widget.onTapLink,
+          onPaintImage: imagePlaced ? null : widget.onPaintImage,
+          displayImage: !imagePlaced && widget.displayImage,
+          canReturnImageData: !imagePlaced && widget.canReturnImageData,
+          canTapHiddenText: widget.canTapHiddenText,
+          allowShowLargeImageInPlace: widget.allowShowLargeImageInPlace,
+          enableTextSelection: widget.enableTextSelection,
+          enableLinkHoverPreview: widget.enableLinkHoverPreview,
+          hiddenTextColor: widget.hiddenTextColor,
+          textStyle: widget.textStyle,
+          onText: widget.onText,
+          expandReferences: false,
+          contentOverride: segment.text,
+        ));
+        imagePlaced = true;
+      }
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: children,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final settings = SettingsService.to;
+
+    final segments = _segments;
+    if (segments != null) {
+      return ListenBuilder(
+        listenable: settings.showImageListenable,
+        builder: (context, child) => _buildExpanded(context, segments),
+      );
+    }
 
     _setHiddenText();
 

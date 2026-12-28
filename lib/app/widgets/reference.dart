@@ -44,9 +44,12 @@ class ReferenceCache {
     return entry.data;
   }
 
+  /// 同一串号只请求一次：缓存命中直接返回，进行中的请求共享同一个
+  /// Future。[fetcher] 仅供测试注入，生产走接口客户端。
   static Future<ReferenceWithData> getOrFetch(
     int postId, {
     bool forceRefresh = false,
+    Future<ReferenceWithData> Function(int postId)? fetcher,
   }) {
     if (!forceRefresh) {
       final cached = peek(postId);
@@ -55,8 +58,9 @@ class ReferenceCache {
       if (pending != null) return pending;
     }
 
-    final future = XdnmbClientService.to.client
-        .xdnmbGetHtmlReference(postId)
+    final future = (fetcher != null
+            ? fetcher(postId)
+            : XdnmbClientService.to.client.xdnmbGetHtmlReference(postId))
         .then((result) {
       _cache.remove(postId);
       _cache[postId] = (data: result, fetchedAt: DateTime.now());
@@ -75,6 +79,11 @@ class ReferenceCache {
   static void clear() {
     _cache.clear();
     _inflight.clear();
+  }
+
+  @visibleForTesting
+  static void seedForTest(int postId, ReferenceWithData data) {
+    _cache[postId] = (data: data, fetchedAt: DateTime.now());
   }
 }
 
@@ -257,53 +266,10 @@ class _ReferenceCardState extends State<ReferenceCard> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    Widget buildInner(BoxConstraints constraints) => Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    Widget buildInner(BoxConstraints constraints) => Stack(
           children: [
-            Container(
-              padding: EdgeInsets.fromLTRB(
-                14.0,
-                widget.isHoverPreview ? 4.0 : 6.0,
-                6.0,
-                widget.isHoverPreview ? 4.0 : 6.0,
-              ),
-              decoration: BoxDecoration(
-                color: isDark
-                    ? Colors.white.withValues(alpha: 0.04)
-                    : Colors.black.withValues(alpha: 0.03),
-                border: Border(
-                  bottom: BorderSide(
-                    color: theme.dividerColor.withValues(alpha: 0.3),
-                  ),
-                ),
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.format_quote_rounded,
-                    size: 16.0,
-                    color: theme.colorScheme.primary,
-                  ),
-                  const SizedBox(width: 6.0),
-                  Text(
-                    '引用预览 ${widget.postId.toPostNumber()}',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const Spacer(),
-                  IconButton(
-                    visualDensity: VisualDensity.compact,
-                    tooltip: '关闭',
-                    icon: const Icon(Icons.close, size: 18.0),
-                    onPressed: _closeCard,
-                  ),
-                ],
-              ),
-            ),
             Padding(
-              padding: const EdgeInsets.all(6.0),
+              padding: const EdgeInsets.fromLTRB(6.0, 6.0, 36.0, 6.0),
               child: FutureBuilder<ReferenceWithData>(
                 future: _getReference,
                 builder: (context, snapshot) {
@@ -335,6 +301,8 @@ class _ReferenceCardState extends State<ReferenceCard> {
                                               mainPostId: widget.mainPostId,
                                               poUserHash: widget.poUserHash),
                                       canTapHiddenText: true,
+                                      expandReferences: false,
+                                      showPostTags: false,
                                       allowShowLargeImageInPlace: false,
                                       showForumName: false,
                                       showReplyCount: false,
@@ -471,6 +439,16 @@ class _ReferenceCardState extends State<ReferenceCard> {
                     ),
                   );
                 },
+              ),
+            ),
+            Positioned(
+              top: 2.0,
+              right: 2.0,
+              child: IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: '关闭',
+                icon: const Icon(Icons.close, size: 18.0),
+                onPressed: _closeCard,
               ),
             ),
           ],
