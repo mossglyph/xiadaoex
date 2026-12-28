@@ -96,14 +96,32 @@ Future<void> showShortcutCheatSheetDialog() {
   });
 }
 
-class ShortcutCheatSheetDialog extends StatelessWidget {
+class ShortcutCheatSheetDialog extends StatefulWidget {
   const ShortcutCheatSheetDialog({super.key});
+
+  @override
+  State<ShortcutCheatSheetDialog> createState() =>
+      _ShortcutCheatSheetDialogState();
+}
+
+class _ShortcutCheatSheetDialogState extends State<ShortcutCheatSheetDialog> {
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final accent = isDark ? Colors.red.shade300 : Colors.red.shade700;
     final isMac = defaultTargetPlatform == TargetPlatform.macOS;
     final mod = isMac ? 'Cmd' : 'Ctrl';
+    final screenWidth = MediaQuery.sizeOf(context).width;
 
     final sections = <({String title, List<(String keys, String desc)> items})>[
       (
@@ -146,103 +164,98 @@ class ShortcutCheatSheetDialog extends StatelessWidget {
     ];
 
     return Dialog(
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: screenWidth < 480.0 ? 16.0 : 24.0,
+        vertical: 24.0,
+      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(
-          maxWidth: 600.0,
-          maxHeight: 620.0,
-        ),
+        constraints: const BoxConstraints(maxWidth: 640.0, maxHeight: 680.0),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(18.0, 14.0, 8.0, 10.0),
+              padding: const EdgeInsets.fromLTRB(20.0, 16.0, 12.0, 14.0),
               child: Row(
                 children: [
-                  Icon(
-                    Icons.keyboard_outlined,
-                    size: 20.0,
-                    color: theme.colorScheme.primary,
-                  ),
-                  const SizedBox(width: 8.0),
-                  Text(
-                    '快捷键与键鼠操作指南',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
+                  Container(
+                    width: 36.0,
+                    height: 36.0,
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: isDark ? 0.16 : 0.10),
+                      borderRadius: BorderRadius.circular(10.0),
+                    ),
+                    child: Icon(
+                      Icons.keyboard_outlined,
+                      size: 20.0,
+                      color: accent,
                     ),
                   ),
-                  const Spacer(),
+                  const SizedBox(width: 12.0),
+                  Expanded(
+                    child: Text(
+                      '快捷键与键鼠操作指南',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontSize: 17.0,
+                        fontWeight: FontWeight.w700,
+                        color: colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
                   IconButton(
                     tooltip: '关闭 (Esc)',
                     icon: const Icon(Icons.close, size: 20.0),
+                    color: colorScheme.onSurface.withValues(alpha: 0.65),
+                    style: IconButton.styleFrom(
+                      backgroundColor:
+                          colorScheme.onSurface.withValues(alpha: 0.05),
+                      shape: const CircleBorder(),
+                    ),
                     onPressed: () => Get.back(),
                   ),
                 ],
               ),
             ),
-            const Divider(height: 1.0),
+            Divider(
+              height: 1.0,
+              color: colorScheme.onSurface.withValues(alpha: 0.10),
+            ),
             Flexible(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(18.0, 12.0, 18.0, 16.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (int i = 0; i < sections.length; i++) ...[
-                      if (i > 0) const SizedBox(height: 14.0),
-                      Text(
-                        sections[i].title,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          color: theme.colorScheme.primary,
-                          fontWeight: FontWeight.w700,
-                        ),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  // 按键列固定宽度，说明列起点全表对齐到同一条竖线。
+                  // 窄屏时按键列按比例收窄，说明文字照常换行不截断。
+                  final contentWidth = constraints.maxWidth - 40.0;
+                  final keyColumnWidth = contentWidth >= 560.0
+                      ? 296.0
+                      : (contentWidth * 0.47).clamp(148.0, 296.0);
+                  return Scrollbar(
+                    controller: _scrollController,
+                    child: SingleChildScrollView(
+                      controller: _scrollController,
+                      padding: const EdgeInsets.fromLTRB(20.0, 6.0, 20.0, 20.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (int i = 0; i < sections.length; i++) ...[
+                            _ShortcutSectionHeader(
+                              title: sections[i].title,
+                              accent: accent,
+                              isFirst: i == 0,
+                            ),
+                            for (final (keys, desc) in sections[i].items)
+                              _ShortcutRow(
+                                keys: keys,
+                                desc: desc,
+                                keyColumnWidth: keyColumnWidth,
+                              ),
+                          ],
+                        ],
                       ),
-                      const SizedBox(height: 6.0),
-                      for (final (keys, desc) in sections[i].items)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 4.0),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Flexible(
-                                child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7.0,
-                                  vertical: 2.0,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: theme.dividerColor
-                                      .withValues(alpha: 0.14),
-                                  borderRadius: BorderRadius.circular(5.0),
-                                  border: Border.all(
-                                    color: theme.dividerColor
-                                        .withValues(alpha: 0.3),
-                                  ),
-                                ),
-                                  child: Text(
-                                    keys,
-                                    softWrap: true,
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 10.0),
-                              Expanded(
-                                child: Padding(
-                                  padding: const EdgeInsets.only(top: 2.0),
-                                  child: Text(
-                                    desc,
-                                    style: theme.textTheme.bodySmall,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ],
-                ),
+                    ),
+                  );
+                },
               ),
             ),
           ],
@@ -251,6 +264,277 @@ class ShortcutCheatSheetDialog extends StatelessWidget {
     );
   }
 }
+
+class _ShortcutSectionHeader extends StatelessWidget {
+  final String title;
+  final Color accent;
+  final bool isFirst;
+
+  const _ShortcutSectionHeader({
+    required this.title,
+    required this.accent,
+    required this.isFirst,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: EdgeInsets.only(top: isFirst ? 12.0 : 22.0, bottom: 8.0),
+      child: Row(
+        children: [
+          Container(
+            width: 3.0,
+            height: 14.0,
+            decoration: BoxDecoration(
+              color: accent,
+              borderRadius: BorderRadius.circular(2.0),
+            ),
+          ),
+          const SizedBox(width: 8.0),
+          Text(
+            title,
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+              color: theme.colorScheme.onSurface,
+            ),
+          ),
+          const SizedBox(width: 12.0),
+          Expanded(
+            child: Divider(
+              height: 1.0,
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.10),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ShortcutRow extends StatelessWidget {
+  final String keys;
+  final String desc;
+  final double keyColumnWidth;
+
+  const _ShortcutRow({
+    required this.keys,
+    required this.desc,
+    required this.keyColumnWidth,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4.5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: keyColumnWidth,
+            child: _KeyCapGroup(keys: keys, maxWidth: keyColumnWidth),
+          ),
+          const SizedBox(width: 16.0),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 4.0),
+              child: Text(
+                desc,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontSize: 13.5,
+                  height: 1.35,
+                  color:
+                      theme.colorScheme.onSurface.withValues(alpha: 0.82),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 把一条快捷键拆成键帽序列：组合键用 + 连接，备选操作用 / 或「或」分隔，
+/// 单个按键各自成帽，长组合在按键列内自动换行，不挤成一团。
+class _KeyCapGroup extends StatelessWidget {
+  final String keys;
+  final double maxWidth;
+
+  const _KeyCapGroup({required this.keys, required this.maxWidth});
+
+  @override
+  Widget build(BuildContext context) {
+    return Wrap(
+      spacing: 6.0,
+      runSpacing: 5.0,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: _tokens(context),
+    );
+  }
+
+  List<Widget> _tokens(BuildContext context) {
+    final groups = <Widget>[];
+    var rest = keys;
+
+    // 每组备选操作绑成一个不可拆的单元换行，
+    // 分隔符跟在下一组前面，不会单独挂在行尾。
+    // 窄屏下单组比按键列还宽时整体等比缩小，不溢出也不拆组。
+    Widget group(List<Widget> children) => ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxWidth),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (var i = 0; i < children.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 4.0),
+                  children[i],
+                ],
+              ],
+            ),
+          ),
+        );
+
+    // 「图片查看器：…」这类带前缀的条目，前缀做普通文字，冒号后才是按键。
+    final colon = rest.indexOf('：');
+    if (colon > 0) {
+      groups.add(_KeyPrefix(rest.substring(0, colon + 1)));
+      rest = rest.substring(colon + 1);
+      final parts = rest.split('、');
+      for (var i = 0; i < parts.length; i++) {
+        final caps = <Widget>[
+          if (i > 0) const _KeySeparator('、'),
+        ];
+        if (parts[i] == '+/-') {
+          caps.addAll(const [
+            _KeyCap('+'),
+            _KeySeparator('/'),
+            _KeyCap('-'),
+          ]);
+        } else {
+          caps.add(_KeyCap(parts[i]));
+        }
+        groups.add(group(caps));
+      }
+      return groups;
+    }
+
+    // 先按备选操作切分，再在每组里按组合键切分。
+    final alternatives = rest.split(RegExp(r'\s+/\s+|\s+或\s*'));
+    final separators = RegExp(r'\s+/\s+|\s+或\s*')
+        .allMatches(rest)
+        .map((m) => m.group(0)!.contains('或') ? '或' : '/')
+        .toList();
+    for (var i = 0; i < alternatives.length; i++) {
+      final caps = <Widget>[
+        if (i > 0) _KeySeparator(separators[i - 1]),
+      ];
+      final combo = alternatives[i]
+          .replaceAll('+/-/0', '\u0001')
+          .split(RegExp(r'\s*\+\s*'));
+      for (var j = 0; j < combo.length; j++) {
+        if (j > 0) caps.add(const _KeySeparator('+'));
+        if (combo[j] == '\u0001') {
+          caps.addAll(const [
+            _KeyCap('+'),
+            _KeySeparator('/'),
+            _KeyCap('-'),
+            _KeySeparator('/'),
+            _KeyCap('0'),
+          ]);
+        } else if (combo[j].isNotEmpty) {
+          caps.add(_KeyCap(combo[j]));
+        }
+      }
+      groups.add(group(caps));
+    }
+    return groups;
+  }
+}
+
+class _KeyPrefix extends StatelessWidget {
+  final String text;
+
+  const _KeyPrefix(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 1.0),
+      child: Text(
+        text,
+        style: theme.textTheme.bodySmall?.copyWith(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+          color: theme.colorScheme.onSurface.withValues(alpha: 0.60),
+        ),
+      ),
+    );
+  }
+}
+
+class _KeySeparator extends StatelessWidget {
+  final String text;
+
+  const _KeySeparator(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Text(
+      text,
+      style: theme.textTheme.bodySmall?.copyWith(
+        fontSize: 11.5,
+        color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
+      ),
+    );
+  }
+}
+
+class _KeyCap extends StatelessWidget {
+  final String label;
+
+  const _KeyCap(this.label);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final onSurface = theme.colorScheme.onSurface;
+    return Container(
+      constraints: const BoxConstraints(minWidth: 28.0, minHeight: 26.0),
+      padding: const EdgeInsets.symmetric(horizontal: 7.0, vertical: 3.0),
+      decoration: BoxDecoration(
+        color: onSurface.withValues(alpha: isDark ? 0.10 : 0.05),
+        borderRadius: BorderRadius.circular(6.0),
+        border: Border.all(color: onSurface.withValues(alpha: 0.16)),
+        // 底部压一条硬阴影，键帽的立体感主要靠这一条。
+        boxShadow: [
+          BoxShadow(
+            color: onSurface.withValues(alpha: 0.22),
+            offset: const Offset(0.0, 2.0),
+          ),
+        ],
+      ),
+      child: Text(
+        label,
+        textAlign: TextAlign.center,
+        style: theme.textTheme.bodySmall?.copyWith(
+          fontSize: 12.5,
+          height: 1.25,
+          fontWeight: FontWeight.w600,
+          color: onSurface,
+        ),
+      ),
+    );
+  }
+}
+
 
 /// 按住鼠标滚轮（中键）快速自动滚屏包装器：
 /// - 在卡片/链接上按下中键但移动距离 >= 8px → 进入按住滚屏模式（松开停止），取消卡片新标签打开；
