@@ -998,8 +998,11 @@ class _CookieButton extends StatelessWidget {
                     ));
                   }
                 },
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: size.width),
+                child: Transform.translate(
+                  // 字体字形视觉中心低于行盒中心，整体上移与相邻图标对齐。
+                  offset: const Offset(0, -2),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: size.width),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -1020,6 +1023,7 @@ class _CookieButton extends StatelessWidget {
                         ),
                       ),
                     ],
+                    ),
                   ),
                 ),
               );
