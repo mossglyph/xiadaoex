@@ -3,7 +3,6 @@ import 'package:get/get.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../data/services/version.dart';
-import '../routes/routes.dart';
 import '../utils/responsive.dart';
 import '../utils/toast.dart';
 import '../utils/url.dart';
@@ -23,10 +22,8 @@ class _Feedback extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ListTile(
     title: const Text('反馈客户端问题与建议'),
-    onTap: () {
-      Get.back();
-      AppRoutes.toFeedback();
-    },
+    subtitle: const Text(Urls.appFeedback),
+    onTap: () => launchURL(Urls.appFeedback),
   );
 }
 

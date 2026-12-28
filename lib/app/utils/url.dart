@@ -19,6 +19,9 @@ import 'toast.dart';
 abstract class Urls {
   static const String appSource = 'https://github.com/mossglyph/xiadaoex';
 
+  static const String appFeedback =
+      'https://github.com/mossglyph/xiadaoex/issues';
+
   static const String appLatestVersion =
       'https://api.github.com/repos/mossglyph/xiadaoex/releases/latest';
 
