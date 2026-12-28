@@ -57,10 +57,18 @@ WizardStyle=modern
 MinVersion=10.0
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-; 升级时如果程序正在运行，安装向导会提示先关闭它，
-; 安装完成后尝试把被关闭的程序重新启动起来。
-CloseApplications=yes
-RestartApplications=yes
+; 主程序启动时创建并全程持有同名命名互斥量，退出时释放。
+; 安装器和卸载器启动时会检查这个互斥量：如果程序还在运行，
+; 就提示用户先关闭程序，关闭后才继续，不会带着被占用的文件往下安装。
+AppMutex=xiadaoex_nmbxd_app_mutex
+; 不再使用 Windows Restart Manager 自动关闭/重启程序。之前开启
+; CloseApplications=yes 时，Restart Manager 无法可靠关闭本程序，
+; 导致 Inno Setup 把被占用的文件排到重启后替换并弹窗要求重启电脑。
+; 现在改由 AppMutex 在安装前强制用户先关闭程序，文件不再被占用；
+; 同时显式关闭这两个选项，避免 Restart Manager 再走入强制重启路径。
+; 安装完成后仍可通过 [Run] 的“运行霞岛EX”选项手动启动程序。
+CloseApplications=no
+RestartApplications=no
 
 [Languages]
 ; 简体中文语言文件随仓库一起提供，来源见 languages 目录下的说明，
