@@ -2970,7 +2970,6 @@ class _PostListViewState extends State<PostListView>
           }
         },
         child: LayoutBuilder(builder: (context, constraints) {
-              final theme = Theme.of(context);
               final media = MediaQuery.of(context);
               PostListView.padding = Rx(media.padding);
               PostListView.viewPadding = Rx(media.viewPadding);
@@ -3130,10 +3129,12 @@ class _PostListViewState extends State<PostListView>
                                   hasTopTabBar: showTopTabBar,
                                 ),
                               if (effectiveTop > 0.0)
-                                Container(
-                                  width: double.infinity,
-                                  height: effectiveTop,
-                                  color: theme.primaryColor,
+                                Builder(
+                                  builder: (context) => Container(
+                                    width: double.infinity,
+                                    height: effectiveTop,
+                                    color: Theme.of(context).primaryColor,
+                                  ),
                                 ),
                             ],
                           ),

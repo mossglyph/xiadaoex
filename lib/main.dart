@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:get/get.dart';
 
@@ -68,9 +69,22 @@ class _XdnmbApp extends StatelessWidget {
         onGenerateRoute: onGenerateRoute,
         theme: AppTheme.theme,
         darkTheme: AppTheme.darkTheme,
-        builder: (context, child) => DesktopGlobalInputWrapper(
-          child: EasyLoading.init()(context, child),
-        ),
+        builder: (context, child) {
+          // 状态栏颜色随当前主题走，避免手动黑夜时仍停留在白天粉红
+          final isDark = Theme.of(context).brightness == Brightness.dark;
+          return AnnotatedRegion<SystemUiOverlayStyle>(
+            value: SystemUiOverlayStyle(
+              statusBarColor: isDark
+                  ? AppTheme.primaryColorDark
+                  : AppTheme.primaryColorLight,
+              statusBarIconBrightness: Brightness.light,
+              systemStatusBarContrastEnforced: false,
+            ),
+            child: DesktopGlobalInputWrapper(
+              child: EasyLoading.init()(context, child),
+            ),
+          );
+        },
         // Flutter 官方的翻译（含 material_ui 版，涂鸦编辑器要用）
         localizationsDelegates: appLocalizationsDelegates,
         // 支持的 locale
