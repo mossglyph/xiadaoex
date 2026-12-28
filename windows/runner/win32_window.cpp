@@ -3,6 +3,10 @@
 #include <dwmapi.h>
 #include <flutter_windows.h>
 
+#include <atomic>
+#include <chrono>
+#include <thread>
+
 #include "resource.h"
 
 namespace {
@@ -28,6 +32,22 @@ constexpr const wchar_t kGetPreferredBrightnessRegValue[] = L"AppsUseLightTheme"
 
 // The number of Win32Window objects that currently exist.
 static int g_active_window_count = 0;
+
+// 关闭主窗口后给正常退出留的宽限时间。窗口已经关掉但进程还活着，
+// 说明引擎或插件的关闭环节卡住了，这时由看门狗强制结束进程，
+// 避免在后台留下一个没有窗口的残留进程。
+constexpr auto kExitWatchdogGracePeriod = std::chrono::seconds(8);
+
+void StartExitWatchdog() {
+  static std::atomic<bool> started{false};
+  if (started.exchange(true)) {
+    return;
+  }
+  std::thread([]() {
+    std::this_thread::sleep_for(kExitWatchdogGracePeriod);
+    ::TerminateProcess(::GetCurrentProcess(), 0);
+  }).detach();
+}
 
 using EnableNonClientDpiScaling = BOOL __stdcall(HWND hwnd);
 
@@ -179,7 +199,16 @@ Win32Window::MessageHandler(HWND hwnd,
                             WPARAM const wparam,
                             LPARAM const lparam) noexcept {
   switch (message) {
+    case WM_CLOSE:
+      if (quit_on_close_) {
+        StartExitWatchdog();
+      }
+      return DefWindowProc(window_handle_, message, wparam, lparam);
+
     case WM_DESTROY:
+      if (quit_on_close_) {
+        StartExitWatchdog();
+      }
       window_handle_ = nullptr;
       Destroy();
       if (quit_on_close_) {
