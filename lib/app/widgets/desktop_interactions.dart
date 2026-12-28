@@ -96,14 +96,32 @@ Future<void> showShortcutCheatSheetDialog() {
   });
 }
 
-class ShortcutCheatSheetDialog extends StatelessWidget {
+class ShortcutCheatSheetDialog extends StatefulWidget {
   const ShortcutCheatSheetDialog({super.key});
+
+  @override
+  State<ShortcutCheatSheetDialog> createState() =>
+      _ShortcutCheatSheetDialogState();
+}
+
+class _ShortcutCheatSheetDialogState extends State<ShortcutCheatSheetDialog> {
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colorScheme = theme.colorScheme;
+    final isDark = theme.brightness == Brightness.dark;
+    final accent = isDark ? Colors.red.shade300 : Colors.red.shade700;
     final isMac = defaultTargetPlatform == TargetPlatform.macOS;
     final mod = isMac ? 'Cmd' : 'Ctrl';
+    final screenWidth = MediaQuery.sizeOf(context).width;
 
     final sections = <({String title, List<(String keys, String desc)> items})>[
       (
@@ -146,106 +164,503 @@ class ShortcutCheatSheetDialog extends StatelessWidget {
     ];
 
     return Dialog(
+      insetPadding: EdgeInsets.symmetric(
+        horizontal: screenWidth < 480.0 ? 16.0 : 24.0,
+        vertical: 24.0,
+      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(
-          maxWidth: 600.0,
-          maxHeight: 620.0,
-        ),
+        constraints: const BoxConstraints(maxWidth: 640.0, maxHeight: 680.0),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(18.0, 14.0, 8.0, 10.0),
+              padding: const EdgeInsets.fromLTRB(20.0, 16.0, 12.0, 14.0),
               child: Row(
                 children: [
-                  Icon(
-                    Icons.keyboard_outlined,
-                    size: 20.0,
-                    color: theme.colorScheme.primary,
-                  ),
-                  const SizedBox(width: 8.0),
-                  Text(
-                    '快捷键与键鼠操作指南',
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
+                  Container(
+                    width: 36.0,
+                    height: 36.0,
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: isDark ? 0.16 : 0.10),
+                      borderRadius: BorderRadius.circular(10.0),
+                    ),
+                    child: Icon(
+                      Icons.keyboard_outlined,
+                      size: 20.0,
+                      color: accent,
                     ),
                   ),
-                  const Spacer(),
+                  const SizedBox(width: 12.0),
+                  Expanded(
+                    child: Text(
+                      '快捷键与键鼠操作指南',
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontSize: 17.0,
+                        fontWeight: FontWeight.w700,
+                        color: colorScheme.onSurface,
+                      ),
+                    ),
+                  ),
                   IconButton(
                     tooltip: '关闭 (Esc)',
                     icon: const Icon(Icons.close, size: 20.0),
+                    color: colorScheme.onSurface.withValues(alpha: 0.65),
+                    style: IconButton.styleFrom(
+                      backgroundColor: colorScheme.onSurface.withValues(
+                        alpha: 0.05,
+                      ),
+                      shape: const CircleBorder(),
+                    ),
                     onPressed: () => Get.back(),
                   ),
                 ],
               ),
             ),
-            const Divider(height: 1.0),
+            Divider(
+              height: 1.0,
+              color: colorScheme.onSurface.withValues(alpha: 0.10),
+            ),
             Flexible(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(18.0, 12.0, 18.0, 16.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (int i = 0; i < sections.length; i++) ...[
-                      if (i > 0) const SizedBox(height: 14.0),
-                      Text(
-                        sections[i].title,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          color: theme.colorScheme.primary,
-                          fontWeight: FontWeight.w700,
-                        ),
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  // 按键列固定宽度，说明列起点全表对齐到同一条竖线。
+                  // 窄屏时按键列按比例收窄，说明文字照常换行不截断。
+                  final contentWidth = constraints.maxWidth - 40.0;
+                  final keyColumnWidth = contentWidth >= 560.0
+                      ? 296.0
+                      : (contentWidth * 0.47).clamp(148.0, 296.0);
+                  return Scrollbar(
+                    controller: _scrollController,
+                    child: SingleChildScrollView(
+                      controller: _scrollController,
+                      padding: const EdgeInsets.fromLTRB(20.0, 6.0, 20.0, 20.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (int i = 0; i < sections.length; i++) ...[
+                            _ShortcutSectionHeader(
+                              title: sections[i].title,
+                              accent: accent,
+                              isFirst: i == 0,
+                            ),
+                            for (final (keys, desc) in sections[i].items)
+                              _ShortcutRow(
+                                keys: keys,
+                                desc: desc,
+                                keyColumnWidth: keyColumnWidth,
+                              ),
+                          ],
+                        ],
                       ),
-                      const SizedBox(height: 6.0),
-                      for (final (keys, desc) in sections[i].items)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 4.0),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Flexible(
-                                child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7.0,
-                                  vertical: 2.0,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: theme.dividerColor
-                                      .withValues(alpha: 0.14),
-                                  borderRadius: BorderRadius.circular(5.0),
-                                  border: Border.all(
-                                    color: theme.dividerColor
-                                        .withValues(alpha: 0.3),
-                                  ),
-                                ),
-                                  child: Text(
-                                    keys,
-                                    softWrap: true,
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 10.0),
-                              Expanded(
-                                child: Padding(
-                                  padding: const EdgeInsets.only(top: 2.0),
-                                  child: Text(
-                                    desc,
-                                    style: theme.textTheme.bodySmall,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ],
-                ),
+                    ),
+                  );
+                },
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ShortcutSectionHeader extends StatelessWidget {
+  final String title;
+  final Color accent;
+  final bool isFirst;
+
+  const _ShortcutSectionHeader({
+    required this.title,
+    required this.accent,
+    required this.isFirst,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: EdgeInsets.only(top: isFirst ? 12.0 : 22.0, bottom: 8.0),
+      child: Row(
+        children: [
+          Container(
+            width: 3.0,
+            height: 14.0,
+            decoration: BoxDecoration(
+              color: accent,
+              borderRadius: BorderRadius.circular(2.0),
+            ),
+          ),
+          const SizedBox(width: 8.0),
+          Text(
+            title,
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w700,
+              color: theme.colorScheme.onSurface,
+            ),
+          ),
+          const SizedBox(width: 12.0),
+          Expanded(
+            child: Divider(
+              height: 1.0,
+              color: theme.colorScheme.onSurface.withValues(alpha: 0.10),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ShortcutRow extends StatelessWidget {
+  final String keys;
+  final String desc;
+  final double keyColumnWidth;
+
+  const _ShortcutRow({
+    required this.keys,
+    required this.desc,
+    required this.keyColumnWidth,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4.5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: keyColumnWidth,
+            child: _KeyCapGroup(keys: keys, maxWidth: keyColumnWidth),
+          ),
+          const SizedBox(width: 16.0),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 4.0),
+              child: Text(
+                desc,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  fontSize: 13.5,
+                  height: 1.35,
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.82),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 把一条快捷键拆成键帽序列：组合键用 + 连接，备选操作用 / 或「或」分隔，
+/// 单个按键各自成帽。备选组按实测宽度在按键列内均衡分行，分隔符只出现在
+/// 同一行的两组之间，行首和行尾都不挂分隔符。
+class _KeyCapGroup extends StatelessWidget {
+  final String keys;
+  final double maxWidth;
+
+  const _KeyCapGroup({required this.keys, required this.maxWidth});
+
+  @override
+  Widget build(BuildContext context) {
+    final lines = _pack(_alternatives(context));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var i = 0; i < lines.length; i++) ...[
+          if (i > 0) const SizedBox(height: 5.0),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var j = 0; j < lines[i].length; j++) ...[
+                if (j > 0) ...[
+                  const SizedBox(width: 6.0),
+                  if (lines[i][j].separator != null) ...[
+                    _KeySeparator(lines[i][j].separator!),
+                    const SizedBox(width: 4.0),
+                  ],
+                ],
+                _group(lines[i][j].caps),
+              ],
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
+  // 单组比按键列还宽时整体等比缩小，不溢出也不拆组。
+  Widget _group(List<Widget> children) => ConstrainedBox(
+    constraints: BoxConstraints(maxWidth: maxWidth),
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) const SizedBox(width: 4.0),
+            children[i],
+          ],
+        ],
+      ),
+    ),
+  );
+
+  double _lineWidth(List<_KeyAlternative> line) {
+    var width = 0.0;
+    for (var i = 0; i < line.length; i++) {
+      // 组间间隔 6、分隔符本身、分隔符与下一组间隔 4。
+      if (i > 0) {
+        width += line[i].separator == null
+            ? 6.0
+            : 10.0 + line[i].separatorWidth;
+      }
+      width += line[i].width;
+    }
+    return width;
+  }
+
+  List<List<_KeyAlternative>> _pack(List<_KeyAlternative> alternatives) {
+    final lines = <List<_KeyAlternative>>[];
+    for (final alternative in alternatives) {
+      if (lines.isEmpty ||
+          _lineWidth([...lines.last, alternative]) > maxWidth) {
+        lines.add([alternative]);
+      } else {
+        lines.last.add(alternative);
+      }
+    }
+    // 末行只剩一组时，把上一行最后一组挪下来凑成一行，
+    // 避免出现一行挤满、下一行只挂一组加分隔符的样子。
+    for (var i = lines.length - 1; i > 0; i--) {
+      if (lines[i].length == 1 && lines[i - 1].length >= 2) {
+        final moved = lines[i - 1].last;
+        final newLastWidth = _lineWidth([moved, ...lines[i]]);
+        if (newLastWidth <= maxWidth &&
+            newLastWidth <= _lineWidth(lines[i - 1])) {
+          lines[i - 1].removeLast();
+          lines[i].insert(0, moved);
+        }
+      }
+    }
+    return lines;
+  }
+
+  List<_KeyAlternative> _alternatives(BuildContext context) {
+    final theme = Theme.of(context);
+    final textScaler = MediaQuery.textScalerOf(context);
+    final capStyle = theme.textTheme.bodySmall?.copyWith(
+      fontSize: 12.5,
+      height: 1.25,
+      fontWeight: FontWeight.w600,
+    );
+    final separatorStyle = theme.textTheme.bodySmall?.copyWith(fontSize: 11.5);
+    final prefixStyle = theme.textTheme.bodySmall?.copyWith(
+      fontSize: 12.5,
+      fontWeight: FontWeight.w600,
+    );
+
+    double textWidth(String text, TextStyle? style) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: Directionality.of(context),
+        textScaler: textScaler,
+      )..layout();
+      return painter.width;
+    }
+
+    double capWidth(String label) =>
+        max(28.0, textWidth(label, capStyle) + 14.0);
+
+    // 组内键帽和 + 分隔符的宽度合计，含帽间 4 的间隔。
+    double capsWidth(List<(String label, bool isSeparator)> tokens) {
+      var width = 0.0;
+      for (var i = 0; i < tokens.length; i++) {
+        if (i > 0) width += 4.0;
+        width += tokens[i].$2
+            ? textWidth(tokens[i].$1, separatorStyle)
+            : capWidth(tokens[i].$1);
+      }
+      return width;
+    }
+
+    List<Widget> capWidgets(List<(String label, bool isSeparator)> tokens) => [
+      for (final (label, isSeparator) in tokens)
+        isSeparator ? _KeySeparator(label) : _KeyCap(label),
+    ];
+
+    final alternatives = <_KeyAlternative>[];
+    var rest = keys;
+
+    // 「图片查看器：…」这类带前缀的条目，前缀做普通文字，冒号后才是按键。
+    final colon = rest.indexOf('：');
+    if (colon > 0) {
+      final prefix = rest.substring(0, colon + 1);
+      alternatives.add(
+        _KeyAlternative(
+          caps: [_KeyPrefix(prefix)],
+          separator: null,
+          separatorWidth: 0.0,
+          width: textWidth(prefix, prefixStyle),
+        ),
+      );
+      rest = rest.substring(colon + 1);
+      final parts = rest.split('、');
+      for (var i = 0; i < parts.length; i++) {
+        final tokens = <(String, bool)>[
+          if (parts[i] == '+/-') ...[
+            ('+', false),
+            ('/', true),
+            ('-', false),
+          ] else
+            (parts[i], false),
+        ];
+        alternatives.add(
+          _KeyAlternative(
+            caps: capWidgets(tokens),
+            separator: i > 0 ? '、' : null,
+            separatorWidth: i > 0 ? textWidth('、', separatorStyle) : 0.0,
+            width: capsWidth(tokens),
+          ),
+        );
+      }
+      return alternatives;
+    }
+
+    // 先按备选操作切分，再在每组里按组合键切分。
+    final parts = rest.split(RegExp(r'\s+/\s+|\s+或\s*'));
+    final separators = RegExp(r'\s+/\s+|\s+或\s*')
+        .allMatches(rest)
+        .map((m) => m.group(0)!.contains('或') ? '或' : '/')
+        .toList();
+    for (var i = 0; i < parts.length; i++) {
+      final tokens = <(String, bool)>[];
+      final combo = parts[i]
+          .replaceAll('+/-/0', '\u0001')
+          .split(RegExp(r'\s*\+\s*'));
+      for (var j = 0; j < combo.length; j++) {
+        if (j > 0) tokens.add(('+', true));
+        if (combo[j] == '\u0001') {
+          tokens.addAll(const [
+            ('+', false),
+            ('/', true),
+            ('-', false),
+            ('/', true),
+            ('0', false),
+          ]);
+        } else if (combo[j].isNotEmpty) {
+          tokens.add((combo[j], false));
+        }
+      }
+      alternatives.add(
+        _KeyAlternative(
+          caps: capWidgets(tokens),
+          separator: i > 0 ? separators[i - 1] : null,
+          separatorWidth: i > 0
+              ? textWidth(separators[i - 1], separatorStyle)
+              : 0.0,
+          width: capsWidth(tokens),
+        ),
+      );
+    }
+    return alternatives;
+  }
+}
+
+/// 一组备选操作：键帽序列、它与上一组之间的分隔符，以及实测宽度。
+class _KeyAlternative {
+  final List<Widget> caps;
+  final String? separator;
+  final double separatorWidth;
+  final double width;
+
+  const _KeyAlternative({
+    required this.caps,
+    required this.separator,
+    required this.separatorWidth,
+    required this.width,
+  });
+}
+
+class _KeyPrefix extends StatelessWidget {
+  final String text;
+
+  const _KeyPrefix(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 1.0),
+      child: Text(
+        text,
+        style: theme.textTheme.bodySmall?.copyWith(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w600,
+          color: theme.colorScheme.onSurface.withValues(alpha: 0.60),
+        ),
+      ),
+    );
+  }
+}
+
+class _KeySeparator extends StatelessWidget {
+  final String text;
+
+  const _KeySeparator(this.text);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Text(
+      text,
+      style: theme.textTheme.bodySmall?.copyWith(
+        fontSize: 11.5,
+        color: theme.colorScheme.onSurface.withValues(alpha: 0.45),
+      ),
+    );
+  }
+}
+
+class _KeyCap extends StatelessWidget {
+  final String label;
+
+  const _KeyCap(this.label);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final onSurface = theme.colorScheme.onSurface;
+    return Container(
+      constraints: const BoxConstraints(minWidth: 28.0, minHeight: 26.0),
+      padding: const EdgeInsets.symmetric(horizontal: 7.0, vertical: 3.0),
+      decoration: BoxDecoration(
+        color: onSurface.withValues(alpha: isDark ? 0.10 : 0.05),
+        borderRadius: BorderRadius.circular(6.0),
+        border: Border.all(color: onSurface.withValues(alpha: 0.16)),
+        // 底部压一条硬阴影，键帽的立体感主要靠这一条。
+        boxShadow: [
+          BoxShadow(
+            color: onSurface.withValues(alpha: 0.22),
+            offset: const Offset(0.0, 2.0),
+          ),
+        ],
+      ),
+      child: Text(
+        label,
+        textAlign: TextAlign.center,
+        style: theme.textTheme.bodySmall?.copyWith(
+          fontSize: 12.5,
+          height: 1.25,
+          fontWeight: FontWeight.w600,
+          color: onSurface,
         ),
       ),
     );
@@ -275,8 +690,8 @@ class MiddleClickAutoscrollWrapper extends StatefulWidget {
     final double absDy = dy.abs();
     if (absDy < deadZone) return 0.0;
     final double effective = absDy - deadZone;
-    final double speed =
-        (effective * 5.5 + effective * effective * 0.045).clamp(0.0, 4800.0);
+    final double speed = (effective * 5.5 + effective * effective * 0.045)
+        .clamp(0.0, 4800.0);
     return dy >= 0 ? speed : -speed;
   }
 
@@ -376,8 +791,8 @@ class _MiddleClickAutoscrollWrapperState
         final MouseCursor cursor = dir == 0
             ? SystemMouseCursors.allScroll
             : (dir > 0
-                ? SystemMouseCursors.resizeDown
-                : SystemMouseCursors.resizeUp);
+                  ? SystemMouseCursors.resizeDown
+                  : SystemMouseCursors.resizeUp);
 
         final Widget badge = IgnorePointer(
           child: Container(
@@ -477,8 +892,9 @@ class _MiddleClickAutoscrollWrapperState
     if (dt <= 0 || dt > 0.2) return;
 
     final double dy = _currentGlobal.dy - _originGlobal.dy;
-    final double speed =
-        MiddleClickAutoscrollWrapper.computePixelsPerSecond(dy);
+    final double speed = MiddleClickAutoscrollWrapper.computePixelsPerSecond(
+      dy,
+    );
     if (speed == 0.0) {
       _bottomHoldStartedAt = null;
       return;
@@ -671,8 +1087,9 @@ class HoverReferencePreviewController {
       _entry!.remove();
       _entry = null;
       DesktopInteractionHub.instance.unregisterHoverDismiss(dismiss);
-      DesktopInteractionHub.instance
-          .unregisterContextMenuClosed(_onContextMenuClosed);
+      DesktopInteractionHub.instance.unregisterContextMenuClosed(
+        _onContextMenuClosed,
+      );
     }
   }
 
@@ -761,8 +1178,9 @@ class HoverReferencePreviewController {
 
     overlay.insert(_entry!);
     DesktopInteractionHub.instance.registerHoverDismiss(dismiss);
-    DesktopInteractionHub.instance
-        .registerContextMenuClosed(_onContextMenuClosed);
+    DesktopInteractionHub.instance.registerContextMenuClosed(
+      _onContextMenuClosed,
+    );
   }
 }
 
@@ -822,7 +1240,10 @@ class HoverLinkTooltipController {
 
     final viewport = overlayBox.size;
     final double maxWidth = min(460.0, viewport.width - 24.0);
-    final double left = globalPosition.dx.clamp(12.0, max(12.0, viewport.width - maxWidth - 12.0));
+    final double left = globalPosition.dx.clamp(
+      12.0,
+      max(12.0, viewport.width - maxWidth - 12.0),
+    );
     final double top = (globalPosition.dy + 18.0 + 36.0 > viewport.height)
         ? max(12.0, globalPosition.dy - 40.0)
         : globalPosition.dy + 18.0;
@@ -1124,11 +1545,13 @@ class _DesktopImageDropTargetState extends State<DesktopImageDropTarget> {
               return;
             }
             if (!mounted) return;
-            widget.onImageImported(DesktopImportedImage(
-              bytes: normalized,
-              path: imagePath,
-              name: name,
-            ));
+            widget.onImageImported(
+              DesktopImportedImage(
+                bytes: normalized,
+                path: imagePath,
+                name: name,
+              ),
+            );
             showToast('已添加图片：$name');
           } catch (e) {
             showToast('读取拖入图片失败：$e');
@@ -1189,8 +1612,9 @@ class _DesktopImageDropTargetState extends State<DesktopImageDropTarget> {
       final start = value.selection.isValid
           ? value.selection.start
           : value.text.length;
-      final end =
-          value.selection.isValid ? value.selection.end : value.text.length;
+      final end = value.selection.isValid
+          ? value.selection.end
+          : value.text.length;
       final newText = value.text.replaceRange(start, end, text);
       fallbackCtrl.value = TextEditingValue(
         text: newText,
@@ -1239,10 +1663,7 @@ class _DesktopImageDropTargetState extends State<DesktopImageDropTarget> {
                         color: theme.cardColor.withValues(alpha: 0.94),
                         borderRadius: BorderRadius.circular(20.0),
                         boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x26000000),
-                            blurRadius: 10.0,
-                          ),
+                          BoxShadow(color: Color(0x26000000), blurRadius: 10.0),
                         ],
                       ),
                       child: Row(
