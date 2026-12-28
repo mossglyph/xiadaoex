@@ -42,6 +42,25 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
+        // 状态栏颜色由 Dart 按外观模式设置（手动黑夜时系统仍是白天，
+        // values/styles.xml 的粉红会盖住 Flutter 的 overlay 样式）
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "system_ui",
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "setStatusBarColor" -> {
+                    val color = (call.argument<Number>("color"))?.toInt()
+                    if (color != null) {
+                        @Suppress("DEPRECATION")
+                        window.statusBarColor = color
+                    }
+                    result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "media_scanner",

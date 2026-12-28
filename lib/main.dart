@@ -69,9 +69,10 @@ class _XdnmbApp extends StatelessWidget {
         onGenerateRoute: onGenerateRoute,
         theme: AppTheme.theme,
         darkTheme: AppTheme.darkTheme,
-        builder: (context, child) {
-          // 状态栏颜色随当前主题走，避免手动黑夜时仍停留在白天粉红
-          final isDark = Theme.of(context).brightness == Brightness.dark;
+        builder: (context, child) => Obx(() {
+          // 状态栏颜色随外观模式走，避免手动黑夜时仍停留在白天粉红
+          // （builder 的 context 在主题之上，Theme.of 拿到的是默认浅色）
+          final isDark = SettingsService.to.isDarkModeRx.value;
           return AnnotatedRegion<SystemUiOverlayStyle>(
             value: SystemUiOverlayStyle(
               statusBarColor: isDark
@@ -84,7 +85,7 @@ class _XdnmbApp extends StatelessWidget {
               child: EasyLoading.init()(context, child),
             ),
           );
-        },
+        }),
         // Flutter 官方的翻译（含 material_ui 版，涂鸦编辑器要用）
         localizationsDelegates: appLocalizationsDelegates,
         // 支持的 locale

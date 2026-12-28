@@ -1032,8 +1032,17 @@ class SettingsService extends GetxService {
     }
   }
 
-  void _setSystemUIOverlayStyle() =>
-      SystemChrome.setSystemUIOverlayStyle((isDarkModeRx.value
+  static const MethodChannel _systemUiChannel = MethodChannel('system_ui');
+
+  void _setSystemUIOverlayStyle() {
+    // 原生状态栏色同步（手动黑夜时系统主题仍是白天，XML 里的粉红会露出来）
+    _systemUiChannel.invokeMethod<void>('setStatusBarColor', {
+      'color': (isDarkModeRx.value
+              ? AppTheme.primaryColorDark
+              : AppTheme.primaryColorLight)
+          .toARGB32(),
+    }).catchError((_) {});
+    SystemChrome.setSystemUIOverlayStyle((isDarkModeRx.value
               ? (transparentSystemNavigationBar
                   ? const SystemUiOverlayStyle(
                       systemNavigationBarColor: Colors.transparent,
@@ -1055,6 +1064,7 @@ class SettingsService extends GetxService {
                   : AppTheme.primaryColorLight,
               statusBarIconBrightness: Brightness.light,
               systemStatusBarContrastEnforced: false));
+  }
 
   void updateSaveImagePath() {
     if (!kIsWeb &&
