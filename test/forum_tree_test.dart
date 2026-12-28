@@ -608,6 +608,50 @@ void main() {
       expect(hiddenColor, groupColor);
     });
 
+    testWidgets('new group dialog only returns a name on confirm',
+        (tester) async {
+      String? result = 'untouched';
+      Future<void> open() async {
+        result = await showDialog<String>(
+          context: tester.element(find.byType(Scaffold)),
+          builder: (context) => const NewGroupDialog(),
+        );
+      }
+
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: SizedBox())),
+      );
+
+      // 取消不返回名称，调用方不会添加分组。
+      final cancelled = open();
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('new-group-name-field')),
+        '随手打的',
+      );
+      await tester.tap(find.text('取消'));
+      await tester.pumpAndSettle();
+      await cancelled;
+      expect(result, isNull);
+
+      // 名称为空时确认按钮禁用，填了名称点确认才返回。
+      final confirmed = open();
+      await tester.pumpAndSettle();
+      final confirmButton = tester.widget<ElevatedButton>(
+        find.byKey(const ValueKey('new-group-confirm')),
+      );
+      expect(confirmButton.onPressed, isNull);
+      await tester.enterText(
+        find.byKey(const ValueKey('new-group-name-field')),
+        '  新组  ',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('new-group-confirm')));
+      await tester.pumpAndSettle();
+      await confirmed;
+      expect(result, '新组');
+    });
+
   });
 }
 

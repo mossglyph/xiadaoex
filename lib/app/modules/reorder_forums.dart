@@ -265,6 +265,56 @@ class _ForumEditDialogState extends State<ForumEditDialog> {
   }
 }
 
+/// 新建分组弹窗：先填名称，点确认才返回名称由调用方添加，
+/// 取消或点弹窗外返回 null，不添加任何分组。
+class NewGroupDialog extends StatefulWidget {
+  const NewGroupDialog({super.key});
+
+  @override
+  State<NewGroupDialog> createState() => _NewGroupDialogState();
+}
+
+class _NewGroupDialogState extends State<NewGroupDialog> {
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _confirm() {
+    final name = _controller.text.trim();
+    if (name.isEmpty) return;
+    Navigator.of(context).pop(name);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      content: TextField(
+        key: const ValueKey<String>('new-group-name-field'),
+        controller: _controller,
+        autofocus: true,
+        decoration: const InputDecoration(labelText: '分组名称'),
+        onChanged: (_) => setState(() {}),
+        onSubmitted: (_) => _confirm(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('取消'),
+        ),
+        ElevatedButton(
+          key: const ValueKey<String>('new-group-confirm'),
+          onPressed: _controller.text.trim().isEmpty ? null : _confirm,
+          child: const Text('添加'),
+        ),
+      ],
+    );
+  }
+}
+
 /// 分组编辑弹窗：分组名称、从隐藏版块添加、删除分组。
 /// 删除确认在同一弹窗内切换，取消回到编辑。
 class GroupEditDialog extends StatefulWidget {
@@ -546,13 +596,8 @@ class ForumTreeEditorState extends State<ForumTreeEditor> {
     super.dispose();
   }
 
-  /// 打开某个分组的编辑弹窗（新建分组后直接改名用）。
-  Future<void> openGroupEditor(
-    String groupId, {
-    bool selectAllName = false,
-  }) async {
-    final group = _tree.groupById(groupId);
-    if (group == null || !mounted) return;
+  /// 滚回列表顶部（新建分组插在最上方，添加后让它露出来）。
+  Future<void> scrollToTop() async {
     if (_scrollController.hasClients) {
       await _scrollController.animateTo(
         0.0,
@@ -560,8 +605,6 @@ class ForumTreeEditorState extends State<ForumTreeEditor> {
         curve: Curves.easeOut,
       );
     }
-    if (!mounted) return;
-    await _showGroupEditor(group, selectAllName: selectAllName);
   }
 
   Future<void> _showGroupEditor(
@@ -1389,11 +1432,13 @@ class ReorderForumsView extends StatelessWidget {
               color: actionColor,
               onPressed: ready
                   ? () async {
-                      final group = await forums.addGroup();
-                      await _editorKey.currentState?.openGroupEditor(
-                        group.id,
-                        selectAllName: true,
+                      final name = await showDialog<String>(
+                        context: context,
+                        builder: (context) => const NewGroupDialog(),
                       );
+                      if (name == null) return;
+                      await forums.addGroup(name);
+                      await _editorKey.currentState?.scrollToTop();
                     }
                   : null,
               icon: const Icon(Icons.create_new_folder),
