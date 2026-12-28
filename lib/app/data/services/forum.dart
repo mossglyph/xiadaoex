@@ -110,16 +110,30 @@ class ForumTreeRootEntry extends ForumTreeEntry {
   const ForumTreeRootEntry(this.forum);
 }
 
+/// 选版块列表最上方的收藏段，子项是已收藏版块的引用，
+/// 同一版块也会出现在它所属的分组里。
+class ForumTreeFavoritesEntry extends ForumTreeEntry {
+  final List<ForumData> forums;
+
+  const ForumTreeFavoritesEntry(this.forums);
+}
+
 /// 侧边栏版块列表渲染项（扁平化供 `ListView.builder` 懒加载并保持滚动位置）
 sealed class ForumSidebarItem {
   const ForumSidebarItem();
 }
 
-/// 侧栏最上方的收藏入口，带收藏数量。
+/// 侧栏最上方的收藏节点，和分组一样可展开收起，
+/// 展开后子项是已收藏版块，隐藏的也照样出现。
 class ForumSidebarFavoritesHeader extends ForumSidebarItem {
   final int count;
 
-  const ForumSidebarFavoritesHeader({required this.count});
+  final bool expanded;
+
+  const ForumSidebarFavoritesHeader({
+    required this.count,
+    required this.expanded,
+  });
 }
 
 class ForumSidebarGroupHeader extends ForumSidebarItem {
@@ -141,10 +155,15 @@ class ForumSidebarForumTile extends ForumSidebarItem {
 
   final bool isGuideTarget;
 
+  /// 是否是收藏节点下的子项。同一版块可同时出现在收藏与
+  /// 所属分组，靠它区分两处条目。
+  final bool inFavorites;
+
   const ForumSidebarForumTile({
     required this.forum,
     this.indent = true,
     this.isGuideTarget = false,
+    this.inFavorites = false,
   });
 }
 
@@ -210,7 +229,8 @@ class ForumListService extends GetxService {
 
   List<ForumSidebarItem> get sidebarItems => List.unmodifiable(_sidebarItems);
 
-  bool get hasAnyCollapsedGroup => _tree.groups.any((g) => !g.expanded);
+  bool get hasAnyCollapsedGroup =>
+      !_tree.favoritesExpanded || _tree.groups.any((g) => !g.expanded);
 
   Iterable<ForumData> get forums => _forumBox.values;
 
@@ -351,6 +371,15 @@ class ForumListService extends GetxService {
     bool include(ForumData f) =>
         (!onlyForum || f.isForum) && (includeHidden || f.isDisplayed);
     final entries = <ForumTreeEntry>[];
+    // 收藏固定最上方，和分组一样展开列出子项；隐藏的收藏版块
+    // 默认也出现，与收藏不受隐藏限制一致。
+    final favoriteChildren = [
+      for (final key in _tree.favorites)
+        if (_forumByKey(key) case final f? when include(f)) f,
+    ];
+    if (favoriteChildren.isNotEmpty) {
+      entries.add(ForumTreeFavoritesEntry(favoriteChildren));
+    }
     for (final node in _tree.topLevel) {
       switch (node) {
         case ForumTreeGroup group:
@@ -371,16 +400,29 @@ class ForumListService extends GetxService {
     return entries;
   }
 
-  /// 由树状态构建侧栏条目：收藏置顶，根下版块与分组齐平，
-  /// 隐藏版块不出现，空分组不出现。
+  /// 由树状态构建侧栏条目：收藏节点置顶并可展开，根下版块与
+  /// 分组齐平，分组里的隐藏版块不出现，收藏子项不受隐藏限制，
+  /// 空分组不出现。
   @visibleForTesting
   static List<ForumSidebarItem> buildSidebarItemsFromTree({
     required ForumTreeState tree,
     required ForumData? Function(ForumKey key) forumByKey,
-    required int favoriteCount,
   }) {
+    final favoriteForums = [
+      for (final key in tree.favorites) ?forumByKey(key),
+    ];
     final items = <ForumSidebarItem>[
-      ForumSidebarFavoritesHeader(count: favoriteCount),
+      ForumSidebarFavoritesHeader(
+        count: favoriteForums.length,
+        expanded: tree.favoritesExpanded,
+      ),
+      if (tree.favoritesExpanded)
+        for (final forum in favoriteForums)
+          ForumSidebarForumTile(
+            forum: forum,
+            indent: true,
+            inFavorites: true,
+          ),
     ];
 
     // 先算出每个分组的可见版块，决定引导目标落在哪一项上。
@@ -478,7 +520,6 @@ class ForumListService extends GetxService {
       ..addAll(buildSidebarItemsFromTree(
         tree: _tree,
         forumByKey: _forumByKey,
-        favoriteCount: favoriteCount,
       ));
 
     displayedForumIndexNotifier.notify();
@@ -608,9 +649,26 @@ class ForumListService extends GetxService {
   }
 
   Future<void> setAllGroupsExpanded(bool expanded) async {
+    _tree.favoritesExpanded = expanded;
     for (final group in _tree.groups) {
       group.expanded = expanded;
     }
+    await _commitTree();
+  }
+
+  /// 展开/收起收藏节点，状态随树一起持久化。
+  Future<void> toggleFavoritesExpanded() async {
+    _tree.favoritesExpanded = !_tree.favoritesExpanded;
+    await _commitTree();
+  }
+
+  /// 收藏内部拖动换序并持久化，不改变成员资格。
+  Future<void> moveFavorite(ForumData forum, {ForumData? beforeForum}) async {
+    _tree.moveFavorite(
+      ForumKey.fromForumData(forum),
+      beforeKey:
+          beforeForum == null ? null : ForumKey.fromForumData(beforeForum),
+    );
     await _commitTree();
   }
 
@@ -684,6 +742,7 @@ class ForumListService extends GetxService {
       serverGroups: _forumGroupBox.values.toList(),
       forums: forums.toList(),
       favorites: _tree.favorites,
+      favoritesExpanded: _tree.favoritesExpanded,
     );
     _tree = tree;
     for (final forum in forums) {
@@ -719,6 +778,7 @@ class ForumListService extends GetxService {
         serverGroups: _forumGroupBox.values.toList(),
         forums: forums.toList(),
         favorites: _tree.favorites,
+        favoritesExpanded: _tree.favoritesExpanded,
       );
       _tree = tree;
       for (final forum in forums) {
@@ -943,11 +1003,13 @@ class ForumListService extends GetxService {
       await _loadTree();
     } else {
       final favorites = _tree.favorites;
+      final favoritesExpanded = _tree.favoritesExpanded;
       _tree = ForumTreeState.migrateFromLegacy(
         persistedGroups: _forumGroupBox.values.toList(),
         forumsInBoxOrder: forums.toList(),
       );
       _tree.favorites.addAll(favorites);
+      _tree.favoritesExpanded = favoritesExpanded;
       _tree.reconcile({
         for (final f in forums) ForumKey.fromForumData(f),
       });

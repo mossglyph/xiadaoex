@@ -8,7 +8,6 @@ import '../data/models/forum.dart';
 import '../data/models/forum_tree.dart';
 import '../data/services/forum.dart';
 import '../data/services/xdnmb_client.dart';
-import '../routes/routes.dart';
 import '../utils/exception.dart';
 import '../utils/extensions.dart';
 import '../utils/responsive.dart';
@@ -446,17 +445,22 @@ class _DropTarget {
   int get hashCode => Object.hash(nodeId, zone);
 }
 
-/// 显示版块的树形编辑列表：收藏固定在最上方，分组与版块
-/// 都能直接挂在根下，隐藏区在底部。宽窄屏共用同一套定义，
-/// 拖动走 Flutter 原生 Draggable/DragTarget，触屏与鼠标一致。
+/// 显示版块的树形编辑列表：收藏是固定在最上方的可展开节点，
+/// 和分组同一种行为；分组与版块都能直接挂在根下，隐藏区在
+/// 底部。宽窄屏共用同一套定义，拖动走 Flutter 原生
+/// Draggable/DragTarget，触屏与鼠标一致。
 class ForumTreeEditor extends StatefulWidget {
   final ForumTreeState tree;
 
   final Map<ForumKey, ForumData> forums;
 
-  final VoidCallback onOpenFavorites;
+  final Future<void> Function() onToggleFavorites;
 
   final Future<void> Function(ForumData forum) onToggleFavorite;
+
+  /// 收藏内部换序。[beforeForum] 为 null 时排到收藏末尾。
+  final Future<void> Function(ForumData forum, {ForumData? beforeForum})
+  onMoveFavorite;
 
   final Future<void> Function(ForumData forum, bool visible) onSetVisible;
 
@@ -485,8 +489,9 @@ class ForumTreeEditor extends StatefulWidget {
     super.key,
     required this.tree,
     required this.forums,
-    required this.onOpenFavorites,
+    required this.onToggleFavorites,
     required this.onToggleFavorite,
+    required this.onMoveFavorite,
     required this.onSetVisible,
     required this.onShowAllHidden,
     required this.onRenameForum,
@@ -638,6 +643,17 @@ class ForumTreeEditorState extends State<ForumTreeEditor> {
     return node is ForumTreeLeaf ? widget.forums[node.key] : null;
   }
 
+  /// 正在拖动的收藏子项。收藏子项的拖动标识形如
+  /// `favorite:f:1`，与树节点标识区分开，拖动只在收藏内部换序。
+  ForumKey? get _draggingFavoriteKey {
+    final id = _dragNodeId;
+    if (id == null || !id.startsWith('favorite:')) return null;
+    return ForumKey.tryParse(id.substring('favorite:'.length));
+  }
+
+  static String _favoriteRowId(ForumKey key) =>
+      'favorite:${key.storageKey}';
+
   void _onDragStarted(String nodeId) {
     setState(() {
       _dragNodeId = nodeId;
@@ -710,6 +726,9 @@ class ForumTreeEditorState extends State<ForumTreeEditor> {
 
   bool _canDropOn(ForumTreeNode target) {
     if (_dragNodeId == null || _dragNodeId == target.nodeId) return false;
+    // 收藏子项只能在收藏内部换序，拖不到树上其他位置；
+    // 普通版块也拖不进收藏，成员资格只由点星控制。
+    if (_draggingFavoriteKey != null) return false;
     if (_draggingGroup) {
       // 分组只在根下换序：目标必须是分组或根下版块。
       return target is ForumTreeGroup ||
@@ -886,16 +905,79 @@ class ForumTreeEditorState extends State<ForumTreeEditor> {
     );
   }
 
+  /// 收藏子项的落点：只接受收藏子项拖过来换序。
+  Widget _wrapFavoriteDropTarget({
+    required ForumData forum,
+    required Widget child,
+  }) {
+    final rowId = _favoriteRowId(ForumKey.fromForumData(forum));
+    bool canAccept() {
+      final dragKey = _draggingFavoriteKey;
+      return dragKey != null &&
+          dragKey != ForumKey.fromForumData(forum);
+    }
+
+    _DropZone zoneFor(Offset globalOffset) {
+      final rowContext = _rowKeys[rowId]?.currentContext;
+      if (rowContext == null) return _DropZone.before;
+      return _zoneFor(
+        rowContext: rowContext,
+        globalOffset: globalOffset,
+        isGroupRow: false,
+      );
+    }
+
+    return DragTarget<String>(
+      onWillAcceptWithDetails: (details) => canAccept(),
+      onMove: (details) {
+        _dragGlobalY = details.offset.dy;
+        final next = _DropTarget(rowId, zoneFor(details.offset));
+        if (_dropTarget != next) {
+          setState(() => _dropTarget = next);
+        }
+      },
+      onLeave: (_) {
+        if (_dropTarget?.nodeId == rowId) {
+          setState(() => _dropTarget = null);
+        }
+      },
+      onAcceptWithDetails: (details) {
+        final dragKey = _draggingFavoriteKey;
+        final dragForum = dragKey == null ? null : widget.forums[dragKey];
+        if (dragForum == null) return;
+        final zone = zoneFor(details.offset);
+        ForumData? beforeForum;
+        if (zone == _DropZone.before) {
+          beforeForum = forum;
+        } else {
+          final keys = _tree.favorites;
+          final index = keys.indexOf(ForumKey.fromForumData(forum));
+          if (index >= 0 && index + 1 < keys.length) {
+            beforeForum = widget.forums[keys[index + 1]];
+          }
+        }
+        // 落到自己原来的位置前面等于没动，不必落盘。
+        if (beforeForum != null &&
+            ForumKey.fromForumData(beforeForum) == dragKey) {
+          return;
+        }
+        widget.onMoveFavorite(dragForum, beforeForum: beforeForum);
+      },
+      builder: (context, candidateData, rejectedData) =>
+          Stack(children: [child, _dropIndicator(context, rowId)]),
+    );
+  }
+
   // ---- 行 ----
 
-  Widget _starButton(ForumData forum) {
+  Widget _starButton(ForumData forum, {String keyPrefix = ''}) {
     final theme = Theme.of(context);
     final favorite = _tree.isFavorite(ForumKey.fromForumData(forum));
     final starColor = theme.brightness == Brightness.dark
         ? Colors.amber.shade400
         : Colors.amber.shade800;
     return IconButton(
-      key: ValueKey<String>('star-${forum.id}-${forum.isTimeline}'),
+      key: ValueKey<String>('${keyPrefix}star-${forum.id}-${forum.isTimeline}'),
       visualDensity: VisualDensity.compact,
       tooltip: '收藏',
       onPressed: () => widget.onToggleFavorite(forum),
@@ -911,6 +993,7 @@ class ForumTreeEditorState extends State<ForumTreeEditor> {
     ForumTreeLeaf leaf, {
     required bool child,
     required bool hidden,
+    bool inFavorites = false,
   }) {
     final forum = widget.forums[leaf.key];
     if (forum == null) return const SizedBox.shrink();
@@ -918,10 +1001,14 @@ class ForumTreeEditorState extends State<ForumTreeEditor> {
     final parentGroup = leaf.parentGroupId == null
         ? null
         : _tree.groupById(leaf.parentGroupId!);
-    final flash = _flashKeys.contains(leaf.key);
+    final flash = !inFavorites && _flashKeys.contains(leaf.key);
+    // 同一版块可同时出现在收藏与所属分组/隐藏区，行标识与
+    // 按钮 key 都要带上出处，避免重复。
+    final keyPrefix = inFavorites ? 'fav-' : '';
+    final rowId = inFavorites ? _favoriteRowId(leaf.key) : leaf.nodeId;
 
     final row = Container(
-      key: _rowKey(leaf.nodeId),
+      key: _rowKey(rowId),
       decoration: BoxDecoration(
         color: flash
             ? theme.colorScheme.tertiaryContainer
@@ -942,7 +1029,9 @@ class ForumTreeEditorState extends State<ForumTreeEditor> {
         child: Row(
           children: [
             IconButton(
-              key: ValueKey<String>('eye-${forum.id}-${forum.isTimeline}'),
+              key: ValueKey<String>(
+                '${keyPrefix}eye-${forum.id}-${forum.isTimeline}',
+              ),
               visualDensity: VisualDensity.compact,
               tooltip: hidden ? '恢复显示' : '隐藏',
               onPressed: () => widget.onSetVisible(forum, hidden),
@@ -958,24 +1047,28 @@ class ForumTreeEditorState extends State<ForumTreeEditor> {
                 maxLines: 1,
               ),
             ),
-            if (hidden && parentGroup != null) ...[
+            if (hidden && !inFavorites && parentGroup != null) ...[
               const SizedBox(width: 6.0),
               Tag(text: parentGroup.name, textStyle: theme.textTheme.bodySmall),
             ],
-            _starButton(forum),
+            _starButton(forum, keyPrefix: keyPrefix),
             IconButton(
-              key: ValueKey<String>('edit-${forum.id}-${forum.isTimeline}'),
+              key: ValueKey<String>(
+                '${keyPrefix}edit-${forum.id}-${forum.isTimeline}',
+              ),
               visualDensity: VisualDensity.compact,
               tooltip: '编辑',
               onPressed: () => _showForumEditor(forum),
               icon: const Icon(Icons.edit, size: 18.0),
             ),
-            _draggableHandle(leaf.nodeId, _leafFeedback(forum)),
+            _draggableHandle(rowId, _leafFeedback(forum)),
           ],
         ),
       ),
     );
-    return _wrapDropTarget(node: leaf, isGroupRow: false, child: row);
+    return inFavorites
+        ? _wrapFavoriteDropTarget(forum: forum, child: row)
+        : _wrapDropTarget(node: leaf, isGroupRow: false, child: row);
   }
 
   Widget _leafFeedback(ForumData forum) {
@@ -1067,6 +1160,8 @@ class ForumTreeEditorState extends State<ForumTreeEditor> {
     return _wrapDropTarget(node: group, isGroupRow: true, child: row);
   }
 
+  /// 收藏节点：固定最上方，和分组一样点按展开/收起，
+  /// 不可拖动换位、不可改名删除。
   Widget _favoritesRow() {
     final theme = Theme.of(context);
     final starColor = theme.brightness == Brightness.dark
@@ -1078,12 +1173,27 @@ class ForumTreeEditorState extends State<ForumTreeEditor> {
       ),
       child: InkWell(
         key: const ValueKey<String>('favorites-row'),
-        onTap: widget.onOpenFavorites,
+        onTap: () => widget.onToggleFavorites(),
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
+          padding: const EdgeInsets.only(
+            left: 12.0,
+            right: 16.0,
+            top: 10.0,
+            bottom: 10.0,
+          ),
           child: Row(
             children: [
-              Icon(Icons.star, size: 20.0, color: starColor),
+              AnimatedRotation(
+                turns: _tree.favoritesExpanded ? 0.0 : -0.25,
+                duration: const Duration(milliseconds: 160),
+                child: Icon(
+                  Icons.expand_more,
+                  size: 20.0,
+                  color: theme.colorScheme.onSurface,
+                ),
+              ),
+              const SizedBox(width: 6.0),
+              Icon(Icons.star, size: 18.0, color: starColor),
               const SizedBox(width: 8.0),
               Expanded(
                 child: Text(
@@ -1092,9 +1202,10 @@ class ForumTreeEditorState extends State<ForumTreeEditor> {
                     color: theme.colorScheme.onSurface,
                     fontWeight: FontWeight.bold,
                   ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
-              Icon(Icons.chevron_right, color: theme.colorScheme.onSurface),
             ],
           ),
         ),
@@ -1164,7 +1275,24 @@ class ForumTreeEditorState extends State<ForumTreeEditor> {
   @override
   Widget build(BuildContext context) {
     final bottomPadding = MediaQuery.paddingOf(context).bottom;
-    final children = <Widget>[];
+    final children = <Widget>[_favoritesRow()];
+
+    if (_tree.favoritesExpanded) {
+      for (final key in _tree.favorites) {
+        final forum = widget.forums[key];
+        if (forum == null) continue;
+        // 子项是版块的引用：隐藏的照样出现，行与普通版块行同款，
+        // 操作作用于同一版块。
+        children.add(
+          _leafRow(
+            _tree.leafOf(key) ?? ForumTreeLeaf(key: key),
+            child: true,
+            hidden: forum.isHidden,
+            inFavorites: true,
+          ),
+        );
+      }
+    }
 
     for (final node in _tree.topLevel) {
       switch (node) {
@@ -1198,97 +1326,10 @@ class ForumTreeEditorState extends State<ForumTreeEditor> {
       children.add(SizedBox(height: bottomPadding));
     }
 
-    return Column(
-      children: [
-        _favoritesRow(),
-        Expanded(
-          child: ListView(
-            key: _listKey,
-            controller: _scrollController,
-            children: children,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-/// 收藏页：列出已收藏版块，点击进版块，点星取消收藏。
-/// 隐藏的版块也在这里。
-class FavoriteForumsView extends StatelessWidget {
-  final List<ForumData> forums;
-
-  final ValueSetter<ForumData> onTapForum;
-
-  final Future<void> Function(ForumData forum) onToggleFavorite;
-
-  const FavoriteForumsView({
-    super.key,
-    required this.forums,
-    required this.onTapForum,
-    required this.onToggleFavorite,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final starColor = theme.brightness == Brightness.dark
-        ? Colors.amber.shade400
-        : Colors.amber.shade800;
-    return Scaffold(
-      appBar: AppBar(title: const Text('收藏')),
-      body: ResponsivePageBody(
-        child: ListView.builder(
-          itemCount: forums.length,
-          itemBuilder: (context, index) {
-            final forum = forums[index];
-            return ListTile(
-              key: ValueKey<String>('favorite-${forum.id}-${forum.isTimeline}'),
-              title: ForumNameText(
-                forumName: forum.forumDisplayName,
-                textStyle: theme.textTheme.titleMedium,
-                maxLines: 1,
-              ),
-              trailing: IconButton(
-                key: ValueKey<String>(
-                  'favorite-star-${forum.id}-${forum.isTimeline}',
-                ),
-                tooltip: '收藏',
-                onPressed: () => onToggleFavorite(forum),
-                icon: Icon(Icons.star, color: starColor),
-              ),
-              onTap: () => onTapForum(forum),
-            );
-          },
-        ),
-      ),
-    );
-  }
-}
-
-class FavoriteForumsPage extends StatelessWidget {
-  const FavoriteForumsPage({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final forums = ForumListService.to;
-    return ListenBuilder(
-      listenable: Listenable.merge([
-        forums.displayedForumIndexNotifier,
-        forums.updateForumNameNotifier,
-      ]),
-      builder: (context, _) => FavoriteForumsView(
-        forums: forums.favoriteForums,
-        onTapForum: (forum) {
-          Get.until((route) => route.isFirst);
-          if (forum.isTimeline) {
-            AppRoutes.toTimeline(timelineId: forum.id);
-          } else {
-            AppRoutes.toForum(forumId: forum.id);
-          }
-        },
-        onToggleFavorite: forums.toggleFavorite,
-      ),
+    return ListView(
+      key: _listKey,
+      controller: _scrollController,
+      children: children,
     );
   }
 }
@@ -1302,65 +1343,80 @@ class ReorderForumsView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final forums = ForumListService.to;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('显示版块'),
-        actions: [
-          TextButton(
-            key: const ValueKey<String>('restore-default'),
-            style: TextButton.styleFrom(foregroundColor: Colors.white),
-            onPressed: () => showDialog<void>(
-              context: context,
-              builder: (context) =>
-                  RestoreDefaultDialog(onConfirm: forums.restoreDefault),
+    // 入口不再等客户端就绪，本页可能在本地版块数据读完前打开：
+    // 没读完时先转圈，数据到了自动刷新，不崩也不白屏。
+    return Obx(() {
+      final ready = forums.isReady.value;
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('显示版块'),
+          actions: [
+            TextButton(
+              key: const ValueKey<String>('restore-default'),
+              style: TextButton.styleFrom(foregroundColor: Colors.white),
+              onPressed: ready
+                  ? () => showDialog<void>(
+                      context: context,
+                      builder: (context) => RestoreDefaultDialog(
+                        onConfirm: forums.restoreDefault,
+                      ),
+                    )
+                  : null,
+              child: const Text('恢复默认'),
             ),
-            child: const Text('恢复默认'),
-          ),
-          TextButton(
-            key: const ValueKey<String>('add-group'),
-            style: TextButton.styleFrom(foregroundColor: Colors.white),
-            onPressed: () async {
-              final group = await forums.addGroup();
-              await _editorKey.currentState?.openGroupEditor(
-                group.id,
-                selectAllName: true,
-              );
-            },
-            child: const Text('＋ 分组'),
-          ),
-          IconButton(
-            tooltip: '按ID添加隐藏版块',
-            onPressed: () => Get.dialog(_AddForum()),
-            icon: const Icon(Icons.add),
-          ),
-        ],
-      ),
-      body: ResponsivePageBody(
-        child: ListenBuilder(
-          listenable: Listenable.merge([
-            forums.displayedForumIndexNotifier,
-            forums.updateForumNameNotifier,
-          ]),
-          builder: (context, _) => ForumTreeEditor(
-            key: _editorKey,
-            tree: forums.tree,
-            forums: {
-              for (final f in forums.forums) ForumKey.fromForumData(f): f,
-            },
-            onOpenFavorites: () => AppRoutes.toFavoriteForums(),
-            onToggleFavorite: forums.toggleFavorite,
-            onSetVisible: (forum, visible) =>
-                visible ? forums.displayForum(forum) : forums.hideForum(forum),
-            onShowAllHidden: forums.showAllHiddenForums,
-            onRenameForum: forums.setForumName,
-            onRenameGroup: forums.renameGroup,
-            onToggleGroup: forums.toggleGroupExpanded,
-            onMoveForum: forums.moveForum,
-            onMoveGroup: forums.moveGroup,
-            onDeleteGroup: forums.deleteGroup,
-          ),
+            TextButton(
+              key: const ValueKey<String>('add-group'),
+              style: TextButton.styleFrom(foregroundColor: Colors.white),
+              onPressed: ready
+                  ? () async {
+                      final group = await forums.addGroup();
+                      await _editorKey.currentState?.openGroupEditor(
+                        group.id,
+                        selectAllName: true,
+                      );
+                    }
+                  : null,
+              child: const Text('＋ 分组'),
+            ),
+            IconButton(
+              tooltip: '按ID添加隐藏版块',
+              onPressed: ready ? () => Get.dialog(_AddForum()) : null,
+              icon: const Icon(Icons.add),
+            ),
+          ],
         ),
-      ),
-    );
+        body: ResponsivePageBody(
+          child: ready
+              ? ListenBuilder(
+                  listenable: Listenable.merge([
+                    forums.displayedForumIndexNotifier,
+                    forums.updateForumNameNotifier,
+                  ]),
+                  builder: (context, _) => ForumTreeEditor(
+                    key: _editorKey,
+                    tree: forums.tree,
+                    forums: {
+                      for (final f in forums.forums)
+                        ForumKey.fromForumData(f): f,
+                    },
+                    onToggleFavorites: forums.toggleFavoritesExpanded,
+                    onToggleFavorite: forums.toggleFavorite,
+                    onMoveFavorite: forums.moveFavorite,
+                    onSetVisible: (forum, visible) => visible
+                        ? forums.displayForum(forum)
+                        : forums.hideForum(forum),
+                    onShowAllHidden: forums.showAllHiddenForums,
+                    onRenameForum: forums.setForumName,
+                    onRenameGroup: forums.renameGroup,
+                    onToggleGroup: forums.toggleGroupExpanded,
+                    onMoveForum: forums.moveForum,
+                    onMoveGroup: forums.moveGroup,
+                    onDeleteGroup: forums.deleteGroup,
+                  ),
+                )
+              : const Center(child: CircularProgressIndicator()),
+        ),
+      );
+    });
   }
 }

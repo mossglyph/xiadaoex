@@ -101,8 +101,6 @@ abstract class AppRoutes {
 
   static const String reorderForums = '/${PathNames.reorderForums}';
 
-  static const String favoriteForums = '/${PathNames.favoriteForums}';
-
   static const String editPost = '/${PathNames.editPost}';
 
   static const String postDrafts = '/${PathNames.postDrafts}';
@@ -226,8 +224,6 @@ abstract class AppRoutes {
 
   static Future<T?>? toReorderForums<T>() => Get.toNamed<T>(reorderForums);
 
-  static Future<T?>? toFavoriteForums<T>() => Get.toNamed<T>(favoriteForums);
-
   static Future<T?>? toEditPost<T>(
           {required PostListType postListType,
           required int id,
@@ -306,8 +302,6 @@ abstract class PathNames {
   static const String backup = 'backup';
 
   static const String reorderForums = 'reorderForums';
-
-  static const String favoriteForums = 'favoriteForums';
 
   static const String editPost = 'editPost';
 
@@ -405,10 +399,6 @@ Route? onGenerateRoute(RouteSettings settings) {
         return MaterialPageRoute(
             settings: settings,
             builder: (context) => const ReorderForumsView());
-      case AppRoutes.favoriteForums:
-        return MaterialPageRoute(
-            settings: settings,
-            builder: (context) => const FavoriteForumsPage());
       case AppRoutes.editPost:
         return GetPageRoute(
             settings: settings,

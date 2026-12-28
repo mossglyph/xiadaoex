@@ -307,6 +307,62 @@ class _SelectForumState extends State<SelectForum> {
       children: [
         for (final entry in entries)
           switch (entry) {
+            ForumTreeFavoritesEntry(:final forums) => Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  InkWell(
+                    onTap: () {
+                      setState(() {
+                        if (!_collapsedGroupIds.remove('__favorites__')) {
+                          _collapsedGroupIds.add('__favorites__');
+                        }
+                      });
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 20.0, vertical: 8.0),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.star,
+                            size: 16.0,
+                            color: theme.brightness == Brightness.dark
+                                ? Colors.amber.shade400
+                                : Colors.amber.shade800,
+                          ),
+                          const SizedBox(width: 6.0),
+                          Expanded(
+                            child: Text(
+                              '收藏 (${forums.length})',
+                              style: (theme.textTheme.titleSmall ??
+                                      const TextStyle(fontSize: 14.0))
+                                  .copyWith(fontWeight: FontWeight.bold),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          AnimatedRotation(
+                            turns:
+                                _collapsedGroupIds.contains('__favorites__')
+                                    ? -0.25
+                                    : 0.0,
+                            duration: const Duration(milliseconds: 160),
+                            child: Icon(
+                              Icons.expand_more,
+                              size: 20.0,
+                              color: theme.colorScheme.onSurface,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (!_collapsedGroupIds.contains('__favorites__'))
+                    for (final forum in forums)
+                      _forumOption(forum, theme, leftPadding: 32.0),
+                ],
+              ),
             ForumTreeRootEntry(:final forum) =>
               _forumOption(forum, theme, leftPadding: 20.0),
             ForumTreeGroupEntry(:final section) => Column(

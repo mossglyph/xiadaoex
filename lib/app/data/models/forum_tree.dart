@@ -133,11 +133,15 @@ class ForumTreeState {
   /// 收藏的版块，按收藏先后排列。
   final List<ForumKey> favorites;
 
+  /// 收藏节点是否展开，与分组的展开状态一样持久化。
+  bool favoritesExpanded;
+
   int _nextCustomGroupSeq;
 
   ForumTreeState({
     List<ForumTreeNode>? nodes,
     List<ForumKey>? favorites,
+    this.favoritesExpanded = true,
     int nextCustomGroupSeq = 1,
   }) : nodes = nodes ?? <ForumTreeNode>[],
        favorites = favorites ?? <ForumKey>[],
@@ -199,10 +203,24 @@ class ForumTreeState {
   bool isFavorite(ForumKey key) => favorites.contains(key);
 
   /// 点星切换收藏，返回切换后是否已收藏。
+  /// 新收藏的排在收藏末尾。
   bool toggleFavorite(ForumKey key) {
     if (favorites.remove(key)) return false;
     favorites.add(key);
     return true;
+  }
+
+  /// 在收藏内部换序。[beforeKey] 给出时插到它之前，
+  /// 不给时排到收藏末尾。成员资格只由点星控制，拖动不进出收藏。
+  void moveFavorite(ForumKey key, {ForumKey? beforeKey}) {
+    if (!favorites.contains(key) || beforeKey == key) return;
+    favorites.remove(key);
+    final index = beforeKey == null ? -1 : favorites.indexOf(beforeKey);
+    if (index >= 0) {
+      favorites.insert(index, key);
+    } else {
+      favorites.add(key);
+    }
   }
 
   /// 新建分组，插到最上方。
@@ -348,6 +366,7 @@ class ForumTreeState {
         },
     ],
     favorites: [...favorites],
+    favoritesExpanded: favoritesExpanded,
     nextCustomGroupSeq: _nextCustomGroupSeq,
   );
 
@@ -355,6 +374,7 @@ class ForumTreeState {
     'version': 1,
     'nextCustomGroupSeq': _nextCustomGroupSeq,
     'favorites': [for (final k in favorites) k.storageKey],
+    'favoritesExpanded': favoritesExpanded,
     'nodes': [
       for (final n in nodes)
         switch (n) {
@@ -391,6 +411,7 @@ class ForumTreeState {
     return ForumTreeState(
       nodes: nodes,
       favorites: favorites,
+      favoritesExpanded: json['favoritesExpanded'] as bool? ?? true,
       nextCustomGroupSeq: (json['nextCustomGroupSeq'] as num?)?.toInt() ?? 1,
     );
   }
@@ -511,6 +532,7 @@ class ForumTreeState {
     required List<ForumGroupData> serverGroups,
     required List<ForumData> forums,
     List<ForumKey> favorites = const [],
+    bool favoritesExpanded = true,
   }) {
     final groups = <ForumGroupData>[];
     var hasTimeline = false;
@@ -579,7 +601,11 @@ class ForumTreeState {
     }
 
     return (
-      ForumTreeState(nodes: nodes, favorites: [...favorites]),
+      ForumTreeState(
+        nodes: nodes,
+        favorites: [...favorites],
+        favoritesExpanded: favoritesExpanded,
+      ),
       hiddenByDefault,
     );
   }

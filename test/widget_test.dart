@@ -420,7 +420,6 @@ void main() {
       final sidebarItems = ForumListService.buildSidebarItemsFromTree(
         tree: tree,
         forumByKey: (key) => byKey[key],
-        favoriteCount: 0,
       );
 
       // 收藏 -> 时间线(收起) -> 综合(展开: 综合版1, DANGER/U/)

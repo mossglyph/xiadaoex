@@ -115,7 +115,7 @@ class _FakeForumListService extends GetxService implements ForumListService {
 
 class _FakeClientService extends GetxService implements XdnmbClientService {
   @override
-  final RxBool isReady = true.obs;
+  final RxBool isReady = false.obs;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -231,6 +231,34 @@ void main() {
       }
       stacks.index = 0;
     }
+
+    testWidgets(
+      'reorder button renders immediately without waiting for client ready',
+      (tester) async {
+        setDesktopSurface(tester);
+        resetStacksWith([ForumController(id: 117, page: 1)]);
+
+        await tester.pumpWidget(
+          GetMaterialApp(
+            theme: AppTheme.darkTheme,
+            home: const Scaffold(
+              body: Row(
+                children: [
+                  WideSidebar(),
+                  Expanded(child: SizedBox.expand()),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+
+        // 假客户端 isReady 为 false（公告与版块列表都还没拉完），
+        // 排序按钮仍应立刻出现。
+        expect(find.byTooltip('版块排序与显隐管理'), findsOneWidget);
+        expect(find.byIcon(Icons.swap_vert), findsOneWidget);
+      },
+    );
 
     testWidgets(
       'WideSidebar focuses on forums without capsule when top tab bar is enabled, and falls back cleanly when disabled',

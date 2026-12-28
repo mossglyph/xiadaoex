@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../data/services/settings.dart';
-import '../data/services/xdnmb_client.dart';
 import '../modules/post_list.dart';
 import '../routes/routes.dart';
 import 'buttons.dart';
@@ -121,7 +120,6 @@ class _EndDrawerHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final settings = SettingsService.to;
-    final client = XdnmbClientService.to;
     final theme = Theme.of(context);
     final textStyle =
         (theme.appBarTheme.titleTextStyle ?? theme.textTheme.titleLarge)?.apply(
@@ -146,16 +144,15 @@ class _EndDrawerHeader extends StatelessWidget {
                     ForumGroupToggleAllButton(
                       iconColor: theme.colorScheme.onPrimary,
                     ),
-                    if (client.isReady.value)
-                      ReorderForumsGuide(
-                        IconButton(
-                          onPressed: AppRoutes.toReorderForums,
-                          icon: Icon(
-                            Icons.swap_vert,
-                            color: theme.colorScheme.onPrimary,
-                          ),
+                    ReorderForumsGuide(
+                      IconButton(
+                        onPressed: AppRoutes.toReorderForums,
+                        icon: Icon(
+                          Icons.swap_vert,
+                          color: theme.colorScheme.onPrimary,
                         ),
                       ),
+                    ),
                   ],
                 )
               : Align(

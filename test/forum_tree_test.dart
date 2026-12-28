@@ -4,6 +4,7 @@ import 'package:nmbxd/app/data/models/forum.dart';
 import 'package:nmbxd/app/data/models/forum_tree.dart';
 import 'package:nmbxd/app/data/services/forum.dart';
 import 'package:nmbxd/app/modules/reorder_forums.dart';
+import 'package:nmbxd/app/routes/routes.dart';
 
 ForumData forum(
   int id,
@@ -127,6 +128,7 @@ void main() {
         favorites: [const ForumKey(9, false)],
       );
       tree.renameGroup('g:4', '改过的');
+      tree.favoritesExpanded = false;
 
       final restored = ForumTreeState.fromJson(tree.toJson())!;
 
@@ -137,6 +139,32 @@ void main() {
       expect(restored.groupById('g:4')!.name, '改过的');
       expect(restored.groupById('g:4')!.customName, isTrue);
       expect(restored.favorites, [const ForumKey(9, false)]);
+      expect(restored.favoritesExpanded, isFalse);
+    });
+
+    test('moveFavorite reorders inside favorites only', () {
+      final tree = ForumTreeState(
+        favorites: [
+          const ForumKey(1, false),
+          const ForumKey(2, false),
+          const ForumKey(3, false),
+        ],
+      );
+
+      tree.moveFavorite(
+        const ForumKey(3, false),
+        beforeKey: const ForumKey(1, false),
+      );
+      expect(tree.favorites.map((k) => k.id), [3, 1, 2]);
+
+      tree.moveFavorite(const ForumKey(3, false));
+      expect(tree.favorites.map((k) => k.id), [1, 2, 3]);
+
+      // 新收藏排末尾，点灭只移除自己。
+      tree.toggleFavorite(const ForumKey(9, false));
+      expect(tree.favorites.map((k) => k.id), [1, 2, 3, 9]);
+      tree.toggleFavorite(const ForumKey(2, false));
+      expect(tree.favorites.map((k) => k.id), [1, 3, 9]);
     });
   });
 
@@ -201,7 +229,7 @@ void main() {
   });
 
   group('sidebar items', () {
-    test('favorites first, root leaves flush, hidden absent', () {
+    test('favorites node first with hidden child, root leaves flush', () {
       final forums = {
         const ForumKey(1, false): forum(1, '甲', groupId: 4),
         const ForumKey(2, false): forum(2, '乙', groupId: 4, isHidden: true),
@@ -220,19 +248,61 @@ void main() {
       final items = ForumListService.buildSidebarItemsFromTree(
         tree: tree,
         forumByKey: (key) => forums[key],
-        favoriteCount: 1,
       );
 
       expect(items[0], isA<ForumSidebarFavoritesHeader>());
-      expect((items[0] as ForumSidebarFavoritesHeader).count, 1);
-      expect(items[1], isA<ForumSidebarGroupHeader>());
-      final childTile = items[2] as ForumSidebarForumTile;
+      final header = items[0] as ForumSidebarFavoritesHeader;
+      expect(header.count, 1);
+      expect(header.expanded, isTrue);
+      // 隐藏的收藏版块照样出现在收藏节点下。
+      final favoriteTile = items[1] as ForumSidebarForumTile;
+      expect(favoriteTile.forum.id, 2);
+      expect(favoriteTile.inFavorites, isTrue);
+      expect(favoriteTile.indent, isTrue);
+      expect(items[2], isA<ForumSidebarGroupHeader>());
+      final childTile = items[3] as ForumSidebarForumTile;
       expect(childTile.forum.id, 1);
       expect(childTile.indent, isTrue);
-      final rootTile = items[3] as ForumSidebarForumTile;
+      expect(childTile.inFavorites, isFalse);
+      final rootTile = items[4] as ForumSidebarForumTile;
       expect(rootTile.forum.id, 9);
       expect(rootTile.indent, isFalse);
-      expect(items.length, 4);
+      expect(items.length, 5);
+
+      // 收起收藏节点后子项不出现，数量不变。
+      tree.favoritesExpanded = false;
+      final collapsed = ForumListService.buildSidebarItemsFromTree(
+        tree: tree,
+        forumByKey: (key) => forums[key],
+      );
+      expect(
+        (collapsed[0] as ForumSidebarFavoritesHeader).expanded,
+        isFalse,
+      );
+      expect(
+        collapsed.whereType<ForumSidebarForumTile>().any(
+          (t) => t.inFavorites,
+        ),
+        isFalse,
+      );
+      expect(collapsed.length, 4);
+    });
+  });
+
+  group('routes', () {
+    test('old favorites page route is gone', () {
+      expect(
+        () => onGenerateRoute(
+          const RouteSettings(name: '/favoriteForums'),
+        ),
+        throwsA(anything),
+      );
+      expect(
+        onGenerateRoute(
+          const RouteSettings(name: AppRoutes.reorderForums),
+        ),
+        isNotNull,
+      );
     });
   });
 
@@ -442,20 +512,86 @@ void main() {
         'g:4',
       );
     });
+
+    testWidgets('favorites node expands inline, hidden child shows, '
+        'unstar in favorites removes it', (tester) async {
+      final harness = _Harness();
+      await tester.pumpWidget(harness.app());
+      await tester.pumpAndSettle();
+
+      // 收藏默认展开，隐藏的乙同时出现在收藏与隐藏区。
+      expect(find.byKey(const ValueKey('fav-star-2-false')), findsOneWidget);
+      expect(richText('乙'), findsNWidgets(2));
+
+      // 点收藏节点收起，子项消失；再点展开回来。
+      await tester.tap(find.byKey(const ValueKey('favorites-row')));
+      await tester.pumpAndSettle();
+      expect(harness.tree.favoritesExpanded, isFalse);
+      expect(find.byKey(const ValueKey('fav-star-2-false')), findsNothing);
+      expect(richText('乙'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('favorites-row')));
+      await tester.pumpAndSettle();
+      expect(harness.tree.favoritesExpanded, isTrue);
+      expect(find.byKey(const ValueKey('fav-star-2-false')), findsOneWidget);
+
+      // 在收藏子项上点灭星即移出收藏，隐藏区那行还在。
+      await tester.tap(find.byKey(const ValueKey('fav-star-2-false')));
+      await tester.pumpAndSettle();
+      expect(harness.tree.favorites, isEmpty);
+      expect(find.text('收藏 (0)'), findsOneWidget);
+      expect(richText('乙'), findsOneWidget);
+    });
+
+    testWidgets('dragging inside favorites reorders favorites only', (
+      tester,
+    ) async {
+      final harness = _Harness(
+        favorites: [const ForumKey(1, false), const ForumKey(9, false)],
+      );
+      await tester.pumpWidget(harness.app());
+      await tester.pumpAndSettle();
+
+      final handle = find.byKey(const ValueKey('drag-favorite:f:9'));
+      final target = find.byKey(const ValueKey('fav-star-1-false'));
+      final gesture = await tester.startGesture(tester.getCenter(handle));
+      await tester.pump();
+      // 落到收藏第一项的上半部，即排到它前面。
+      await gesture.moveTo(
+        tester.getCenter(target) + const Offset(-200.0, -12.0),
+      );
+      await tester.pump();
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      expect(harness.tree.favorites.map((k) => k.id), [9, 1]);
+      // 树结构本身不动。
+      expect(
+        harness.tree.leafOf(const ForumKey(9, false))!.parentGroupId,
+        isNull,
+      );
+      expect(
+        harness.tree.leafOf(const ForumKey(1, false))!.parentGroupId,
+        'g:4',
+      );
+    });
   });
 }
 
 /// 用本地状态模拟服务层语义的编辑器测试夹具。
 class _Harness {
-  final ForumTreeState tree = ForumTreeState(
-    nodes: [
-      treeGroup('g:4', '综合', serverGroupId: 4),
-      leaf(1, parent: 'g:4'),
-      leaf(2, parent: 'g:4'),
-      leaf(9),
-    ],
-    favorites: [const ForumKey(2, false)],
-  );
+  _Harness({List<ForumKey>? favorites})
+    : tree = ForumTreeState(
+        nodes: [
+          treeGroup('g:4', '综合', serverGroupId: 4),
+          leaf(1, parent: 'g:4'),
+          leaf(2, parent: 'g:4'),
+          leaf(9),
+        ],
+        favorites: favorites ?? [const ForumKey(2, false)],
+      );
+
+  final ForumTreeState tree;
 
   final Map<ForumKey, ForumData> forums = {
     const ForumKey(1, false): forum(1, '甲', groupId: 4),
@@ -491,7 +627,19 @@ class _HarnessViewState extends State<_HarnessView> {
     return ForumTreeEditor(
       tree: harness.tree,
       forums: harness.forums,
-      onOpenFavorites: () {},
+      onToggleFavorites: () async {
+        harness.tree.favoritesExpanded = !harness.tree.favoritesExpanded;
+        _refresh();
+      },
+      onMoveFavorite: (forum, {beforeForum}) async {
+        harness.tree.moveFavorite(
+          ForumKey.fromForumData(forum),
+          beforeKey: beforeForum == null
+              ? null
+              : ForumKey.fromForumData(beforeForum),
+        );
+        _refresh();
+      },
       onToggleFavorite: (forum) async {
         harness.tree.toggleFavorite(ForumKey.fromForumData(forum));
         _refresh();
