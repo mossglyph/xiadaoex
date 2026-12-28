@@ -595,7 +595,7 @@ class PostDraft extends StatelessWidget {
                       content!,
                       expandText: '展开',
                       collapseText: '收起',
-                      linkColor: AppTheme.highlightColor,
+                      linkColor: AppTheme.highlightColorOf(context),
                       maxLines: contentMaxLines!,
                       style: textStyle ?? AppTheme.postContentTextStyle,
                     )

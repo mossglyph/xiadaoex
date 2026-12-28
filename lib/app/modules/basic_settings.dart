@@ -44,7 +44,7 @@ class _InitialForum extends StatelessWidget {
           '启动显示版块',
           style: TextStyle(
             color:
-                settings.isRestoreTabs ? AppTheme.inactiveSettingColor : null,
+                settings.isRestoreTabs ? AppTheme.inactiveSettingColorOf(context) : null,
           ),
         ),
         trailing: TextButton(
@@ -66,7 +66,7 @@ class _InitialForum extends StatelessWidget {
               textStyle: TextStyle(
                   color: settings.isRestoreTabs
                       ? Colors.grey
-                      : AppTheme.highlightColor),
+                      : AppTheme.highlightColorOf(context)),
               maxLines: 1,
             ),
           ),
@@ -317,7 +317,7 @@ class _FeedId extends StatelessWidget {
           [UserService.to.browseCookieListenable, settings.feedIdListenable]),
       builder: (context, child) {
         final textStyle = TextStyle(
-            color: settings.useHtmlFeed ? AppTheme.inactiveSettingColor : null);
+            color: settings.useHtmlFeed ? AppTheme.inactiveSettingColorOf(context) : null);
 
         return ListTile(
           // autocorrect: false
@@ -347,7 +347,7 @@ class _UseHtmlFeed extends StatelessWidget {
         title: Text(
           '使用网页版订阅',
           style: TextStyle(
-            color: !user.hasBrowseCookie ? AppTheme.inactiveSettingColor : null,
+            color: !user.hasBrowseCookie ? AppTheme.inactiveSettingColorOf(context) : null,
           ),
         ),
         value: settings.useHtmlFeed,

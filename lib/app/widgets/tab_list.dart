@@ -132,7 +132,7 @@ class TabList extends StatelessWidget {
     final stacks = ControllerStacksService.to;
     final theme = Theme.of(context);
     final textStyle =
-        theme.textTheme.bodyMedium?.apply(color: AppTheme.textColor);
+        theme.textTheme.bodyMedium?.apply(color: AppTheme.textColorOf(context));
 
     final Widget list = Obx(
       () {
@@ -181,7 +181,7 @@ class TabList extends StatelessWidget {
 
                           return post != null
                               ? Content(
-                                  key: ValueKey<bool>(Get.isDarkMode),
+                                  key: ValueKey<Brightness>(theme.brightness),
                                   post: post,
                                   maxLines: 2,
                                   displayImage: false,

@@ -684,7 +684,7 @@ class _BiListViewState<T> extends State<BiListView<T>>
 
   Widget _noMoreItems(BuildContext context) {
     final textStyle = AppTheme.postContentTextStyle.merge(TextStyle(
-        color: AppTheme.specialTextColor, fontWeight: FontWeight.bold));
+        color: AppTheme.specialTextColorOf(context), fontWeight: FontWeight.bold));
 
     widget.onNoMoreItems?.call();
 

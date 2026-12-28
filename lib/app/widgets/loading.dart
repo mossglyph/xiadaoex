@@ -17,7 +17,7 @@ class LoadingText extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textStyle = AppTheme.postContentTextStyle.merge(TextStyle(
-      color: AppTheme.specialTextColor,
+      color: AppTheme.specialTextColorOf(context),
       fontWeight: FontWeight.bold,
     ));
 

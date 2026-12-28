@@ -292,8 +292,6 @@ Widget _buildTitleForController(PostListController controller) {
 }
 
 Widget _buildBodyWidgetForController(PostListController controller) {
-  final settings = SettingsService.to;
-  final hasBeenDarkMode = settings.isDarkModeRx;
   final postListType = controller.postListType;
 
   late final Widget body;
@@ -317,15 +315,16 @@ Widget _buildBodyWidgetForController(PostListController controller) {
       break;
   }
 
-  return Obx(
-    () {
-      final theme = Get.theme;
+  // 背景色走 Theme.of 跟着主题重建。以前用响应式深浅色标记触发
+  // 重建再读全局主题，系统切换时容易在主题过渡动画中间帧读到
+  // 插值出来的背景色，动画结束之后也没有新的触发把它刷回最终色。
+  return Builder(
+    builder: (context) {
+      final theme = Theme.of(context);
 
       return Material(
-        color: hasBeenDarkMode.value
-            ? (postListType.isThreadType
-                ? theme.cardColor
-                : theme.scaffoldBackgroundColor)
+        color: theme.brightness == Brightness.dark && postListType.isThreadType
+            ? theme.cardColor
             : theme.scaffoldBackgroundColor,
         child: body,
       );

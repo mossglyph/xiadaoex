@@ -4,7 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:fs_picker/fs_picker.dart';
-import 'package:material_ui/material_ui.dart' show Colors;
+import 'package:material_ui/material_ui.dart' show Colors, Theme;
 
 import 'theme.dart';
 import 'package:get/get.dart';
@@ -74,8 +74,9 @@ Future<String?> getDirectoryPathOsFirst(
   String? initialDirectory,
 }) async {
   if (GetPlatform.isAndroid) {
-    final accent =
-        Get.isDarkMode ? AppTheme.primaryColorDark : AppTheme.primaryColorLight;
+    final accent = Theme.of(context).brightness == Brightness.dark
+        ? AppTheme.primaryColorDark
+        : AppTheme.primaryColorLight;
     return FsPicker.pickDirectory(
       context,
       title: dialogTitle,
