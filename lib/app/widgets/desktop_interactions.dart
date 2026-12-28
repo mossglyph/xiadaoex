@@ -31,18 +31,31 @@ class DesktopGlobalInputWrapper extends StatefulWidget {
       _DesktopGlobalInputWrapperState();
 }
 
-class _DesktopGlobalInputWrapperState extends State<DesktopGlobalInputWrapper> {
+class _DesktopGlobalInputWrapperState extends State<DesktopGlobalInputWrapper>
+    with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
     DesktopIO.ensureInitialized();
     HardwareKeyboard.instance.addHandler(_onKeyEvent);
+    WidgetsBinding.instance.addObserver(this);
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     HardwareKeyboard.instance.removeHandler(_onKeyEvent);
     super.dispose();
+  }
+
+  /// 窗口失去焦点期间松开的修饰键收不到 keyup，HardwareKeyboard 的
+  /// 缓存状态会残留“Ctrl 还按着”，之后普通单击会被误判为 Ctrl+点击
+  /// 并在后台新标签页打开。回到前台时向引擎重新同步真实按键状态。
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      HardwareKeyboard.instance.syncKeyboardState();
+    }
   }
 
   bool _onKeyEvent(KeyEvent event) {
@@ -54,6 +67,9 @@ class _DesktopGlobalInputWrapperState extends State<DesktopGlobalInputWrapper> {
 
   void _onPointerDown(PointerDownEvent event) {
     if (event.kind != PointerDeviceKind.mouse) return;
+    // 点击判定发生在松开鼠标时，趁按下到松开的间隙同步一次键盘状态，
+    // 避免残留的修饰键状态把普通单击误判为 Ctrl+点击。
+    HardwareKeyboard.instance.syncKeyboardState();
     if ((event.buttons & kBackMouseButton) != 0) {
       DesktopInteractionHub.instance.handleBackNavigation();
     } else if ((event.buttons & kForwardMouseButton) != 0) {
@@ -490,6 +506,9 @@ class _MiddleClickAutoscrollWrapperState
 
   void _onPointerDown(PointerDownEvent event) {
     if (event.kind != PointerDeviceKind.mouse) return;
+    // 点击判定发生在松开鼠标时，趁按下到松开的间隙同步一次键盘状态，
+    // 避免残留的修饰键状态把普通单击误判为 Ctrl+点击。
+    HardwareKeyboard.instance.syncKeyboardState();
     if (_isSticky) {
       _stopAutoscroll();
       return;
