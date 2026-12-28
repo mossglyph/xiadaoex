@@ -53,7 +53,7 @@ class DarkModeButton extends StatelessWidget {
       return IconButton(
         onPressed: settings.cycleThemeMode,
         tooltip: tooltip,
-        icon: Icon(icon, color: Colors.white),
+        icon: Icon(icon, color: Theme.of(context).colorScheme.onPrimary),
       );
     });
   }
