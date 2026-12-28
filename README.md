@@ -55,6 +55,12 @@
 - 图片保存（可自定义路径）、压缩、旋转与镜像
 - 应用数据备份与恢复、丰富的界面与高级设置
 
+## 下载
+
+正式版本在仓库的 Releases 页发布。Windows 版提供两种包，安装版是 `xiadaoex-<版本>-windows-x64-setup.exe`，双击后按向导安装，默认装到当前用户的 `%LOCALAPPDATA%\Programs\xiadaoex` 目录，不需要管理员权限，安装时可以勾选创建桌面快捷方式，开始菜单里也会有霞岛EX的入口，卸载走系统设置里的标准卸载项即可。便携版是 `xiadaoex-<版本>-windows-x64-portable.zip`，解压后直接运行里面的 `nmbxd.exe`，不需要安装。
+
+两种包共用同一份用户数据，饼干、设置和历史记录都保存在系统的 AppData 应用支持目录里，不在程序目录中，所以在安装版和便携版之间切换、升级安装版或者卸载安装版，都不会丢失这些数据。
+
 ## 致谢与许可
 
 - 感谢原版霞岛作者 [orzogc](https://github.com/orzogc) 与贡献者们打下的基础，没有原版就没有霞岛EX。原仓库在这里：[orzogc/xdnmb](https://github.com/orzogc/xdnmb)，想使用原版或了解原版开发进展的朋友请前往原仓库，也请给原作者点个 Star 表示支持。
