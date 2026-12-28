@@ -101,7 +101,6 @@ class PaintView extends GetView<PaintController> {
               SubEditorMode.text,
               SubEditorMode.cropRotate,
               SubEditorMode.blur,
-              SubEditorMode.emoji,
             ],
           ),
           i18n: I18n(
@@ -178,19 +177,6 @@ class PaintView extends GetView<PaintController> {
               bottomNavigationBarText: '模糊',
               back: '返回',
               done: '完成',
-            ),
-            emojiEditor: I18nEmojiEditor(
-              bottomNavigationBarText: '表情',
-              search: '搜索表情',
-              categoryRecent: '最近使用',
-              categorySmileys: '笑脸与人物',
-              categoryAnimals: '动物与自然',
-              categoryFood: '食物与饮品',
-              categoryActivities: '活动',
-              categoryTravel: '旅行与地点',
-              categoryObjects: '物品',
-              categorySymbols: '符号',
-              categoryFlags: '旗帜',
             ),
             layerInteraction: I18nLayerInteraction(
               remove: '删除',
