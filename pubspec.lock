@@ -654,6 +654,14 @@ packages:
       url: "https://pub.flutter-io.cn"
     source: hosted
     version: "2.0.0"
+  fs_picker:
+    dependency: "direct main"
+    description:
+      name: fs_picker
+      sha256: "882ac20761147ef0620599b0498dcc556c6d1ec054132f53166ece08afd1a9ec"
+      url: "https://pub.flutter-io.cn"
+    source: hosted
+    version: "1.0.0"
   get:
     dependency: "direct main"
     description:

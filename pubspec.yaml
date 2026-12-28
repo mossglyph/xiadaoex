@@ -25,6 +25,7 @@ dependencies:
   expandable_text: ^2.3.0
   extended_image: ^10.1.0
   file_picker: ^13.6.3
+  fs_picker: ^1.0.0
   float_column: ^4.2.1
   flutter:
     sdk: flutter

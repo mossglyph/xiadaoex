@@ -153,7 +153,8 @@ class _BackupDialogState extends State<_BackupDialog> {
               }
               showToast('请选择备份文件的保存位置');
               // autocorrect: false
-              final path = await getDirectoryPathOsFirst(dialogTitle: 'X岛');
+              final path =
+                  await getDirectoryPathOsFirst(context, dialogTitle: 'X岛');
               // autocorrect: true
               if (path != null) {
                 if (GetPlatform.isAndroid && path == '/') {

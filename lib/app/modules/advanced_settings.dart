@@ -30,6 +30,7 @@ class _SaveImagePath extends StatelessWidget {
         onTap: () async {
           try {
             final path = await getDirectoryPathOsFirst(
+              context,
               // autocorrect: false
               dialogTitle: 'X岛',
               // autocorrect: true

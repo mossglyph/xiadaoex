@@ -2,6 +2,8 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:fs_picker/fs_picker.dart';
 import 'package:get/get.dart';
 
 /// 文件 / 文件夹选择：安卓优先委托 OS 文件管理器，
@@ -60,28 +62,21 @@ Future<OsPickedFile?> pickFileOsFirst({
   return OsPickedFile(path: path, name: file.name);
 }
 
-/// 选文件夹。用户取消返回 null，不回退；OS 委托失败才回退谷歌。
-Future<String?> getDirectoryPathOsFirst({
+/// 选文件夹。安卓用应用内文件浏览器（fs_picker），不委托系统选择器：
+/// OS 文件管理器没有公开的选文件夹入口，系统目录选择只有谷歌选择器。
+/// 其他平台用 file_picker 的系统原生对话框。用户取消返回 null。
+Future<String?> getDirectoryPathOsFirst(
+  BuildContext context, {
   String? dialogTitle,
   String? initialDirectory,
 }) async {
   if (GetPlatform.isAndroid) {
-    try {
-      final result = await _osPickerChannel.invokeMapMethod<String, dynamic>(
-        'pickDirectory',
-      );
-      if (result != null) {
-        if (result['cancelled'] == true) {
-          return null;
-        }
-        final path = result['path'] as String?;
-        if (path != null) {
-          return path;
-        }
-      }
-    } on PlatformException {
-      // OS 委托失败，走谷歌兜底
-    }
+    return FsPicker.pickDirectory(
+      context,
+      title: dialogTitle,
+      initialDirectory: initialDirectory,
+      localeCode: 'zh',
+    );
   }
   // ignore: deprecated_member_use
   return FilePicker.getDirectoryPath(
