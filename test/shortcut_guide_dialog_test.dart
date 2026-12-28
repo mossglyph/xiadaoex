@@ -64,6 +64,24 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('长备选行均衡分行，分隔符不挂行首', (tester) async {
+    await _pumpDialog(tester, size: const Size(900, 900));
+
+    // PgUp 和 PgDn 应落在同一行，而不是 PgDn 单独挂到下一行。
+    final pgUp = tester.getTopLeft(find.text('PgUp'));
+    final pgDn = tester.getTopLeft(find.text('PgDn'));
+    expect(pgDn.dy, closeTo(pgUp.dy, 0.1), reason: 'PgUp 与 PgDn 应在同一行');
+    expect(pgDn.dx, greaterThan(pgUp.dx));
+
+    // 任何斜杠分隔符都不应出现在按键列左边缘。
+    final keyColumnLeft = tester.getTopLeft(find.text('Esc')).dx;
+    for (final element in find.text('/').evaluate()) {
+      final slash = tester.getTopLeft(find.byWidget(element.widget));
+      expect(slash.dx, greaterThan(keyColumnLeft + 8.0), reason: '分隔符不应挂在行首');
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('窄屏下不溢出，说明列仍对齐且可滚动到底', (tester) async {
     await _pumpDialog(tester, size: const Size(360, 640));
 

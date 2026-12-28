@@ -208,8 +208,9 @@ class _ShortcutCheatSheetDialogState extends State<ShortcutCheatSheetDialog> {
                     icon: const Icon(Icons.close, size: 20.0),
                     color: colorScheme.onSurface.withValues(alpha: 0.65),
                     style: IconButton.styleFrom(
-                      backgroundColor:
-                          colorScheme.onSurface.withValues(alpha: 0.05),
+                      backgroundColor: colorScheme.onSurface.withValues(
+                        alpha: 0.05,
+                      ),
                       shape: const CircleBorder(),
                     ),
                     onPressed: () => Get.back(),
@@ -345,8 +346,7 @@ class _ShortcutRow extends StatelessWidget {
                 style: theme.textTheme.bodySmall?.copyWith(
                   fontSize: 13.5,
                   height: 1.35,
-                  color:
-                      theme.colorScheme.onSurface.withValues(alpha: 0.82),
+                  color: theme.colorScheme.onSurface.withValues(alpha: 0.82),
                 ),
               ),
             ),
@@ -358,7 +358,8 @@ class _ShortcutRow extends StatelessWidget {
 }
 
 /// 把一条快捷键拆成键帽序列：组合键用 + 连接，备选操作用 / 或「或」分隔，
-/// 单个按键各自成帽，长组合在按键列内自动换行，不挤成一团。
+/// 单个按键各自成帽。备选组按实测宽度在按键列内均衡分行，分隔符只出现在
+/// 同一行的两组之间，行首和行尾都不挂分隔符。
 class _KeyCapGroup extends StatelessWidget {
   final String keys;
   final double maxWidth;
@@ -367,93 +368,224 @@ class _KeyCapGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 6.0,
-      runSpacing: 5.0,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      children: _tokens(context),
+    final lines = _pack(_alternatives(context));
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var i = 0; i < lines.length; i++) ...[
+          if (i > 0) const SizedBox(height: 5.0),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var j = 0; j < lines[i].length; j++) ...[
+                if (j > 0) ...[
+                  const SizedBox(width: 6.0),
+                  if (lines[i][j].separator != null) ...[
+                    _KeySeparator(lines[i][j].separator!),
+                    const SizedBox(width: 4.0),
+                  ],
+                ],
+                _group(lines[i][j].caps),
+              ],
+            ],
+          ),
+        ],
+      ],
     );
   }
 
-  List<Widget> _tokens(BuildContext context) {
-    final groups = <Widget>[];
-    var rest = keys;
+  // 单组比按键列还宽时整体等比缩小，不溢出也不拆组。
+  Widget _group(List<Widget> children) => ConstrainedBox(
+    constraints: BoxConstraints(maxWidth: maxWidth),
+    child: FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) const SizedBox(width: 4.0),
+            children[i],
+          ],
+        ],
+      ),
+    ),
+  );
 
-    // 每组备选操作绑成一个不可拆的单元换行，
-    // 分隔符跟在下一组前面，不会单独挂在行尾。
-    // 窄屏下单组比按键列还宽时整体等比缩小，不溢出也不拆组。
-    Widget group(List<Widget> children) => ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: maxWidth),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var i = 0; i < children.length; i++) ...[
-                  if (i > 0) const SizedBox(width: 4.0),
-                  children[i],
-                ],
-              ],
-            ),
-          ),
-        );
+  double _lineWidth(List<_KeyAlternative> line) {
+    var width = 0.0;
+    for (var i = 0; i < line.length; i++) {
+      // 组间间隔 6、分隔符本身、分隔符与下一组间隔 4。
+      if (i > 0) {
+        width += line[i].separator == null
+            ? 6.0
+            : 10.0 + line[i].separatorWidth;
+      }
+      width += line[i].width;
+    }
+    return width;
+  }
+
+  List<List<_KeyAlternative>> _pack(List<_KeyAlternative> alternatives) {
+    final lines = <List<_KeyAlternative>>[];
+    for (final alternative in alternatives) {
+      if (lines.isEmpty ||
+          _lineWidth([...lines.last, alternative]) > maxWidth) {
+        lines.add([alternative]);
+      } else {
+        lines.last.add(alternative);
+      }
+    }
+    // 末行只剩一组时，把上一行最后一组挪下来凑成一行，
+    // 避免出现一行挤满、下一行只挂一组加分隔符的样子。
+    for (var i = lines.length - 1; i > 0; i--) {
+      if (lines[i].length == 1 && lines[i - 1].length >= 2) {
+        final moved = lines[i - 1].last;
+        final newLastWidth = _lineWidth([moved, ...lines[i]]);
+        if (newLastWidth <= maxWidth &&
+            newLastWidth <= _lineWidth(lines[i - 1])) {
+          lines[i - 1].removeLast();
+          lines[i].insert(0, moved);
+        }
+      }
+    }
+    return lines;
+  }
+
+  List<_KeyAlternative> _alternatives(BuildContext context) {
+    final theme = Theme.of(context);
+    final textScaler = MediaQuery.textScalerOf(context);
+    final capStyle = theme.textTheme.bodySmall?.copyWith(
+      fontSize: 12.5,
+      height: 1.25,
+      fontWeight: FontWeight.w600,
+    );
+    final separatorStyle = theme.textTheme.bodySmall?.copyWith(fontSize: 11.5);
+    final prefixStyle = theme.textTheme.bodySmall?.copyWith(
+      fontSize: 12.5,
+      fontWeight: FontWeight.w600,
+    );
+
+    double textWidth(String text, TextStyle? style) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: Directionality.of(context),
+        textScaler: textScaler,
+      )..layout();
+      return painter.width;
+    }
+
+    double capWidth(String label) =>
+        max(28.0, textWidth(label, capStyle) + 14.0);
+
+    // 组内键帽和 + 分隔符的宽度合计，含帽间 4 的间隔。
+    double capsWidth(List<(String label, bool isSeparator)> tokens) {
+      var width = 0.0;
+      for (var i = 0; i < tokens.length; i++) {
+        if (i > 0) width += 4.0;
+        width += tokens[i].$2
+            ? textWidth(tokens[i].$1, separatorStyle)
+            : capWidth(tokens[i].$1);
+      }
+      return width;
+    }
+
+    List<Widget> capWidgets(List<(String label, bool isSeparator)> tokens) => [
+      for (final (label, isSeparator) in tokens)
+        isSeparator ? _KeySeparator(label) : _KeyCap(label),
+    ];
+
+    final alternatives = <_KeyAlternative>[];
+    var rest = keys;
 
     // 「图片查看器：…」这类带前缀的条目，前缀做普通文字，冒号后才是按键。
     final colon = rest.indexOf('：');
     if (colon > 0) {
-      groups.add(_KeyPrefix(rest.substring(0, colon + 1)));
+      final prefix = rest.substring(0, colon + 1);
+      alternatives.add(
+        _KeyAlternative(
+          caps: [_KeyPrefix(prefix)],
+          separator: null,
+          separatorWidth: 0.0,
+          width: textWidth(prefix, prefixStyle),
+        ),
+      );
       rest = rest.substring(colon + 1);
       final parts = rest.split('、');
       for (var i = 0; i < parts.length; i++) {
-        final caps = <Widget>[
-          if (i > 0) const _KeySeparator('、'),
+        final tokens = <(String, bool)>[
+          if (parts[i] == '+/-') ...[
+            ('+', false),
+            ('/', true),
+            ('-', false),
+          ] else
+            (parts[i], false),
         ];
-        if (parts[i] == '+/-') {
-          caps.addAll(const [
-            _KeyCap('+'),
-            _KeySeparator('/'),
-            _KeyCap('-'),
-          ]);
-        } else {
-          caps.add(_KeyCap(parts[i]));
-        }
-        groups.add(group(caps));
+        alternatives.add(
+          _KeyAlternative(
+            caps: capWidgets(tokens),
+            separator: i > 0 ? '、' : null,
+            separatorWidth: i > 0 ? textWidth('、', separatorStyle) : 0.0,
+            width: capsWidth(tokens),
+          ),
+        );
       }
-      return groups;
+      return alternatives;
     }
 
     // 先按备选操作切分，再在每组里按组合键切分。
-    final alternatives = rest.split(RegExp(r'\s+/\s+|\s+或\s*'));
+    final parts = rest.split(RegExp(r'\s+/\s+|\s+或\s*'));
     final separators = RegExp(r'\s+/\s+|\s+或\s*')
         .allMatches(rest)
         .map((m) => m.group(0)!.contains('或') ? '或' : '/')
         .toList();
-    for (var i = 0; i < alternatives.length; i++) {
-      final caps = <Widget>[
-        if (i > 0) _KeySeparator(separators[i - 1]),
-      ];
-      final combo = alternatives[i]
+    for (var i = 0; i < parts.length; i++) {
+      final tokens = <(String, bool)>[];
+      final combo = parts[i]
           .replaceAll('+/-/0', '\u0001')
           .split(RegExp(r'\s*\+\s*'));
       for (var j = 0; j < combo.length; j++) {
-        if (j > 0) caps.add(const _KeySeparator('+'));
+        if (j > 0) tokens.add(('+', true));
         if (combo[j] == '\u0001') {
-          caps.addAll(const [
-            _KeyCap('+'),
-            _KeySeparator('/'),
-            _KeyCap('-'),
-            _KeySeparator('/'),
-            _KeyCap('0'),
+          tokens.addAll(const [
+            ('+', false),
+            ('/', true),
+            ('-', false),
+            ('/', true),
+            ('0', false),
           ]);
         } else if (combo[j].isNotEmpty) {
-          caps.add(_KeyCap(combo[j]));
+          tokens.add((combo[j], false));
         }
       }
-      groups.add(group(caps));
+      alternatives.add(
+        _KeyAlternative(
+          caps: capWidgets(tokens),
+          separator: i > 0 ? separators[i - 1] : null,
+          separatorWidth: i > 0
+              ? textWidth(separators[i - 1], separatorStyle)
+              : 0.0,
+          width: capsWidth(tokens),
+        ),
+      );
     }
-    return groups;
+    return alternatives;
   }
+}
+
+/// 一组备选操作：键帽序列、它与上一组之间的分隔符，以及实测宽度。
+class _KeyAlternative {
+  final List<Widget> caps;
+  final String? separator;
+  final double separatorWidth;
+  final double width;
+
+  const _KeyAlternative({
+    required this.caps,
+    required this.separator,
+    required this.separatorWidth,
+    required this.width,
+  });
 }
 
 class _KeyPrefix extends StatelessWidget {
@@ -535,7 +667,6 @@ class _KeyCap extends StatelessWidget {
   }
 }
 
-
 /// 按住鼠标滚轮（中键）快速自动滚屏包装器：
 /// - 在卡片/链接上按下中键但移动距离 >= 8px → 进入按住滚屏模式（松开停止），取消卡片新标签打开；
 /// - 在串正文/空白区按住中键移动 → 按住滚屏模式（松开停止）；
@@ -559,8 +690,8 @@ class MiddleClickAutoscrollWrapper extends StatefulWidget {
     final double absDy = dy.abs();
     if (absDy < deadZone) return 0.0;
     final double effective = absDy - deadZone;
-    final double speed =
-        (effective * 5.5 + effective * effective * 0.045).clamp(0.0, 4800.0);
+    final double speed = (effective * 5.5 + effective * effective * 0.045)
+        .clamp(0.0, 4800.0);
     return dy >= 0 ? speed : -speed;
   }
 
@@ -660,8 +791,8 @@ class _MiddleClickAutoscrollWrapperState
         final MouseCursor cursor = dir == 0
             ? SystemMouseCursors.allScroll
             : (dir > 0
-                ? SystemMouseCursors.resizeDown
-                : SystemMouseCursors.resizeUp);
+                  ? SystemMouseCursors.resizeDown
+                  : SystemMouseCursors.resizeUp);
 
         final Widget badge = IgnorePointer(
           child: Container(
@@ -761,8 +892,9 @@ class _MiddleClickAutoscrollWrapperState
     if (dt <= 0 || dt > 0.2) return;
 
     final double dy = _currentGlobal.dy - _originGlobal.dy;
-    final double speed =
-        MiddleClickAutoscrollWrapper.computePixelsPerSecond(dy);
+    final double speed = MiddleClickAutoscrollWrapper.computePixelsPerSecond(
+      dy,
+    );
     if (speed == 0.0) {
       _bottomHoldStartedAt = null;
       return;
@@ -955,8 +1087,9 @@ class HoverReferencePreviewController {
       _entry!.remove();
       _entry = null;
       DesktopInteractionHub.instance.unregisterHoverDismiss(dismiss);
-      DesktopInteractionHub.instance
-          .unregisterContextMenuClosed(_onContextMenuClosed);
+      DesktopInteractionHub.instance.unregisterContextMenuClosed(
+        _onContextMenuClosed,
+      );
     }
   }
 
@@ -1045,8 +1178,9 @@ class HoverReferencePreviewController {
 
     overlay.insert(_entry!);
     DesktopInteractionHub.instance.registerHoverDismiss(dismiss);
-    DesktopInteractionHub.instance
-        .registerContextMenuClosed(_onContextMenuClosed);
+    DesktopInteractionHub.instance.registerContextMenuClosed(
+      _onContextMenuClosed,
+    );
   }
 }
 
@@ -1106,7 +1240,10 @@ class HoverLinkTooltipController {
 
     final viewport = overlayBox.size;
     final double maxWidth = min(460.0, viewport.width - 24.0);
-    final double left = globalPosition.dx.clamp(12.0, max(12.0, viewport.width - maxWidth - 12.0));
+    final double left = globalPosition.dx.clamp(
+      12.0,
+      max(12.0, viewport.width - maxWidth - 12.0),
+    );
     final double top = (globalPosition.dy + 18.0 + 36.0 > viewport.height)
         ? max(12.0, globalPosition.dy - 40.0)
         : globalPosition.dy + 18.0;
@@ -1408,11 +1545,13 @@ class _DesktopImageDropTargetState extends State<DesktopImageDropTarget> {
               return;
             }
             if (!mounted) return;
-            widget.onImageImported(DesktopImportedImage(
-              bytes: normalized,
-              path: imagePath,
-              name: name,
-            ));
+            widget.onImageImported(
+              DesktopImportedImage(
+                bytes: normalized,
+                path: imagePath,
+                name: name,
+              ),
+            );
             showToast('已添加图片：$name');
           } catch (e) {
             showToast('读取拖入图片失败：$e');
@@ -1473,8 +1612,9 @@ class _DesktopImageDropTargetState extends State<DesktopImageDropTarget> {
       final start = value.selection.isValid
           ? value.selection.start
           : value.text.length;
-      final end =
-          value.selection.isValid ? value.selection.end : value.text.length;
+      final end = value.selection.isValid
+          ? value.selection.end
+          : value.text.length;
       final newText = value.text.replaceRange(start, end, text);
       fallbackCtrl.value = TextEditingValue(
         text: newText,
@@ -1523,10 +1663,7 @@ class _DesktopImageDropTargetState extends State<DesktopImageDropTarget> {
                         color: theme.cardColor.withValues(alpha: 0.94),
                         borderRadius: BorderRadius.circular(20.0),
                         boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x26000000),
-                            blurRadius: 10.0,
-                          ),
+                          BoxShadow(color: Color(0x26000000), blurRadius: 10.0),
                         ],
                       ),
                       child: Row(
