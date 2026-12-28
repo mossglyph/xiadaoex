@@ -382,23 +382,25 @@ class _ReferenceRail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return IntrinsicHeight(
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(
-            width: 2.0,
-            child: CustomPaint(
-              painter: _RailPainter(
-                color: AppTheme.headerColor.withValues(alpha: 0.45),
-                dashed: dashed,
-              ),
+    // 不能用 IntrinsicHeight 量高度：正文里的浮动图片（FloatColumn）
+    // 不支持固有尺寸计算，量出来的高度不含图片，图片会溢出压住后续内容。
+    // 改用 Stack 让竖线跟随子组件的实际高度拉伸。
+    return Stack(
+      children: [
+        Positioned(
+          left: 0.0,
+          top: 0.0,
+          bottom: 0.0,
+          width: 2.0,
+          child: CustomPaint(
+            painter: _RailPainter(
+              color: AppTheme.headerColor.withValues(alpha: 0.45),
+              dashed: dashed,
             ),
           ),
-          const SizedBox(width: 10.0),
-          Expanded(child: child),
-        ],
-      ),
+        ),
+        Padding(padding: const EdgeInsets.only(left: 12.0), child: child),
+      ],
     );
   }
 }

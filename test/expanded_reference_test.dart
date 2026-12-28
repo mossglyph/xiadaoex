@@ -7,6 +7,7 @@ import 'package:get/get.dart';
 import 'package:hive_ce/hive.dart';
 import 'package:nmbxd/app/data/models/reference.dart';
 import 'package:nmbxd/app/data/services/blacklist.dart';
+import 'package:nmbxd/app/data/services/persistent.dart';
 import 'package:nmbxd/app/data/services/settings.dart';
 import 'package:nmbxd/app/data/services/time.dart';
 import 'package:nmbxd/app/data/services/user.dart';
@@ -14,6 +15,7 @@ import 'package:nmbxd/app/data/services/xdnmb_client.dart';
 import 'package:nmbxd/app/utils/regex.dart';
 import 'package:nmbxd/app/widgets/content.dart';
 import 'package:nmbxd/app/widgets/expanded_reference.dart';
+import 'package:nmbxd/app/widgets/image.dart';
 import 'package:nmbxd/app/widgets/listenable.dart';
 import 'package:nmbxd/app/widgets/reference.dart';
 import 'package:xdnmb_api/xdnmb_api.dart';
@@ -24,6 +26,8 @@ class _FakeBox implements Box {
 }
 
 class _FakeSettingsService extends GetxService implements SettingsService {
+  static bool showImageValue = false;
+
   final ValueNotifier<Box> _boxNotifier = ValueNotifier<Box>(_FakeBox());
 
   ValueListenable<Box> get _listenable => _boxNotifier;
@@ -32,7 +36,10 @@ class _FakeSettingsService extends GetxService implements SettingsService {
   ValueListenable<Box> get showImageListenable => _listenable;
 
   @override
-  bool get showImage => false;
+  bool get showImage => showImageValue;
+
+  @override
+  int get cacheImageCount => 200;
 
   @override
   ValueListenable<Box> get showPoCookieTagListenable => _listenable;
@@ -74,6 +81,15 @@ class _FakeSettingsService extends GetxService implements SettingsService {
   @override
   TextStyle postContentTextStyle([TextStyle? textStyle]) =>
       textStyle ?? const TextStyle(fontSize: 14.0);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakePersistentDataService extends GetxService
+    implements PersistentDataService {
+  @override
+  String get imageHashSalt => 'test-salt';
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -121,28 +137,39 @@ class _FakeBlacklistService extends GetxService implements BlacklistService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-HtmlReference makePost(int id, String content, {String userHash = '6wVSHeQ'}) =>
-    HtmlReference(
-      id: id,
-      postTime: DateTime(2026, 12, 27),
-      userHash: userHash,
-      content: content,
-    );
+HtmlReference makePost(
+  int id,
+  String content, {
+  String userHash = '6wVSHeQ',
+  bool withImage = false,
+}) => HtmlReference(
+  id: id,
+  image: withImage ? '2026/12/28/test' : '',
+  imageExtension: withImage ? '.jpg' : '',
+  postTime: DateTime(2026, 12, 27),
+  userHash: userHash,
+  content: content,
+);
 
 Finder findRichText(String text) => find.byWidgetPredicate(
   (widget) => widget is RichText && widget.text.toPlainText().contains(text),
 );
 
-ReferenceWithData makeData(int id, String content) =>
-    ReferenceWithData(makePost(id, content), ReferenceData(id: id));
+ReferenceWithData makeData(int id, String content, {bool withImage = false}) =>
+    ReferenceWithData(
+      makePost(id, content, withImage: withImage),
+      ReferenceData(id: id),
+    );
 
 void main() {
   setUp(() {
     ReferenceCache.clear();
+    _FakeSettingsService.showImageValue = false;
     Get.put<SettingsService>(_FakeSettingsService());
     Get.put<UserService>(_FakeUserService());
     Get.put<TimeService>(_FakeTimeService());
     Get.put<BlacklistService>(_FakeBlacklistService());
+    Get.put<PersistentDataService>(_FakePersistentDataService());
   });
 
   tearDown(() async {
@@ -157,6 +184,7 @@ void main() {
     ValueSetter<int>? onTapReferenceId,
     ValueSetter<int>? onCopyReference,
     int? maxLines,
+    bool withNextPost = false,
   }) async {
     tester.view.devicePixelRatio = 1.0;
     tester.view.physicalSize = const Size(800, 2400);
@@ -166,14 +194,21 @@ void main() {
         theme: ThemeData(brightness: Brightness.dark),
         home: Scaffold(
           body: SingleChildScrollView(
-            child: Content(
-              post: post,
-              maxLines: maxLines,
-              onTapLink: (context, link, text) {},
-              textStyle: const TextStyle(fontSize: 14.0),
-              referenceFetcher: fetcher,
-              onTapReferenceId: onTapReferenceId,
-              onCopyReference: onCopyReference,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Content(
+                  post: post,
+                  maxLines: maxLines,
+                  onTapLink: (context, link, text) {},
+                  textStyle: const TextStyle(fontSize: 14.0),
+                  referenceFetcher: fetcher,
+                  onTapReferenceId: onTapReferenceId,
+                  onCopyReference: onCopyReference,
+                ),
+                if (withNextPost)
+                  const Text('下一帖标题', key: ValueKey('next-post-title')),
+              ],
             ),
           ),
         ),
@@ -399,6 +434,72 @@ void main() {
 
       expect(find.byType(ExpandedReference), findsNothing);
       expect(calls, 0);
+    });
+  });
+
+  group('expanded reference with images', () {
+    testWidgets('quoted image takes height and does not overlap following text',
+        (tester) async {
+      _FakeSettingsService.showImageValue = true;
+      Future<ReferenceWithData> fetcher(int postId) async =>
+          makeData(69817051, '分享图片', withImage: true);
+
+      await pumpContent(
+        tester,
+        makePost(
+          69817094,
+          '&gt;&gt;No.69817051<br>是说我作息什么的，因为我还是没去睡',
+          userHash: 'GMaZEKM',
+        ),
+        fetcher: fetcher,
+        withNextPost: true,
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final thumbRect = tester.getRect(find.byType(ThumbImage));
+      final referenceRect = tester.getRect(find.byType(ExpandedReference));
+      final trailingRect = tester.getRect(findRichText('是说我作息'));
+      final nextRect =
+          tester.getRect(find.byKey(const ValueKey('next-post-title')));
+
+      expect(thumbRect.height, greaterThanOrEqualTo(ThumbImage.minHeight));
+      expect(thumbRect.bottom, lessThanOrEqualTo(referenceRect.bottom + 0.5));
+      expect(trailingRect.top, greaterThanOrEqualTo(thumbRect.bottom - 0.5));
+      expect(nextRect.top, greaterThanOrEqualTo(thumbRect.bottom - 0.5));
+    });
+
+    testWidgets('outer image plus quoted image do not overlap next post',
+        (tester) async {
+      _FakeSettingsService.showImageValue = true;
+      Future<ReferenceWithData> fetcher(int postId) async =>
+          makeData(69817051, '分享图片', withImage: true);
+
+      await pumpContent(
+        tester,
+        makePost(
+          69817094,
+          '&gt;&gt;No.69817051<br>是说我作息什么的，因为我还是没去睡',
+          userHash: 'GMaZEKM',
+          withImage: true,
+        ),
+        fetcher: fetcher,
+        withNextPost: true,
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final thumbs = find.byType(ThumbImage);
+      expect(thumbs, findsNWidgets(2));
+      final nextRect =
+          tester.getRect(find.byKey(const ValueKey('next-post-title')));
+      for (int i = 0; i < 2; i++) {
+        final thumbRect = tester.getRect(thumbs.at(i));
+        expect(thumbRect.height, greaterThanOrEqualTo(ThumbImage.minHeight));
+        expect(nextRect.top, greaterThanOrEqualTo(thumbRect.bottom - 0.5));
+      }
+      final referenceRect = tester.getRect(find.byType(ExpandedReference));
+      final quotedThumbRect = tester.getRect(thumbs.last);
+      expect(
+          quotedThumbRect.bottom, lessThanOrEqualTo(referenceRect.bottom + 0.5));
     });
   });
 
