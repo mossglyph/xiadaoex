@@ -204,7 +204,7 @@ class _ShortcutCheatSheetDialogState extends State<ShortcutCheatSheetDialog> {
                     ),
                   ),
                   IconButton(
-                    tooltip: '关闭 (Esc)',
+                    tooltip: '关闭',
                     icon: const Icon(Icons.close, size: 20.0),
                     color: colorScheme.onSurface.withValues(alpha: 0.65),
                     style: IconButton.styleFrom(

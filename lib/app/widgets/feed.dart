@@ -364,7 +364,7 @@ class _FeedItemState extends State<_FeedItem> {
             hoverActions: [
               HoverQuickAction(
                 icon: Icons.open_in_new,
-                tooltip: '新标签页后台打开 (中键 / Ctrl+点击)',
+                tooltip: '新标签页后台打开',
                 onTap: () {
                   openNewTabBackground(
                     ThreadController(id: _feed.id, page: 1, mainPost: _feed),

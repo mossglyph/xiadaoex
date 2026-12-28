@@ -402,7 +402,7 @@ class PostListAppBar extends StatelessWidget implements PreferredSizeWidget {
         actions: [
           if (isWide && (kIsWeb || GetPlatform.isDesktop))
             IconButton(
-              tooltip: '刷新 (F5 / Ctrl+R)',
+              tooltip: '刷新',
               icon: const Icon(Icons.refresh, size: 20.0),
               onPressed: () {
                 if (controller.isThreadType) {
@@ -414,7 +414,7 @@ class PostListAppBar extends StatelessWidget implements PreferredSizeWidget {
             ),
           if ((isSplitPane || isWide) && controller.canPost)
             IconButton(
-              tooltip: controller.isThreadType ? '回复本串 (R)' : '在此版块发串 (N)',
+              tooltip: controller.isThreadType ? '回复本串' : '在此版块发串',
               icon: Icon(
                 controller.isThreadType
                     ? Icons.reply_outlined
@@ -2706,7 +2706,7 @@ class _PostListFloatingButtonState extends State<_PostListFloatingButton> {
           heroTag: null,
           tooltip: _hasBottomSheet
               ? '收起'
-              : (activeController.isThreadType ? '回复 (R)' : '发串 (N)'),
+              : (activeController.isThreadType ? '回复' : '发串'),
           onPressed: () {
             if (data.isKeyboardVisible && _hasBottomSheet) {
               FocusManager.instance.primaryFocus?.unfocus();
