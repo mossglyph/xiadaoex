@@ -1861,11 +1861,9 @@ class _SaveDraftDialog extends StatelessWidget {
         content: ConstrainedBox(
           constraints:
               const BoxConstraints(maxWidth: AppResponsive.dialogMaxWidth),
-          child: (controller.hasText && controller.isImagePainted)
+          child: controller.isImagePainted
               ? const Text('保存草稿或图片？')
-              : (controller.hasText
-                  ? const Text('保存草稿？')
-                  : const Text('保存图片？')),
+              : const Text('保存草稿？'),
         ),
         actions: [
           if (canPost)
@@ -1879,23 +1877,17 @@ class _SaveDraftDialog extends StatelessWidget {
             TextButton(
               onPressed: () async {
                 await saveImageData(controller.imageData!);
-
-                if (!controller.hasText) {
-                  Get.back<bool>(result: true);
-                }
+                showToast('图片已保存');
               },
-              child: controller.hasText ? const Text('保存图片') : const Text('保存'),
+              child: const Text('保存图片'),
             ),
-          if (controller.hasText)
+          if (controller.hasText || controller.imageData != null)
             TextButton(
               onPressed: () async {
                 await PostDraftListService.to
                     .addDraft(PostDraftData.fromController(controller));
                 showToast('已保存为草稿');
-
-                if (!controller.isImagePainted) {
-                  Get.back<bool>(result: true);
-                }
+                Get.back<bool>(result: true);
               },
               child: controller.isImagePainted
                   ? const Text('保存草稿')

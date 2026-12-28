@@ -18,7 +18,6 @@ import '../data/models/post.dart';
 import '../data/models/reply.dart';
 import '../data/services/draft.dart';
 import '../data/services/forum.dart';
-import '../data/services/image.dart';
 import '../data/services/persistent.dart';
 import '../data/services/settings.dart';
 import '../data/services/stack.dart';
@@ -1320,31 +1319,20 @@ class _PostSubmitter {
         }
       },
       onError: (e) async {
-        final message = GetPlatform.isIOS
-            ? '图片保存在相册'
-            : '图片保存在 ${ImageService.savePath} ';
-        if (title.isNotEmpty || name.isNotEmpty || content.isNotEmpty) {
+        if (title.isNotEmpty ||
+            name.isNotEmpty ||
+            content.isNotEmpty ||
+            imageData != null) {
           await PostDraftListService.to.addDraft(PostDraftData(
             title: title.isNotEmpty ? title : null,
             name: name.isNotEmpty ? name : null,
             content: content.isNotEmpty ? content : null,
+            imageData: imageData,
+            isWatermark: imageData != null ? isWatermark : null,
           ));
-
-          if (isPainted &&
-              imageData != null &&
-              await saveImageData(imageData)) {
-            showToast('发串失败，内容已保存为草稿，$message：${exceptionMessage(e)}');
-          } else {
-            showToast('发串失败，内容已保存为草稿：${exceptionMessage(e)}');
-          }
+          showToast('发串失败，内容已保存为草稿：${exceptionMessage(e)}');
         } else {
-          if (isPainted &&
-              imageData != null &&
-              await saveImageData(imageData)) {
-            showToast('发串失败，$message：${exceptionMessage(e)}');
-          } else {
-            showToast('发串失败：${exceptionMessage(e)}');
-          }
+          showToast('发串失败：${exceptionMessage(e)}');
         }
       },
     );
@@ -1760,6 +1748,12 @@ class InlineThreadComposerController extends ChangeNotifier {
     contentController.text = draft.content ?? '';
     contentController.selection =
         TextSelection.collapsed(offset: contentController.text.length);
+    if (draft.hasImage) {
+      setImage(bytes: draft.imageData, path: null);
+      if (draft.isWatermark != null) {
+        isWatermark = draft.isWatermark!;
+      }
+    }
     isExpanded =
         titleController.text.isNotEmpty || nameController.text.isNotEmpty;
     contentFocusNode.requestFocus();
@@ -1770,17 +1764,29 @@ class InlineThreadComposerController extends ChangeNotifier {
     if (draft.content?.isNotEmpty ?? false) {
       insertText(draft.content!);
     }
+    if (draft.hasImage && imageData == null && imagePath == null) {
+      setImage(bytes: draft.imageData, path: null);
+      if (draft.isWatermark != null) {
+        isWatermark = draft.isWatermark!;
+      }
+      notifyListeners();
+    }
   }
 
   void saveCurrentDraft() {
     final title = titleController.text;
     final name = nameController.text;
     final content = contentController.text;
-    if (title.isNotEmpty || name.isNotEmpty || content.isNotEmpty) {
+    if (title.isNotEmpty ||
+        name.isNotEmpty ||
+        content.isNotEmpty ||
+        imageData != null) {
       PostDraftListService.to.addDraft(PostDraftData(
         title: title.isNotEmpty ? title : null,
         name: name.isNotEmpty ? name : null,
         content: content.isNotEmpty ? content : null,
+        imageData: imageData,
+        isWatermark: imageData != null ? isWatermark : null,
       ));
       showToast('已保存为草稿');
     } else {
@@ -2525,11 +2531,16 @@ class _EditPostState extends State<EditPost> {
     final name = _nameController.text;
     final content = _contentController.text;
 
-    if (title.isNotEmpty || name.isNotEmpty || content.isNotEmpty) {
+    if (title.isNotEmpty ||
+        name.isNotEmpty ||
+        content.isNotEmpty ||
+        _imageData.value != null) {
       PostDraftListService.to.addDraft(PostDraftData(
         title: title.isNotEmpty ? title : null,
         name: name.isNotEmpty ? name : null,
         content: content.isNotEmpty ? content : null,
+        imageData: _imageData.value,
+        isWatermark: _imageData.value != null ? _isWatermark.value : null,
       ));
       showToast('已保存为草稿');
     } else {
@@ -2543,6 +2554,12 @@ class _EditPostState extends State<EditPost> {
     _contentController.text = draft.content ?? '';
     _contentController.selection =
         TextSelection.collapsed(offset: _contentController.text.length);
+    if (draft.hasImage) {
+      _insertImage(draft.imageData!);
+      if (draft.isWatermark != null) {
+        _isWatermark.value = draft.isWatermark!;
+      }
+    }
     _isExpanded.value =
         _titleController.text.isNotEmpty || _nameController.text.isNotEmpty;
     _contentFocusNode.requestFocus();
@@ -2551,6 +2568,14 @@ class _EditPostState extends State<EditPost> {
   void _appendDraft(PostDraftData draft) {
     if (draft.content?.isNotEmpty ?? false) {
       _insertText(draft.content!);
+    }
+    if (draft.hasImage &&
+        _imageData.value == null &&
+        _imagePath.value == null) {
+      _insertImage(draft.imageData!);
+      if (draft.isWatermark != null) {
+        _isWatermark.value = draft.isWatermark!;
+      }
     }
   }
 

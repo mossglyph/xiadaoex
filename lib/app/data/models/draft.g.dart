@@ -20,19 +20,25 @@ class PostDraftDataAdapter extends TypeAdapter<PostDraftData> {
       title: fields[0] as String?,
       name: fields[1] as String?,
       content: fields[2] as String?,
+      imageData: fields[3] as Uint8List?,
+      isWatermark: fields[4] as bool?,
     );
   }
 
   @override
   void write(BinaryWriter writer, PostDraftData obj) {
     writer
-      ..writeByte(3)
+      ..writeByte(5)
       ..writeByte(0)
       ..write(obj.title)
       ..writeByte(1)
       ..write(obj.name)
       ..writeByte(2)
-      ..write(obj.content);
+      ..write(obj.content)
+      ..writeByte(3)
+      ..write(obj.imageData)
+      ..writeByte(4)
+      ..write(obj.isWatermark);
   }
 
   @override
