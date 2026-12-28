@@ -18,19 +18,10 @@ import 'listenable.dart';
 import 'reference.dart';
 import 'size.dart';
 
+/// 外观模式按钮：白天 / 黑夜 / 跟随系统 点按循环。
+/// 图标显示当前模式，黑夜用空心月亮，不黑色填充。
 class DarkModeButton extends StatelessWidget {
-  static const Widget _whiteIcon = Icon(Icons.sunny, color: Colors.white);
-
-  static const Widget _blackIcon =
-      Icon(Icons.brightness_3, color: Colors.black);
-
   const DarkModeButton({super.key});
-
-  void _onTap() {
-    final settings = SettingsService.to;
-
-    settings.isDarkMode = !settings.isDarkMode;
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -39,11 +30,30 @@ class DarkModeButton extends StatelessWidget {
     return Obx(() {
       // 确保模式完全改变后再重建
       settings.isDarkModeRx.value;
+      settings.followPlatformBrightnessRx.value;
+
+      final mode = settings.themeModeSetting;
+      final (icon, tooltip) = switch (mode) {
+        AppThemeModeSetting.light => (
+            Icons.wb_sunny_outlined,
+            '白天模式，点按切换黑夜'
+          ),
+        AppThemeModeSetting.dark => (
+            Icons.dark_mode_outlined,
+            settings.canFollowPlatformBrightness
+                ? '黑夜模式，点按跟随系统'
+                : '黑夜模式，点按切换白天'
+          ),
+        AppThemeModeSetting.system => (
+            Icons.brightness_auto_outlined,
+            '跟随系统，点按切换白天'
+          ),
+      };
 
       return IconButton(
-        onPressed: _onTap,
-        tooltip: Get.isDarkMode ? '光来！' : '暗来！',
-        icon: Get.isDarkMode ? _whiteIcon : _blackIcon,
+        onPressed: settings.cycleThemeMode,
+        tooltip: tooltip,
+        icon: Icon(icon, color: Theme.of(context).colorScheme.onPrimary),
       );
     });
   }

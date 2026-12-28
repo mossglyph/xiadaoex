@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../data/services/settings.dart';
@@ -178,7 +179,14 @@ abstract class AppTheme {
         onSecondary: Colors.white),
     fontFamily: fontFamily,
     fontFamilyFallback: fontFamilyFallback,
-    appBarTheme: AppBarTheme(backgroundColor: primaryColorLight),
+    appBarTheme: AppBarTheme(
+      backgroundColor: primaryColorLight,
+      systemOverlayStyle: SystemUiOverlayStyle(
+        statusBarColor: primaryColorLight,
+        statusBarIconBrightness: Brightness.light,
+        systemStatusBarContrastEnforced: false,
+      ),
+    ),
     progressIndicatorTheme:
         ProgressIndicatorThemeData(color: primaryColorLight),
     textButtonTheme: TextButtonThemeData(
@@ -239,7 +247,14 @@ abstract class AppTheme {
         onSecondary: colorDark),
     fontFamily: fontFamily,
     fontFamilyFallback: fontFamilyFallback,
-    appBarTheme: AppBarTheme(backgroundColor: primaryColorDark),
+    appBarTheme: AppBarTheme(
+      backgroundColor: primaryColorDark,
+      systemOverlayStyle: SystemUiOverlayStyle(
+        statusBarColor: primaryColorDark,
+        statusBarIconBrightness: Brightness.light,
+        systemStatusBarContrastEnforced: false,
+      ),
+    ),
     progressIndicatorTheme: ProgressIndicatorThemeData(color: primaryColorDark),
     textButtonTheme: TextButtonThemeData(
         style: ButtonStyle(

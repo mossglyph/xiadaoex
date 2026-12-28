@@ -29,11 +29,38 @@ class _DarkMode extends StatelessWidget {
 
     return ListenBuilder(
       listenable: settings.isDarkModeListenable,
-      builder: (context, child) => SwitchListTile(
-        title: const Text('黑夜模式'),
-        subtitle: settings.isDarkMode ? const Text('光来！') : const Text('暗来！'),
-        value: settings.isDarkMode,
-        onChanged: (value) => settings.isDarkMode = value,
+      builder: (context, child) => ListenBuilder(
+        listenable: settings.followPlatformBrightnessListenable,
+        builder: (context, child) {
+          final mode = settings.themeModeSetting;
+          return ListTile(
+            title: const Text('外观模式'),
+            trailing: DropdownButton<AppThemeModeSetting>(
+              value: mode,
+              underline: const SizedBox.shrink(),
+              items: [
+                const DropdownMenuItem(
+                  value: AppThemeModeSetting.light,
+                  child: Text('白天'),
+                ),
+                const DropdownMenuItem(
+                  value: AppThemeModeSetting.dark,
+                  child: Text('黑夜'),
+                ),
+                if (settings.canFollowPlatformBrightness)
+                  const DropdownMenuItem(
+                    value: AppThemeModeSetting.system,
+                    child: Text('跟随系统'),
+                  ),
+              ],
+              onChanged: (value) {
+                if (value != null) {
+                  settings.themeModeSetting = value;
+                }
+              },
+            ),
+          );
+        },
       ),
     );
   }
