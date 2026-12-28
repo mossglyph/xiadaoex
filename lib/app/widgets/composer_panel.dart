@@ -1849,6 +1849,18 @@ class ComposerDraftsPanel extends StatelessWidget {
                                         ?.copyWith(fontSize: 13.0),
                                   ),
                                 ),
+                              if (draft.hasImage)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 6.0),
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(8.0),
+                                    child: Image.memory(
+                                      draft.imageData!,
+                                      height: 90.0,
+                                      fit: BoxFit.cover,
+                                    ),
+                                  ),
+                                ),
                               const SizedBox(height: 6.0),
                               Row(
                                 children: [

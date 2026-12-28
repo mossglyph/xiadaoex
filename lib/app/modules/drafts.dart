@@ -102,6 +102,20 @@ class _DraftList extends StatelessWidget {
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
+                              if (draft.hasImage)
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                      left: 12.0, top: 8.0, bottom: 8.0),
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(8.0),
+                                    child: Image.memory(
+                                      draft.imageData!,
+                                      width: 64.0,
+                                      height: 64.0,
+                                      fit: BoxFit.cover,
+                                    ),
+                                  ),
+                                ),
                               Expanded(
                                 child: PostDraft(
                                   title: draft.title,

@@ -46,21 +46,7 @@ class PostDraftListService extends GetxService {
   }
 }
 
-class PostDraftListBackupData extends BackupData {
-  @override
-  String get title => '草稿';
-
-  PostDraftListBackupData();
-
-  @override
-  Future<void> backup(String dir) async {
-    await PostDraftListService.to._draftBox.close();
-
-    await copyHiveFileToBackupDir(dir, HiveBoxName.draft);
-    progress = 1.0;
-  }
-}
-
+// 草稿（含图片）不导出到备份；仅保留旧备份的恢复入口。
 class PostDraftListRestoreData extends RestoreData {
   @override
   String get title => '草稿';

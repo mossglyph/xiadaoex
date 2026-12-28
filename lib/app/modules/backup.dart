@@ -84,7 +84,6 @@ class _BackupDialogState extends State<_BackupDialog> {
   final List<_Selection<BackupData>> _backups = [
     SettingsBackupData(),
     BlacklistBackupData(),
-    PostDraftListBackupData(),
     EmoticonListBackupData(),
     ForumListBackupData(),
     CookiesBackupData(),
