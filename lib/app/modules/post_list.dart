@@ -2734,8 +2734,10 @@ class _PostListFloatingButtonState extends State<_PostListFloatingButton> {
                               PostListController.isScrollingDown))) &&
                   activeController.canPost)
               ? Padding(
-                  padding:
-                      EdgeInsets.only(bottom: _hasBottomSheet ? _diameter : 0.0),
+                  // 发串面板打开时把收起按钮抬高，避免压在面板顶栏的
+                  // 全屏按钮旁边造成误触。
+                  padding: EdgeInsets.only(
+                      bottom: _hasBottomSheet ? _diameter + 32.0 : 0.0),
                   child: FloatingButtonGuide(floatingButton),
                 )
               : const SizedBox.shrink(),
