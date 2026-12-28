@@ -9,6 +9,7 @@ import '../data/models/controller.dart';
 import '../data/services/blacklist.dart';
 import '../data/services/xdnmb_client.dart';
 import '../routes/routes.dart';
+import '../utils/desktop_interaction.dart';
 import '../utils/exception.dart';
 import '../utils/extensions.dart';
 import '../utils/navigation.dart';
@@ -364,12 +365,8 @@ class _ReferenceCardState extends State<ReferenceCard> {
                                         child: TextButton.icon(
                                           onPressed: () {
                                             final bool background =
-                                                HardwareKeyboard
-                                                        .instance
-                                                        .isControlPressed ||
-                                                    HardwareKeyboard
-                                                        .instance
-                                                        .isMetaPressed;
+                                                DesktopInteractionHub
+                                                    .isCtrlOrMetaPressed();
                                             if (widget.isHoverPreview) {
                                               _closeCard();
                                             } else {

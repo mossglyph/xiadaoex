@@ -1,9 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../data/services/image.dart';
 import '../data/services/settings.dart';
+import '../utils/debug_log.dart';
 import '../utils/file_picker_os.dart';
 import '../utils/image.dart';
 import '../utils/responsive.dart';
@@ -277,6 +279,40 @@ class _ShowGuide extends StatelessWidget {
   }
 }
 
+class _DebugLog extends StatelessWidget {
+  const _DebugLog();
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = SettingsService.to;
+
+    return ListenBuilder(
+      listenable: settings.debugLogListenable,
+      builder: (context, child) => Column(
+        children: [
+          SwitchListTile(
+            title: const Text('调试日志'),
+            value: settings.debugLogEnabled,
+            onChanged: (value) => settings.debugLogEnabled = value,
+          ),
+          if (!kIsWeb)
+            ListTile(
+              title: const Text('打开日志文件夹'),
+              onTap: () => DebugLog.openLogFolder(),
+              onLongPress: () async {
+                final path = await DebugLog.logFilePath();
+                if (path != null) {
+                  await Clipboard.setData(ClipboardData(text: path));
+                  showToast('日志路径已复制');
+                }
+              },
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class AdvancedSettingsView extends StatelessWidget {
   /// 宽屏设置主从分栏中嵌入右侧时为 true，不显示返回按钮。
   final bool embedded;
@@ -307,6 +343,7 @@ class AdvancedSettingsView extends StatelessWidget {
               const _ImageDisposeDistance(),
               const _FixedImageDisposeRatio(),
               const _ShowGuide(),
+              const _DebugLog(),
             ],
           ),
         ),

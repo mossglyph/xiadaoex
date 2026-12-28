@@ -441,6 +441,11 @@ class ForumList extends StatelessWidget {
                           (event.buttons & kMiddleMouseButton) != 0) {
                         final forumName =
                             htmlToPlainText(context, forum.forumDisplayName);
+                        DesktopInteractionHub.logClickDecision(
+                          path: 'forum_list middleClick',
+                          target: forumName,
+                          background: true,
+                        );
                         openNewTabBackground(
                           ForumTypeController.fromForumData(forum: forum),
                         );
@@ -456,6 +461,13 @@ class ForumList extends StatelessWidget {
                             const EdgeInsets.only(left: 24.0, right: 16.0),
                         visualDensity: const VisualDensity(vertical: -1.0),
                         onTap: () {
+                          DesktopInteractionHub.logClickDecision(
+                            path: 'forum_list onTap',
+                            target: htmlToPlainText(
+                                context, forum.forumDisplayName),
+                            background:
+                                DesktopInteractionHub.isCtrlOrMetaPressed(),
+                          );
                           if (DesktopInteractionHub.isCtrlOrMetaPressed()) {
                             final forumName = htmlToPlainText(
                                 context, forum.forumDisplayName);

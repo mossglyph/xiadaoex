@@ -10,6 +10,7 @@ import 'package:get/get.dart';
 import 'package:path/path.dart' as p;
 
 import '../data/services/settings.dart';
+import '../utils/debug_log.dart';
 import '../utils/desktop_interaction.dart';
 import '../utils/desktop_io.dart';
 import '../utils/platform_file.dart';
@@ -31,18 +32,31 @@ class DesktopGlobalInputWrapper extends StatefulWidget {
       _DesktopGlobalInputWrapperState();
 }
 
-class _DesktopGlobalInputWrapperState extends State<DesktopGlobalInputWrapper> {
+class _DesktopGlobalInputWrapperState extends State<DesktopGlobalInputWrapper>
+    with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
     DesktopIO.ensureInitialized();
     HardwareKeyboard.instance.addHandler(_onKeyEvent);
+    WidgetsBinding.instance.addObserver(this);
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     HardwareKeyboard.instance.removeHandler(_onKeyEvent);
     super.dispose();
+  }
+
+  /// 窗口失焦期间松开的修饰键收不到 keyup，清空自己维护的
+  /// Ctrl / Cmd 状态，避免残留状态把普通单击误判为 Ctrl+点击。
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    DebugLog.log('lifecycle $state');
+    if (state != AppLifecycleState.resumed) {
+      DesktopInteractionHub.clearTrackedModifiers('lifecycle $state');
+    }
   }
 
   bool _onKeyEvent(KeyEvent event) {
@@ -54,6 +68,10 @@ class _DesktopGlobalInputWrapperState extends State<DesktopGlobalInputWrapper> {
 
   void _onPointerDown(PointerDownEvent event) {
     if (event.kind != PointerDeviceKind.mouse) return;
+    // 点击判定发生在松开鼠标时，趁按下到松开的间隙向引擎查询
+    // 真实按键状态校准，清掉可能残留的假 Ctrl 状态。
+    DebugLog.log('pointerDown buttons=${event.buttons}');
+    DesktopInteractionHub.refreshModifiersFromEngine();
     if ((event.buttons & kBackMouseButton) != 0) {
       DesktopInteractionHub.instance.handleBackNavigation();
     } else if ((event.buttons & kForwardMouseButton) != 0) {

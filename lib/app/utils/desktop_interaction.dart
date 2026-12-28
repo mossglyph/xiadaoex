@@ -15,6 +15,7 @@ import '../widgets/feed.dart';
 import '../widgets/forum.dart';
 import '../widgets/page.dart';
 import '../widgets/thread.dart';
+import 'debug_log.dart';
 import 'navigation.dart';
 import 'toast.dart';
 
@@ -252,13 +253,120 @@ class DesktopInteractionHub {
     if (defaultTargetPlatform == TargetPlatform.macOS) {
       return kb.isMetaPressed && !kb.isControlPressed;
     }
-    return kb.isControlPressed || kb.isMetaPressed;
+    // Windows / Linux 只认 Ctrl，Win 键不算后台打开修饰键，
+    // 引擎缓存里残留的假 Win 键状态不能参与判定。
+    return kb.isControlPressed;
   }
 
-  /// 判断快捷键是否被 Ctrl / Cmd 任意之一按下（用于 Ctrl+Click 等跨平台判断）
-  static bool isCtrlOrMetaPressed() {
+  /// 自己维护的 Ctrl / Cmd 物理键状态。
+  ///
+  /// 不直接读 HardwareKeyboard 的缓存：窗口失焦期间或系统快捷键
+  /// （如 Ctrl+Shift 切输入法）吞掉 keyup 时，缓存会残留“Ctrl 还按着”，
+  /// 而 HardwareKeyboard.syncKeyboardState 只往缓存里加键、从不删除
+  /// 残留的键，清不掉这种假状态，普通单击就会被误判为 Ctrl+点击。
+  /// 这里的状态由全局键盘事件维护，失焦时清空，鼠标按下时再向引擎
+  /// 查询真实按键状态校准（查询结果里没有的键即视为已松开）。
+  static final Set<PhysicalKeyboardKey> _ctrlMetaPhysicalKeys = {};
+
+  /// 后台打开认的修饰键：macOS 认 Cmd，其余平台只认 Ctrl。
+  /// Windows 上不跟踪 Win 键，避免引擎残留的假 Win 键状态
+  /// （日志实证 usbHidUsage 458979 左 Win 键清不掉）被校准塞回来。
+  @visibleForTesting
+  static TargetPlatform? debugPlatformOverride;
+
+  static TargetPlatform get _platform =>
+      debugPlatformOverride ?? defaultTargetPlatform;
+
+  static Set<PhysicalKeyboardKey> get _ctrlMetaKeys =>
+      _platform == TargetPlatform.macOS
+          ? {
+              PhysicalKeyboardKey.metaLeft,
+              PhysicalKeyboardKey.metaRight,
+            }
+          : {
+              PhysicalKeyboardKey.controlLeft,
+              PhysicalKeyboardKey.controlRight,
+            };
+
+  static String _formatKeys(Set<PhysicalKeyboardKey> keys) =>
+      '{${keys.map((k) => '${k.debugName}(${k.usbHidUsage})').join(', ')}}';
+
+  /// 全局键盘事件入口调用，维护 Ctrl / Cmd 的按下状态。
+  static void trackModifierKeyEvent(KeyEvent event) {
+    if (!_ctrlMetaKeys.contains(event.physicalKey)) return;
+    if (event is KeyUpEvent) {
+      _ctrlMetaPhysicalKeys.remove(event.physicalKey);
+    } else {
+      _ctrlMetaPhysicalKeys.add(event.physicalKey);
+    }
+    DebugLog.log(
+      'key ${event.runtimeType} physical=${event.physicalKey.debugName} '
+      'logical=${event.logicalKey.debugName} synthesized=${event.synthesized} '
+      'tracked=${_formatKeys(_ctrlMetaPhysicalKeys)}',
+    );
+  }
+
+  /// 窗口失焦时调用：失焦期间松开的键收不到 keyup，直接清空，
+  /// 避免残留状态把之后的普通单击误判为 Ctrl+点击。
+  static void clearTrackedModifiers([String reason = '']) {
+    if (_ctrlMetaPhysicalKeys.isNotEmpty) {
+      DebugLog.log('clearTrackedModifiers reason=$reason '
+          'was=${_formatKeys(_ctrlMetaPhysicalKeys)}');
+    }
+    _ctrlMetaPhysicalKeys.clear();
+  }
+
+  /// 用引擎返回的真实按键状态校准维护的状态，返回结果里没有的
+  /// Ctrl / Cmd 键视为已松开并清除。
+  @visibleForTesting
+  static void applyEngineKeyboardState(Map<int, int>? keyboardState) {
+    if (keyboardState == null) return;
+    _ctrlMetaPhysicalKeys
+      ..clear()
+      ..addAll(
+        keyboardState.keys
+            .map(PhysicalKeyboardKey.new)
+            .where(_ctrlMetaKeys.contains),
+      );
+  }
+
+  /// 鼠标按下时向引擎查询真实按键状态校准，点击判定发生在松开
+  /// 鼠标时，查询在这段间隙完成即可清掉残留的假 Ctrl 状态。
+  static Future<void> refreshModifiersFromEngine() async {
+    try {
+      final keyboardState = await SystemChannels.keyboard
+          .invokeMapMethod<int, int>('getKeyboardState');
+      final before = Set.of(_ctrlMetaPhysicalKeys);
+      applyEngineKeyboardState(keyboardState);
+      DebugLog.log(
+        'refreshModifiersFromEngine engineKeys=${keyboardState?.keys.toList()} '
+        'trackedBefore=${_formatKeys(before)} '
+        'trackedAfter=${_formatKeys(_ctrlMetaPhysicalKeys)}',
+      );
+    } catch (_) {
+      // 查询失败时保留事件维护的状态，不影响正常点击。
+    }
+  }
+
+  /// 判断 Ctrl / Cmd 任意之一是否按下（用于 Ctrl+Click 等跨平台判断），
+  /// 读的是上面自己维护并校准过的状态，不是 HardwareKeyboard 缓存。
+  static bool isCtrlOrMetaPressed() => _ctrlMetaPhysicalKeys.isNotEmpty;
+
+  /// 记录一次点击判定，path 是代码路径，target 是版块名或串号，
+  /// background 是最终判定结果。
+  static void logClickDecision({
+    required String path,
+    required String target,
+    required bool background,
+  }) {
+    if (!DebugLog.enabled) return;
     final kb = HardwareKeyboard.instance;
-    return kb.isControlPressed || kb.isMetaPressed;
+    DebugLog.log(
+      'click path=$path target=$target background=$background '
+      'trackedCtrlMeta=${_formatKeys(_ctrlMetaPhysicalKeys)} '
+      'kbCache ctrl=${kb.isControlPressed} meta=${kb.isMetaPressed} '
+      'shift=${kb.isShiftPressed} alt=${kb.isAltPressed}',
+    );
   }
 
   /// 根 Navigator 是否有推入的二级页面、弹窗或弹出菜单
@@ -490,6 +598,7 @@ class DesktopInteractionHub {
     KeyEvent event, {
     required VoidCallback onOpenShortcutSheet,
   }) {
+    trackModifierKeyEvent(event);
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return false;
     }

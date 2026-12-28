@@ -380,6 +380,12 @@ class _ForumBodyState extends State<ForumBody> {
                             showPostId: false,
                             showForumName: controller.isTimeline,
                             onTap: (post) {
+                              DesktopInteractionHub.logClickDecision(
+                                path: 'forum threadCard onTap',
+                                target: mainPost.toPostNumber(),
+                                background: DesktopInteractionHub
+                                    .isCtrlOrMetaPressed(),
+                              );
                               if (DesktopInteractionHub.isCtrlOrMetaPressed()) {
                                 openNewTabBackground(ThreadController(
                                   id: mainPost.id,
@@ -398,6 +404,11 @@ class _ForumBodyState extends State<ForumBody> {
                               );
                             },
                             onMiddleTap: (post) {
+                              DesktopInteractionHub.logClickDecision(
+                                path: 'forum threadCard middleTap',
+                                target: mainPost.toPostNumber(),
+                                background: true,
+                              );
                               openNewTabBackground(ThreadController(
                                 id: mainPost.id,
                                 page: 1,
