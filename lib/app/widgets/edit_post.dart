@@ -58,6 +58,13 @@ typedef InsertTextCallback = void Function(String text, [int? offset]);
 typedef SetPostListCallback = void Function(
     PostList postList, int? forumId, String? poUserHash);
 
+/// 输入栏单行控件的统一高度。
+///
+/// compact IconButton 的高度是 40，而输入框胶囊和饼干按钮在桌面端
+/// compact 密度下只有 32，底部对齐的 Row 里中心会差 4 像素。
+/// 整栏控件统一到这个高度，单行时中心一致，多行时按钮与最后一行对齐。
+const double _composerControlHeight = 40.0;
+
 /// 发串/回串编辑器的承载布局模式
 enum EditPostLayoutMode {
   /// 移动端底部抽屉（保留键盘高度自适应）
@@ -983,7 +990,10 @@ class _CookieButton extends StatelessWidget {
                       ? theme.colorScheme.primary.withValues(alpha: 0.14)
                       : null,
                   padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                  minimumSize: const Size(0, 34),
+                  minimumSize: const Size(0, _composerControlHeight),
+                  // 桌面端主题密度是 compact，会把 minimumSize 再缩掉 8，
+                  // 饼干胶囊实际只有 32 高，所以这里固定标准密度保住统一高度。
+                  visualDensity: VisualDensity.standard,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 onPressed: () {
@@ -1024,6 +1034,12 @@ class _CookieButton extends StatelessWidget {
             },
           )
         : TextButton(
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 8.0),
+              minimumSize: const Size(0, _composerControlHeight),
+              visualDensity: VisualDensity.standard,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
             onPressed: () => AppRoutes.toUser(),
             child: const Text(
               '没有饼干',
@@ -2122,7 +2138,12 @@ class _InlineThreadComposerBarState extends State<InlineThreadComposerBar> {
                     const SizedBox(width: 2.0),
                     Expanded(
                       child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxHeight: 156.0),
+                        // 桌面端 compact 密度会把输入框实际高度缩到 32，
+                        // 用最小高度把胶囊保住统一的 40，与图标按钮同高。
+                        constraints: const BoxConstraints(
+                          minHeight: _composerControlHeight,
+                          maxHeight: 156.0,
+                        ),
                         child: TextField(
                           controller: _c.contentController,
                           focusNode: _c.contentFocusNode,
@@ -2138,11 +2159,16 @@ class _InlineThreadComposerBarState extends State<InlineThreadComposerBar> {
                             hintStyle: theme.textTheme.bodyMedium?.copyWith(
                               color: theme.hintColor,
                             ),
+                            // 窄屏下提示文字只占一行，避免胶囊被撑高错位。
+                            hintMaxLines: 1,
                             filled: true,
                             fillColor: fillColor,
+                            // 单行文字高约 14，上下各 13 正好凑满统一的
+                            // 40 高度，与相邻图标按钮同高同中心；多行时
+                            // 最后一行中心也落在底部 40 区域的中心。
                             contentPadding: const EdgeInsets.symmetric(
                               horizontal: 12.0,
-                              vertical: 9.0,
+                              vertical: 13.0,
                             ),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(18.0),
