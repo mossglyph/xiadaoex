@@ -80,13 +80,7 @@ class _WebProxySettings extends StatelessWidget {
             const Divider(height: 10.0, thickness: 1.0),
             ListTile(
               title: const Text('反向代理网关地址'),
-              subtitle: Text(
-                hasProxy
-                    ? proxyUrl
-                    : (kIsWeb
-                        ? '未配置（浏览器受 CORS 与禁止发送 Cookie 请求头限制，需配置反代）'
-                        : '未开启（原生端默认直连，也可配置自定义反代）'),
-              ),
+              subtitle: Text(hasProxy ? proxyUrl : '未配置，留空则直连'),
               trailing: const Icon(Icons.edit_outlined),
               onTap: () async {
                 final textController = TextEditingController(text: proxyUrl);
@@ -104,28 +98,21 @@ class _WebProxySettings extends StatelessWidget {
                             autofocus: true,
                             decoration: const InputDecoration(
                               hintText: '例如 http://127.0.0.1:8787/proxy 或 /proxy',
-                              helperText: '留空则停用反向代理',
+                              helperText: '留空则直连，仅网页版需要。',
                             ),
                             onSubmitted: (v) => Get.back<String>(result: v),
-                          ),
-                          const SizedBox(height: 8.0),
-                          Text(
-                            '本地启动反代：dart run scripts/web_proxy/proxy_server.dart\n'
-                            '线上部署：可使用 scripts/web_proxy/cloudflare_worker.js',
-                            style: Theme.of(context).textTheme.bodySmall,
                           ),
                         ],
                       ),
                     ),
                     actions: [
-                      if (kIsWeb)
-                        TextButton(
-                          onPressed: () {
-                            textController.text =
-                                SettingsService.defaultWebProxyUrl;
-                          },
-                          child: const Text('恢复默认'),
-                        ),
+                      TextButton(
+                        onPressed: () {
+                          textController.text =
+                              SettingsService.defaultWebProxyUrl;
+                        },
+                        child: const Text('恢复默认'),
+                      ),
                       TextButton(
                         onPressed: () => Get.back<String>(),
                         child: const Text('取消'),
@@ -177,7 +164,8 @@ class NetworkSettingsView extends StatelessWidget {
               children: const [
                 _UseBackupApi(),
                 _ConnectionTimeout(),
-                _WebProxySettings(),
+                // 反向代理只为网页版绕浏览器跨域限制，原生平台直连，不显示这一项。
+                if (kIsWeb) _WebProxySettings(),
               ],
             ),
           ),
