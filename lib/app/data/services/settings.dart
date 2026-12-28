@@ -32,10 +32,30 @@ final ForumData defaultForum = ForumData(
     isTimeline: true);
 
 /// 外观模式：白天 / 黑夜 / 跟随系统
-enum AppThemeModeSetting { light, dark, system }
+///
+/// 直接映射到 Flutter 原生的 [ThemeMode] 并传给 MaterialApp 的
+/// themeMode，跟随系统由框架自己监听系统深浅色并切换 theme 与
+/// darkTheme，不自己写监听和手动切换的胶水代码。
+enum AppThemeModeSetting {
+  light,
+  dark,
+  system;
+
+  ThemeMode get themeMode => switch (this) {
+        AppThemeModeSetting.light => ThemeMode.light,
+        AppThemeModeSetting.dark => ThemeMode.dark,
+        AppThemeModeSetting.system => ThemeMode.system,
+      };
+
+  static AppThemeModeSetting parse(String? value) => switch (value) {
+        'light' => AppThemeModeSetting.light,
+        'dark' => AppThemeModeSetting.dark,
+        _ => AppThemeModeSetting.system,
+      };
+}
 
 /// 设置服务
-class SettingsService extends GetxService {
+class SettingsService extends GetxService with WidgetsBindingObserver {
   static const int defaultConnectionTimeout = 15;
 
   static const double minDrawerEdgeDragWidthRatio = 0.1;
@@ -104,13 +124,19 @@ class SettingsService extends GetxService {
 
   static bool shouldShowGuide = false;
 
+  /// 启动时从存储里读出的外观模式，首帧就传给 MaterialApp。
+  static AppThemeModeSetting initialThemeMode = AppThemeModeSetting.system;
+
   static bool isShowGuide = false;
 
   late final Box _settingsBox;
 
+  /// 当前实际生效的是否黑夜，只给 Android 状态栏这类原生机制
+  /// 覆盖不到的平台部件用，主题本身走原生 ThemeMode。
   final RxBool isDarkModeRx = false.obs;
 
-  final RxBool followPlatformBrightnessRx = false.obs;
+  final Rx<AppThemeModeSetting> themeModeRx =
+      SettingsService.initialThemeMode.obs;
 
   late final RxInt _endDrawerContent;
 
@@ -135,12 +161,6 @@ class SettingsService extends GetxService {
   late final RxBool _enableDesktopHover;
 
   final RxBool isReady = false.obs;
-
-  bool get isDarkMode =>
-      _settingsBox.get(Settings.isDarkMode, defaultValue: Get.isDarkMode);
-
-  set isDarkMode(bool isDarkMode) =>
-      _settingsBox.put(Settings.isDarkMode, isDarkMode);
 
   bool get showNotice =>
       _settingsBox.get(Settings.showNotice, defaultValue: true);
@@ -285,42 +305,38 @@ class SettingsService extends GetxService {
   set cacheImageCount(int count) =>
       _settingsBox.put(Settings.cacheImageCount, count);
 
-  // 跟随系统全平台一致：所有平台的系统深浅色都通过
-  // platformDispatcher.platformBrightness 读取和监听，
-  // 不再把这个选项限制在移动端和 macOS。
-  bool get followPlatformBrightness =>
-      _settingsBox.get(Settings.followPlatformBrightness, defaultValue: false);
-
-  set followPlatformBrightness(bool followPlatformBrightness) {
-    _settingsBox.put(
-        Settings.followPlatformBrightness, followPlatformBrightness);
-    followPlatformBrightnessRx.value = followPlatformBrightness;
-    _applyFollowPlatformBrightness();
-  }
-
-  /// 当前外观模式（跟随系统优先于手动黑夜开关）
-  AppThemeModeSetting get themeModeSetting => followPlatformBrightness
-      ? AppThemeModeSetting.system
-      : (isDarkMode ? AppThemeModeSetting.dark : AppThemeModeSetting.light);
+  /// 当前外观模式，三态原样存下来并传给 MaterialApp 的 themeMode，
+  /// 全平台一致，不再有旧的布尔黑夜开关和跟随系统开关两套。
+  AppThemeModeSetting get themeModeSetting => themeModeRx.value;
 
   set themeModeSetting(AppThemeModeSetting mode) {
-    switch (mode) {
-      case AppThemeModeSetting.light:
-        followPlatformBrightness = false;
-        isDarkMode = false;
-        break;
-      case AppThemeModeSetting.dark:
-        followPlatformBrightness = false;
-        isDarkMode = true;
-        break;
-      case AppThemeModeSetting.system:
-        followPlatformBrightness = true;
-        break;
-    }
+    _settingsBox.put(Settings.themeMode, mode.name);
+    themeModeRx.value = mode;
+    _syncEffectiveDarkMode();
   }
 
-  /// 是否支持跟随系统（全平台都支持）
-  bool get canFollowPlatformBrightness => true;
+  /// 当前实际生效的是否黑夜。主题切换本身走原生 ThemeMode，
+  /// 这个值只给 Android 状态栏颜色这类原生机制覆盖不到的
+  /// 平台部件用。
+  bool get effectiveIsDarkMode => switch (themeModeRx.value) {
+        AppThemeModeSetting.light => false,
+        AppThemeModeSetting.dark => true,
+        AppThemeModeSetting.system =>
+          WidgetsBinding.instance.platformDispatcher.platformBrightness ==
+              Brightness.dark,
+      };
+
+  void _syncEffectiveDarkMode() {
+    isDarkModeRx.value = effectiveIsDarkMode;
+    _setSystemUIOverlayStyle();
+  }
+
+  /// 系统深浅色变化时框架会自己切换主题，这里只同步 Android
+  /// 状态栏颜色这个平台部件，不参与主题切换本身。
+  @override
+  void didChangePlatformBrightness() {
+    _syncEffectiveDarkMode();
+  }
 
   /// 白天 -> 黑夜 -> 跟随系统 -> 白天 循环切换
   void cycleThemeMode() {
@@ -836,7 +852,7 @@ class SettingsService extends GetxService {
     return normalMaxLines;
   }
 
-  late final ValueListenable<Box> isDarkModeListenable;
+  late final ValueListenable<Box> themeModeListenable;
 
   late final ValueListenable<Box> isRestoreTabsListenable;
 
@@ -869,8 +885,6 @@ class SettingsService extends GetxService {
   late final ValueListenable<Box> saveImagePathListenable;
 
   late final ValueListenable<Box> cacheImageCountListenable;
-
-  late final ValueListenable<Box> followPlatformBrightnessListenable;
 
   late final ValueListenable<Box> addBlueIslandEmoticonsListenable;
 
@@ -915,8 +929,6 @@ class SettingsService extends GetxService {
   late final ValueListenable<Box> webProxyListenable;
 
   late final ValueListenable<Box> wideLayoutListenable;
-
-  late final StreamSubscription<BoxEvent> _darkModeSubscription;
 
   late final StreamSubscription<BoxEvent>
       _transparentSystemNavigationBarSubscription;
@@ -980,6 +992,24 @@ class SettingsService extends GetxService {
             1));
     isRestoreForumPage =
         box.get(Settings.restoreForumPage, defaultValue: false);
+    // 外观模式三态：新存储直接读，旧的布尔黑夜开关和跟随系统
+    // 开关只在这里迁移一次，迁移后删掉旧键，不再两套并存。
+    if (box.containsKey(Settings.themeMode)) {
+      initialThemeMode =
+          AppThemeModeSetting.parse(box.get(Settings.themeMode) as String?);
+    } else if (box.get('followPlatformBrightness', defaultValue: false)
+        as bool) {
+      initialThemeMode = AppThemeModeSetting.system;
+    } else if (box.containsKey('isDarkMode')) {
+      initialThemeMode = (box.get('isDarkMode') as bool)
+          ? AppThemeModeSetting.dark
+          : AppThemeModeSetting.light;
+    } else {
+      initialThemeMode = AppThemeModeSetting.system;
+    }
+    await box.put(Settings.themeMode, initialThemeMode.name);
+    await box.delete('isDarkMode');
+    await box.delete('followPlatformBrightness');
     // 默认启用内置思源黑体（完整 CJK 支持）
     isFixMissingFont = box.get(Settings.fixMissingFont, defaultValue: true);
     // 首次启动（引导还没看完）且从未选过字体时，弹窗让用户选字体；
@@ -1004,27 +1034,6 @@ class SettingsService extends GetxService {
     } else {
       isAllowTransparentSystemNavigationBar = false;
       transparentSystemNavigationBar = false;
-    }
-  }
-
-  void _setDarkModeWithPlatformBrightness() => isDarkMode =
-      WidgetsBinding.instance.platformDispatcher.platformBrightness ==
-          Brightness.dark;
-
-  /// 跟随系统开关即时生效：开启时同步当前系统亮度并监听变化，关闭时解除监听
-  void _applyFollowPlatformBrightness() {
-    if (followPlatformBrightness) {
-      _setDarkModeWithPlatformBrightness();
-      WidgetsBinding.instance.platformDispatcher.onPlatformBrightnessChanged =
-          () {
-        WidgetsBinding.instance.handlePlatformBrightnessChanged();
-        if (followPlatformBrightness) {
-          _setDarkModeWithPlatformBrightness();
-        }
-      };
-    } else {
-      WidgetsBinding.instance.platformDispatcher.onPlatformBrightnessChanged =
-          WidgetsBinding.instance.handlePlatformBrightnessChanged;
     }
   }
 
@@ -1071,10 +1080,7 @@ class SettingsService extends GetxService {
   }
 
   Future<void> checkDarkMode() async {
-    // 直接按存储值更新：Get.isDarkMode 在主题切换后可能迟迟不翻转，
-    // 等它会导致状态栏样式一直停留在旧模式（黑夜下状态栏仍粉红）。
-    isDarkModeRx.value = isDarkMode;
-    _setSystemUIOverlayStyle();
+    _syncEffectiveDarkMode();
   }
 
   TextStyle postHeaderTextStyle([TextStyle? textStyle]) => TextStyle(
@@ -1103,21 +1109,15 @@ class SettingsService extends GetxService {
 
     await _updateTransparentSystemNavigationBar();
 
-    followPlatformBrightnessRx.value = followPlatformBrightness;
-    _applyFollowPlatformBrightness();
-    Get.changeThemeMode(isDarkMode ? ThemeMode.dark : ThemeMode.light);
-    _darkModeSubscription =
-        _settingsBox.watch(key: Settings.isDarkMode).listen((event) async {
-      Get.changeThemeMode(
-          event.value as bool ? ThemeMode.dark : ThemeMode.light);
-      await checkDarkMode();
-    });
+    themeModeRx.value = initialThemeMode;
+    WidgetsBinding.instance.addObserver(this);
+    _syncEffectiveDarkMode();
 
     if (!_settingsBox.containsKey(Settings.feedId)) {
       feedId = const Uuid().v4();
     }
 
-    isDarkModeListenable = _settingsBox.listenable(keys: [Settings.isDarkMode]);
+    themeModeListenable = _settingsBox.listenable(keys: [Settings.themeMode]);
     isRestoreTabsListenable =
         _settingsBox.listenable(keys: [Settings.isRestoreTabs]);
     initialForumListenable = _settingsBox
@@ -1151,8 +1151,6 @@ class SettingsService extends GetxService {
         _settingsBox.listenable(keys: [Settings.showLargeImageInPost]);
     cacheImageCountListenable =
         _settingsBox.listenable(keys: [Settings.cacheImageCount]);
-    followPlatformBrightnessListenable =
-        _settingsBox.listenable(keys: [Settings.followPlatformBrightness]);
     addBlueIslandEmoticonsListenable =
         _settingsBox.listenable(keys: [Settings.addBlueIslandEmoticons]);
     restoreForumPageListenable =
@@ -1234,7 +1232,7 @@ class SettingsService extends GetxService {
 
   @override
   void onClose() async {
-    await _darkModeSubscription.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     await _transparentSystemNavigationBarSubscription.cancel();
     await _settingsBox.close();
     isReady.value = false;
@@ -1319,8 +1317,7 @@ class SettingsRestoreData extends RestoreData {
     Settings.useBackupApi,
     Settings.connectionTimeout,
     Settings.cacheImageCount,
-    if (GetPlatform.isMobile || GetPlatform.isMacOS)
-      Settings.followPlatformBrightness,
+    Settings.themeMode,
     Settings.addBlueIslandEmoticons,
     Settings.restoreForumPage,
     Settings.addDeleteFeedInThread,

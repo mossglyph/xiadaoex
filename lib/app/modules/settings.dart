@@ -17,7 +17,6 @@ import '../utils/responsive.dart';
 import '../utils/toast.dart';
 import '../utils/url.dart';
 import '../widgets/dialog.dart';
-import '../widgets/listenable.dart';
 
 class _DarkMode extends StatelessWidget {
   // ignore: unused_element
@@ -27,12 +26,8 @@ class _DarkMode extends StatelessWidget {
   Widget build(BuildContext context) {
     final settings = SettingsService.to;
 
-    return ListenBuilder(
-      listenable: settings.isDarkModeListenable,
-      builder: (context, child) => ListenBuilder(
-        listenable: settings.followPlatformBrightnessListenable,
-        builder: (context, child) {
-          final mode = settings.themeModeSetting;
+    return Obx(() {
+          final mode = settings.themeModeRx.value;
           return ListTile(
             title: const Text('外观模式'),
             trailing: DropdownButton<AppThemeModeSetting>(
@@ -47,11 +42,10 @@ class _DarkMode extends StatelessWidget {
                   value: AppThemeModeSetting.dark,
                   child: Text('黑夜'),
                 ),
-                if (settings.canFollowPlatformBrightness)
-                  const DropdownMenuItem(
-                    value: AppThemeModeSetting.system,
-                    child: Text('跟随系统'),
-                  ),
+                const DropdownMenuItem(
+                  value: AppThemeModeSetting.system,
+                  child: Text('跟随系统'),
+                ),
               ],
               onChanged: (value) {
                 if (value != null) {
@@ -60,9 +54,7 @@ class _DarkMode extends StatelessWidget {
               },
             ),
           );
-        },
-      ),
-    );
+    });
   }
 }
 

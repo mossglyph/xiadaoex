@@ -97,25 +97,6 @@ class _ClearImageCache extends StatelessWidget {
       );
 }
 
-class _FollowPlatformBrightness extends StatelessWidget {
-  // ignore: unused_element
-  const _FollowPlatformBrightness();
-
-  @override
-  Widget build(BuildContext context) {
-    final settings = SettingsService.to;
-
-    return ListenBuilder(
-      listenable: settings.followPlatformBrightnessListenable,
-      builder: (context, child) => SwitchListTile(
-        title: const Text('白天/黑夜模式跟随系统设置'),
-        value: settings.followPlatformBrightness,
-        onChanged: (value) => settings.followPlatformBrightness = value,
-      ),
-    );
-  }
-}
-
 class _AddBlueIslandEmoticons extends StatelessWidget {
   // ignore: unused_element
   const _AddBlueIslandEmoticons();
@@ -327,7 +308,6 @@ class AdvancedSettingsView extends StatelessWidget {
                 const _SaveImagePath(),
               if (!kIsWeb) const _CacheImageCount(),
               const _ClearImageCache(),
-              const _FollowPlatformBrightness(),
               const _AddBlueIslandEmoticons(),
               const _RestoreForumPage(),
               const _AddDeleteFeedInThread(),

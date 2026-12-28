@@ -1,5 +1,5 @@
 abstract class Settings {
-  static const String isDarkMode = 'isDarkMode';
+  static const String themeMode = 'themeMode';
 
   static const String showNotice = 'showNotice';
 
@@ -36,8 +36,6 @@ abstract class Settings {
   static const String saveImagePath = 'saveImagePath';
 
   static const String cacheImageCount = 'cacheImageCount';
-
-  static const String followPlatformBrightness = 'followPlatformBrightness';
 
   static const String addBlueIslandEmoticons = 'addBlueIslandEmoticons';
 

@@ -28,11 +28,7 @@ class DarkModeButton extends StatelessWidget {
     final settings = SettingsService.to;
 
     return Obx(() {
-      // 确保模式完全改变后再重建
-      settings.isDarkModeRx.value;
-      settings.followPlatformBrightnessRx.value;
-
-      final mode = settings.themeModeSetting;
+      final mode = settings.themeModeRx.value;
       final (icon, tooltip) = switch (mode) {
         AppThemeModeSetting.light => (
             Icons.wb_sunny_outlined,
@@ -40,9 +36,7 @@ class DarkModeButton extends StatelessWidget {
           ),
         AppThemeModeSetting.dark => (
             Icons.dark_mode_outlined,
-            settings.canFollowPlatformBrightness
-                ? '黑夜模式，点按跟随系统'
-                : '黑夜模式，点按切换白天'
+            '黑夜模式，点按跟随系统'
           ),
         AppThemeModeSetting.system => (
             Icons.brightness_auto_outlined,
