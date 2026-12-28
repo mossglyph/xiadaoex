@@ -2050,7 +2050,7 @@ class _InlineThreadComposerBarState extends State<InlineThreadComposerBar> {
                         IconButton(
                           visualDensity: VisualDensity.compact,
                           tooltip: '全屏编辑',
-                          icon: const Icon(Icons.open_in_new, size: 18.0),
+                          icon: const Icon(Icons.fullscreen, size: 20.0),
                           onPressed: _c.openFullPage,
                         ),
                       ],
@@ -2855,7 +2855,7 @@ class _EditPostState extends State<EditPost> {
                     icon: const Icon(Icons.more_horiz, size: 20.0),
                   ),
                   const SizedBox(width: 4.0),
-                  Flexible(
+                  Expanded(
                     child: _ForumName(
                       postListType: _postList.value.postListType,
                       forumId: _forumId.value,
@@ -2876,7 +2876,6 @@ class _EditPostState extends State<EditPost> {
                       ),
                     ),
                   ],
-                  const Spacer(),
                   Builder(
                     builder: (btnCtx) => IconButton(
                       visualDensity: VisualDensity.compact,
@@ -2897,7 +2896,7 @@ class _EditPostState extends State<EditPost> {
                       _mode == EditPostLayoutMode.dockedPane)
                     IconButton(
                       visualDensity: VisualDensity.compact,
-                      tooltip: '在独立页面中编辑',
+                      tooltip: '全屏编辑',
                       onPressed: () async {
                         final result = await AppRoutes.toEditPost(
                           postListType: _postList.value.postListType,
@@ -2940,8 +2939,11 @@ class _EditPostState extends State<EditPost> {
                           }
                         }
                       },
-                      icon: const Icon(Icons.open_in_new, size: 19.0),
+                      icon: const Icon(Icons.fullscreen, size: 21.0),
                     ),
+                  // 全屏与右侧的侧栏/关闭按钮拉开距离，避免误触关闭。
+                  if (useDualPane || widget.onClose != null)
+                    const SizedBox(width: 8.0),
                   if (useDualPane)
                     IconButton(
                       visualDensity: VisualDensity.compact,
