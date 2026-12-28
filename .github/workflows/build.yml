@@ -125,7 +125,7 @@ jobs:
           retention-days: 30
 
   windows:
-    name: Windows (x64 zip)
+    name: Windows (x64 setup + portable zip)
     if: github.event_name != 'pull_request' || github.base_ref == 'main'
     runs-on: windows-latest
     env:
@@ -163,14 +163,65 @@ jobs:
           } else {
             Write-Host '::warning::WINDOWS_CERT_BASE64 secret not set - Windows exe is unsigned, SmartScreen will warn. See docs/ci-and-signing.md'
           }
-      - name: Collect artifacts
+      - name: Collect portable zip
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist | Out-Null
-          $zip = "dist\$env:APP_NAME-$env:APP_VERSION-windows-x64.zip"
+          $zip = "dist\$env:APP_NAME-$env:APP_VERSION-windows-x64-portable.zip"
           Compress-Archive -Path 'build\windows\x64\runner\Release\*' -DestinationPath $zip
-          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
-          "$hash  $(Split-Path $zip -Leaf)" | Out-File -FilePath 'dist\SHA256SUMS.txt' -Encoding ascii
+      - name: Build installer (Inno Setup)
+        shell: pwsh
+        run: |
+          # GitHub's Windows runner image ships Inno Setup 6; if a future
+          # image drops it, fall back to Chocolatey so the release build
+          # does not silently lose the installer.
+          $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) {
+            $candidate = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+            if (Test-Path $candidate) { $iscc = $candidate }
+          }
+          if (-not $iscc) {
+            choco install innosetup --yes --no-progress
+            $candidate = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+            if (Test-Path $candidate) { $iscc = $candidate }
+          }
+          if (-not $iscc) { throw 'ISCC.exe not found and Chocolatey install did not provide it' }
+          Write-Host "Using Inno Setup compiler: $iscc"
+          $sourceDir = (Resolve-Path 'build\windows\x64\runner\Release').Path
+          $outputDir = (Resolve-Path 'dist').Path
+          & $iscc "/DAppVersion=$env:VERSION_NAME" "/DAppBuild=$env:VERSION_CODE" "/DSourceDir=$sourceDir" "/DOutputDir=$outputDir" "/DOutputBaseFilename=$env:APP_NAME-$env:APP_VERSION-windows-x64-setup" 'windows\installer\xiadaoex.iss'
+          if ($LASTEXITCODE -ne 0) { throw 'ISCC installer compilation failed' }
+          $setup = "dist\$env:APP_NAME-$env:APP_VERSION-windows-x64-setup.exe"
+          if (-not (Test-Path $setup)) { throw "Installer was not produced: $setup" }
+      - name: Sign installer (Authenticode)
+        shell: pwsh
+        run: |
+          if ($env:WINDOWS_CERT_BASE64) {
+            $pfx = Join-Path $env:RUNNER_TEMP 'codesign.pfx'
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERT_BASE64))
+            $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" |
+              Sort-Object FullName | Select-Object -Last 1 -ExpandProperty FullName
+            $setup = "dist\$env:APP_NAME-$env:APP_VERSION-windows-x64-setup.exe"
+            & $signtool sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /f $pfx /p $env:WINDOWS_CERT_PASSWORD $setup
+            if ($LASTEXITCODE -ne 0) { throw 'signtool sign failed for installer' }
+            & $signtool verify /pa $setup
+            Remove-Item $pfx -Force
+            Write-Host 'Windows installer Authenticode signing: ON'
+          } else {
+            Write-Host '::warning::WINDOWS_CERT_BASE64 secret not set - Windows installer and portable exe are unsigned, SmartScreen will warn. See docs/ci-and-signing.md'
+          }
+      - name: Collect checksums
+        shell: pwsh
+        run: |
+          $files = @(
+            "dist\$env:APP_NAME-$env:APP_VERSION-windows-x64-portable.zip",
+            "dist\$env:APP_NAME-$env:APP_VERSION-windows-x64-setup.exe"
+          )
+          $lines = foreach ($file in $files) {
+            $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
+            "$hash  $(Split-Path $file -Leaf)"
+          }
+          $lines | Out-File -FilePath 'dist\SHA256SUMS.txt' -Encoding ascii
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ env.APP_NAME }}-${{ env.APP_VERSION }}-windows
@@ -421,7 +472,7 @@ jobs:
           mkdir -p release-assets
           # Platform packages (file names already carry the version).
           find artifacts -type f \( -name '*.apk' -o -name '*.aab' -o -name '*.zip' \
-            -o -name '*.tar.gz' -o -name '*.ipa' \) \
+            -o -name '*.tar.gz' -o -name '*.ipa' -o -name '*-windows-x64-setup.exe' \) \
             -exec cp {} release-assets/ \;
           # Per-platform checksum signatures would collide by name; rename.
           for platform in linux web; do
@@ -457,7 +508,7 @@ jobs:
           NOTES=$(cat <<EOF
           霞岛EX $VERSION_NAME (build $VERSION_CODE)，由 dev 合并到 main 后自动构建发布。
 
-          包含 Android (APK/AAB)、Windows、Linux、Web、macOS、iOS 六个平台的产物，校验和见 SHA256SUMS.txt。各平台签名状态取决于仓库 secrets 是否配置，未配置时为兜底签名/未签名，详见 docs/ci-and-signing.md。iOS 为未签名 IPA，需用自己的 Apple ID 通过 AltStore / Sideloadly 自签安装（免费账号 7 天续签一次）。
+          包含 Android (APK/AAB)、Windows（安装版 setup.exe 与便携版 portable.zip 两种）、Linux、Web、macOS、iOS 六个平台的产物，校验和见 SHA256SUMS.txt。各平台签名状态取决于仓库 secrets 是否配置，未配置时为兜底签名/未签名，详见 docs/ci-and-signing.md。iOS 为未签名 IPA，需用自己的 Apple ID 通过 AltStore / Sideloadly 自签安装（免费账号 7 天续签一次）。
           EOF
           )
           if gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
