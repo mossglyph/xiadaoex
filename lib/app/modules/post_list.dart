@@ -81,8 +81,6 @@ abstract class PostListController extends ChangeNotifier {
 
   static final RxBool _scrollingDown = false.obs;
 
-  static double _latestAppBarHeight = PostListAppBar.height;
-
   static VoidCallback? _showAppBar;
 
   static set scrollDirection(ScrollDirection direction) {
@@ -133,7 +131,9 @@ abstract class PostListController extends ChangeNotifier {
 
   final Rxn<ScrollController> _scrollController = Rxn(null);
 
-  final RxDouble _appBarHeight = _latestAppBarHeight.obs;
+  // 新列表（首次点进串）标题栏全显，列表初始偏移 -height 正好留出顶部空间，
+  // 不能继承上一个列表的半隐藏高度，否则标题栏显示动画会压住首楼。
+  final RxDouble _appBarHeight = PostListAppBar.height.obs;
 
   PostListType get postListType;
 
@@ -154,7 +154,6 @@ abstract class PostListController extends ChangeNotifier {
   set appBarHeight(double height) {
     final height_ = height.clamp(0.0, PostListAppBar.height);
     _appBarHeight.value = height_;
-    _latestAppBarHeight = height_;
   }
 
   bool get isThread => postListType.isThread;
@@ -633,14 +632,21 @@ class _AnimatedAppBarState extends State<_AnimatedAppBar>
     }
   }
 
-  void _updateController([double? preHeight]) {
+  /// 切换列表后恢复目标列表自己的标题栏高度。
+  /// 顶部附近取目标高度与滚动位置对应的高度较大者，
+  /// 避免标题栏全显时压住列表顶部内容。
+  void _updateController([double? targetHeight]) {
     WidgetsBinding.instance.addPostFrameCallback((timeStamp) {
-      if ((_scrollController?.hasClients ?? false) && preHeight != null) {
-        final position = _scrollController!.position;
-        final offset = position.pixels - position.minScrollExtent;
+      if (targetHeight != null) {
+        if (_scrollController?.hasClients ?? false) {
+          final position = _scrollController!.position;
+          final offset = position.pixels - position.minScrollExtent;
 
-        if (offset >= 0.0 && offset <= PostListAppBar.height) {
-          _height = max(preHeight, PostListAppBar.height - offset);
+          _height = (offset >= 0.0 && offset <= PostListAppBar.height)
+              ? max(targetHeight, PostListAppBar.height - offset)
+              : targetHeight;
+        } else {
+          _height = targetHeight;
         }
       }
 
@@ -757,8 +763,7 @@ class _AnimatedAppBarState extends State<_AnimatedAppBar>
     }
 
     if (widget.controller != oldWidget.controller) {
-      _show();
-      _updateController(oldWidget.controller.appBarHeight);
+      _updateController(widget.controller.appBarHeight);
     }
   }
 
@@ -770,7 +775,6 @@ class _AnimatedAppBarState extends State<_AnimatedAppBar>
     _scrollController = null;
     _animationController.removeListener(_setHeight);
     _animationController.dispose();
-    PostListController._latestAppBarHeight = PostListAppBar.height;
     WidgetsBinding.instance.addPostFrameCallback(
         (timeStamp) => ControllerStacksService.to.resetAppBarHeight());
 
