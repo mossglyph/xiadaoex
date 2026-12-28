@@ -61,6 +61,38 @@ void main() {
     expect(DesktopInteractionHub.isCtrlOrMetaPressed(), isTrue);
   });
 
+  test('Windows 上 Win 键不触发后台打开，Ctrl 才触发', () {
+    DesktopInteractionHub.debugPlatformOverride = TargetPlatform.windows;
+    addTearDown(() => DesktopInteractionHub.debugPlatformOverride = null);
+    // 引擎残留的假左 Win 键（usbHidUsage 458979）不能被校准塞回来。
+    DesktopInteractionHub.applyEngineKeyboardState({
+      PhysicalKeyboardKey.metaLeft.usbHidUsage:
+          LogicalKeyboardKey.metaLeft.keyId,
+    });
+    expect(DesktopInteractionHub.isCtrlOrMetaPressed(), isFalse);
+    DesktopInteractionHub.trackModifierKeyEvent(
+      _down(PhysicalKeyboardKey.metaLeft, LogicalKeyboardKey.metaLeft),
+    );
+    expect(DesktopInteractionHub.isCtrlOrMetaPressed(), isFalse);
+    DesktopInteractionHub.trackModifierKeyEvent(
+      _down(PhysicalKeyboardKey.controlLeft, LogicalKeyboardKey.controlLeft),
+    );
+    expect(DesktopInteractionHub.isCtrlOrMetaPressed(), isTrue);
+  });
+
+  test('macOS 上 Cmd 触发后台打开，Ctrl 不触发', () {
+    DesktopInteractionHub.debugPlatformOverride = TargetPlatform.macOS;
+    addTearDown(() => DesktopInteractionHub.debugPlatformOverride = null);
+    DesktopInteractionHub.trackModifierKeyEvent(
+      _down(PhysicalKeyboardKey.controlLeft, LogicalKeyboardKey.controlLeft),
+    );
+    expect(DesktopInteractionHub.isCtrlOrMetaPressed(), isFalse);
+    DesktopInteractionHub.trackModifierKeyEvent(
+      _down(PhysicalKeyboardKey.metaLeft, LogicalKeyboardKey.metaLeft),
+    );
+    expect(DesktopInteractionHub.isCtrlOrMetaPressed(), isTrue);
+  });
+
   test('调试日志默认关闭', () {
     expect(DebugLog.enabled, isFalse);
   });

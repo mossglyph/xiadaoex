@@ -253,7 +253,9 @@ class DesktopInteractionHub {
     if (defaultTargetPlatform == TargetPlatform.macOS) {
       return kb.isMetaPressed && !kb.isControlPressed;
     }
-    return kb.isControlPressed || kb.isMetaPressed;
+    // Windows / Linux 只认 Ctrl，Win 键不算后台打开修饰键，
+    // 引擎缓存里残留的假 Win 键状态不能参与判定。
+    return kb.isControlPressed;
   }
 
   /// 自己维护的 Ctrl / Cmd 物理键状态。
@@ -266,12 +268,28 @@ class DesktopInteractionHub {
   /// 查询真实按键状态校准（查询结果里没有的键即视为已松开）。
   static final Set<PhysicalKeyboardKey> _ctrlMetaPhysicalKeys = {};
 
-  static final Set<PhysicalKeyboardKey> _ctrlMetaKeys = {
-    PhysicalKeyboardKey.controlLeft,
-    PhysicalKeyboardKey.controlRight,
-    PhysicalKeyboardKey.metaLeft,
-    PhysicalKeyboardKey.metaRight,
-  };
+  /// 后台打开认的修饰键：macOS 认 Cmd，其余平台只认 Ctrl。
+  /// Windows 上不跟踪 Win 键，避免引擎残留的假 Win 键状态
+  /// （日志实证 usbHidUsage 458979 左 Win 键清不掉）被校准塞回来。
+  @visibleForTesting
+  static TargetPlatform? debugPlatformOverride;
+
+  static TargetPlatform get _platform =>
+      debugPlatformOverride ?? defaultTargetPlatform;
+
+  static Set<PhysicalKeyboardKey> get _ctrlMetaKeys =>
+      _platform == TargetPlatform.macOS
+          ? {
+              PhysicalKeyboardKey.metaLeft,
+              PhysicalKeyboardKey.metaRight,
+            }
+          : {
+              PhysicalKeyboardKey.controlLeft,
+              PhysicalKeyboardKey.controlRight,
+            };
+
+  static String _formatKeys(Set<PhysicalKeyboardKey> keys) =>
+      '{${keys.map((k) => '${k.debugName}(${k.usbHidUsage})').join(', ')}}';
 
   /// 全局键盘事件入口调用，维护 Ctrl / Cmd 的按下状态。
   static void trackModifierKeyEvent(KeyEvent event) {
@@ -284,7 +302,7 @@ class DesktopInteractionHub {
     DebugLog.log(
       'key ${event.runtimeType} physical=${event.physicalKey.debugName} '
       'logical=${event.logicalKey.debugName} synthesized=${event.synthesized} '
-      'tracked=$_ctrlMetaPhysicalKeys',
+      'tracked=${_formatKeys(_ctrlMetaPhysicalKeys)}',
     );
   }
 
@@ -293,7 +311,7 @@ class DesktopInteractionHub {
   static void clearTrackedModifiers([String reason = '']) {
     if (_ctrlMetaPhysicalKeys.isNotEmpty) {
       DebugLog.log('clearTrackedModifiers reason=$reason '
-          'was=$_ctrlMetaPhysicalKeys');
+          'was=${_formatKeys(_ctrlMetaPhysicalKeys)}');
     }
     _ctrlMetaPhysicalKeys.clear();
   }
@@ -322,7 +340,8 @@ class DesktopInteractionHub {
       applyEngineKeyboardState(keyboardState);
       DebugLog.log(
         'refreshModifiersFromEngine engineKeys=${keyboardState?.keys.toList()} '
-        'trackedBefore=$before trackedAfter=$_ctrlMetaPhysicalKeys',
+        'trackedBefore=${_formatKeys(before)} '
+        'trackedAfter=${_formatKeys(_ctrlMetaPhysicalKeys)}',
       );
     } catch (_) {
       // 查询失败时保留事件维护的状态，不影响正常点击。
@@ -344,7 +363,7 @@ class DesktopInteractionHub {
     final kb = HardwareKeyboard.instance;
     DebugLog.log(
       'click path=$path target=$target background=$background '
-      'trackedCtrlMeta=$_ctrlMetaPhysicalKeys '
+      'trackedCtrlMeta=${_formatKeys(_ctrlMetaPhysicalKeys)} '
       'kbCache ctrl=${kb.isControlPressed} meta=${kb.isMetaPressed} '
       'shift=${kb.isShiftPressed} alt=${kb.isAltPressed}',
     );

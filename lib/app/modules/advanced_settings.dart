@@ -293,17 +293,12 @@ class _DebugLog extends StatelessWidget {
         children: [
           SwitchListTile(
             title: const Text('调试日志'),
-            subtitle: const Text('记录点击判定等调试信息，默认关闭'),
             value: settings.debugLogEnabled,
             onChanged: (value) => settings.debugLogEnabled = value,
           ),
           if (!kIsWeb)
             ListTile(
               title: const Text('打开日志文件夹'),
-              subtitle: FutureBuilder<String?>(
-                future: DebugLog.logFilePath(),
-                builder: (context, snapshot) => Text(snapshot.data ?? ''),
-              ),
               onTap: () => DebugLog.openLogFolder(),
               onLongPress: () async {
                 final path = await DebugLog.logFilePath();
