@@ -1065,13 +1065,9 @@ class SettingsService extends GetxService {
   }
 
   Future<void> checkDarkMode() async {
-    // 等待生效
-    while (isDarkMode != Get.isDarkMode) {
-      debugPrint('正在切换白天/黑夜模式');
-      await Future.delayed(const Duration(milliseconds: 500));
-    }
-
-    isDarkModeRx.value = Get.isDarkMode;
+    // 直接按存储值更新：Get.isDarkMode 在主题切换后可能迟迟不翻转，
+    // 等它会导致状态栏样式一直停留在旧模式（黑夜下状态栏仍粉红）。
+    isDarkModeRx.value = isDarkMode;
     _setSystemUIOverlayStyle();
   }
 
