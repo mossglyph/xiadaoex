@@ -35,36 +35,29 @@ class _DarkMode extends StatelessWidget {
           final mode = settings.themeModeSetting;
           return ListTile(
             title: const Text('外观模式'),
-            subtitle: Padding(
-              padding: const EdgeInsets.only(top: 8.0),
-              child: Wrap(
-                spacing: 8.0,
-                children: [
-                  ChoiceChip(
-                    label: const Text('白天'),
-                    avatar: const Icon(Icons.wb_sunny_outlined, size: 18.0),
-                    selected: mode == AppThemeModeSetting.light,
-                    onSelected: (_) =>
-                        settings.themeModeSetting = AppThemeModeSetting.light,
+            trailing: DropdownButton<AppThemeModeSetting>(
+              value: mode,
+              underline: const SizedBox.shrink(),
+              items: [
+                const DropdownMenuItem(
+                  value: AppThemeModeSetting.light,
+                  child: Text('白天'),
+                ),
+                const DropdownMenuItem(
+                  value: AppThemeModeSetting.dark,
+                  child: Text('黑夜'),
+                ),
+                if (settings.canFollowPlatformBrightness)
+                  const DropdownMenuItem(
+                    value: AppThemeModeSetting.system,
+                    child: Text('跟随系统'),
                   ),
-                  ChoiceChip(
-                    label: const Text('黑夜'),
-                    avatar: const Icon(Icons.dark_mode_outlined, size: 18.0),
-                    selected: mode == AppThemeModeSetting.dark,
-                    onSelected: (_) =>
-                        settings.themeModeSetting = AppThemeModeSetting.dark,
-                  ),
-                  if (settings.canFollowPlatformBrightness)
-                    ChoiceChip(
-                      label: const Text('跟随系统'),
-                      avatar: const Icon(Icons.brightness_auto_outlined,
-                          size: 18.0),
-                      selected: mode == AppThemeModeSetting.system,
-                      onSelected: (_) => settings.themeModeSetting =
-                          AppThemeModeSetting.system,
-                    ),
-                ],
-              ),
+              ],
+              onChanged: (value) {
+                if (value != null) {
+                  settings.themeModeSetting = value;
+                }
+              },
             ),
           );
         },
