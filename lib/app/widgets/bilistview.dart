@@ -658,10 +658,10 @@ class _BiListViewState<T> extends State<BiListView<T>>
           builder: (context, child) {
             final Widget text =
                 (!user.hasBrowseCookie && message.contains('饼干'))
-                    ? Text('没有饼干，点击管理饼干',
+                    ? Text('没有饼干，去管理',
                         style: AppTheme.boldRedPostContentTextStyle,
                         strutStyle: AppTheme.boldRedPostContentStrutStyle)
-                    : Text('点击重新尝试',
+                    : Text('点击重试',
                         style: AppTheme.boldRedPostContentTextStyle,
                         strutStyle: AppTheme.boldRedPostContentStrutStyle);
 

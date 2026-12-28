@@ -51,17 +51,17 @@ class _WideLayoutSettings extends StatelessWidget {
             ),
           ),
           SwitchListTile(
-            title: const Text('宽屏显示顶部多标签栏'),
+            title: const Text('顶部多标签栏'),
             value: settings.showWideTabBar,
             onChanged: (value) => settings.showWideTabBar = value,
           ),
           SwitchListTile(
-            title: const Text('宽屏展开左侧常驻导航栏'),
+            title: const Text('左侧常驻导航栏'),
             value: settings.wideSidebarExpanded,
             onChanged: (value) => settings.wideSidebarExpanded = value,
           ),
           SwitchListTile(
-            title: const Text('启用桌面端悬停交互'),
+            title: const Text('桌面悬停交互'),
             value: settings.enableDesktopHover,
             onChanged: (value) => settings.enableDesktopHover = value,
           ),
@@ -71,7 +71,7 @@ class _WideLayoutSettings extends StatelessWidget {
             onTap: showShortcutCheatSheetDialog,
           ),
           ListTile(
-            title: const Text('瀑布流单列卡片最大宽度'),
+            title: const Text('瀑布流卡片最大宽度'),
             trailing: Text('${settings.waterfallMaxCardWidth.toInt()} px'),
             onTap: () async {
               final width = await Get.dialog<double>(NumRangeDialog<double>(
@@ -101,11 +101,11 @@ class _WideLayoutSettings extends StatelessWidget {
             },
           ),
           ListTile(
-            title: const Text('重置主从分栏左右宽度比例'),
+            title: const Text('重置分栏宽度'),
             trailing: Text('${(settings.splitPaneRatio * 100).round()}%'),
             onTap: () {
               settings.splitPaneRatio = 0.42;
-              showToast('已恢复默认分栏宽度比例');
+              showToast('已重置分栏宽度');
             },
           ),
         ],
@@ -167,7 +167,7 @@ class _AutoHideAppBar extends StatelessWidget {
     return ListenBuilder(
       listenable: settings.autoHideAppBarListenable,
       builder: (context, child) => SwitchListTile(
-        title: const Text('向下滑动时自动隐藏标题栏'),
+        title: const Text('下滑隐藏标题栏'),
         value: settings.autoHideAppBar,
         onChanged: (value) => settings.autoHideAppBar = value,
       ),
@@ -233,7 +233,7 @@ class _DrawerDragRatio extends StatelessWidget {
     return ListenBuilder(
       listenable: settings.drawerEdgeDragWidthRatioListenable,
       builder: (context, child) => ListTile(
-        title: const Text('划开侧边栏的范围占屏幕宽度的比例'),
+        title: const Text('侧边栏划开范围比例'),
         trailing: Text('${settings.drawerEdgeDragWidthRatio}'),
         onTap: () async {
           final ratio = await Get.dialog<double>(NumRangeDialog<double>(
@@ -282,7 +282,7 @@ class _ShowPoCookieTag extends StatelessWidget {
       listenable: settings.showPoCookieTagListenable,
       builder: (context, child) => SwitchListTile(
         // autocorrect: false
-        title: const Text('串内Po饼干左边显示Po标识'),
+        title: const Text('Po饼干显示Po标识'),
         // autocorrect: true
         value: settings.showPoCookieTag,
         onChanged: (value) => settings.showPoCookieTag = value,
@@ -346,7 +346,7 @@ class _ShowUserCookieNote extends StatelessWidget {
     return ListenBuilder(
       listenable: settings.showUserCookieNoteListenable,
       builder: (context, child) => SwitchListTile(
-        title: const Text('串饼干下方显示用户饼干的备注'),
+        title: const Text('饼干下方显示备注'),
         value: settings.showUserCookieNote,
         onChanged: (value) => settings.showUserCookieNote = value,
       ),
@@ -365,7 +365,7 @@ class _ShowUserCookieColor extends StatelessWidget {
     return ListenBuilder(
       listenable: settings.showUserCookieColorListenable,
       builder: (context, child) => SwitchListTile(
-        title: const Text('串饼干使用用户饼干的自定义颜色显示'),
+        title: const Text('饼干使用自定义颜色'),
         value: settings.showUserCookieColor,
         onChanged: (value) => settings.showUserCookieColor = value,
       ),
@@ -405,7 +405,7 @@ class _ShowLatestPostTimeInFeed extends StatelessWidget {
       listenable: settings.showLatestPostTimeInFeedListenable,
       builder: (context, child) => ListTile(
         title: Text(
-          '订阅界面里的串显示最后回复时间',
+          '订阅显示最后回复时间',
           style: TextStyle(
             color: settings.useHtmlFeed ? AppTheme.inactiveSettingColor : null,
           ),

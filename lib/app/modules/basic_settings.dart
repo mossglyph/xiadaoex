@@ -21,7 +21,7 @@ class _RestoreTabs extends StatelessWidget {
     return ListenBuilder(
       listenable: settings.isRestoreTabsListenable,
       builder: (context, child) => SwitchListTile(
-        title: const Text('应用启动后恢复标签页'),
+        title: const Text('启动时恢复标签页'),
         value: settings.isRestoreTabs,
         onChanged: (value) => settings.isRestoreTabs = value,
       ),
@@ -41,7 +41,7 @@ class _InitialForum extends StatelessWidget {
       listenable: settings.initialForumListenable,
       builder: (context, child) => ListTile(
         title: Text(
-          '应用启动后显示的版块',
+          '启动显示版块',
           style: TextStyle(
             color:
                 settings.isRestoreTabs ? AppTheme.inactiveSettingColor : null,
@@ -106,7 +106,7 @@ class _ShowLargeImageInPost extends StatelessWidget {
     return ListenBuilder(
       listenable: settings.showLargeImageInPostListenable,
       builder: (context, child) => SwitchListTile(
-          title: const Text("点击略缩图直接在串内展示大图"),
+          title: const Text('点击缩略图展示大图'),
           value: settings.showLargeImageInPost,
           onChanged: (value) => settings.showLargeImageInPost = value),
     );
@@ -142,7 +142,7 @@ class _AutoJump extends StatelessWidget {
     final textStyle = Theme.of(context).textTheme.bodyMedium;
 
     return ListTile(
-      title: const Text('打开串时自动跳转到最近浏览的页数和位置'),
+      title: const Text('打开串跳转到上次位置'),
       trailing: ListenBuilder(
         listenable: settings.jumpToLastBrowseSettingListenable,
         builder: (context, child) => DropdownButton<int>(
@@ -190,7 +190,7 @@ class _AfterPostRefresh extends StatelessWidget {
     return ListenBuilder(
       listenable: settings.isAfterPostRefreshListenable,
       builder: (context, child) => SwitchListTile(
-        title: const Text('发表新串后自动刷新页面'),
+        title: const Text('发串后自动刷新'),
         value: settings.isAfterPostRefresh,
         onChanged: (value) => settings.isAfterPostRefresh = value,
       ),
@@ -209,7 +209,7 @@ class _DismissibleTab extends StatelessWidget {
     return ListenBuilder(
       listenable: settings.dismissibleTabListenable,
       builder: (context, child) => SwitchListTile(
-        title: const Text('在标签页列表中滑动标签可以关闭标签页'),
+        title: const Text('滑动标签关闭标签页'),
         value: settings.dismissibleTab,
         onChanged: (value) => settings.dismissibleTab = value,
       ),
@@ -247,7 +247,7 @@ class _ForbidDuplicatedPosts extends StatelessWidget {
     return ListenBuilder(
       listenable: settings.forbidDuplicatedPostsListenable,
       builder: (context, child) => SwitchListTile(
-        title: const Text('时间线和版块过滤重复的串'),
+        title: const Text('过滤重复串'),
         value: settings.forbidDuplicatedPosts,
         onChanged: (value) => settings.forbidDuplicatedPosts = value,
       ),
@@ -345,7 +345,7 @@ class _UseHtmlFeed extends StatelessWidget {
           [user.browseCookieListenable, settings.useHtmlFeedListenable]),
       builder: (context, child) => SwitchListTile(
         title: Text(
-          '使用跟浏览饼干绑定的网页版订阅',
+          '使用网页版订阅',
           style: TextStyle(
             color: !user.hasBrowseCookie ? AppTheme.inactiveSettingColor : null,
           ),

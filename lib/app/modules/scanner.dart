@@ -156,10 +156,10 @@ class _QRCodeScannerViewState extends State<QRCodeScannerView> {
             errorBuilder: (context, exception) => Center(
               child: Text(
                 exception.errorCode == MobileScannerErrorCode.permissionDenied
-                    ? '应用没有相机权限，请授予应用相机权限后重启应用以便可以使用相机扫描饼干二维码'
+                    ? '无相机权限，授权后重启应用'
                     : (exception.errorDetails?.message != null
-                        ? '使用相机扫描饼干二维码出现错误，可能是应用没有相机权限：${exception.errorDetails?.message}'
-                        : '使用相机扫描饼干二维码出现错误，可能是应用没有相机权限'),
+                        ? '扫描失败，可能无相机权限：${exception.errorDetails?.message}'
+                        : '扫描失败，可能无相机权限'),
                 style: AppTheme.boldRed,
               ),
             ),

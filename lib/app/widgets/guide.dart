@@ -99,7 +99,7 @@ class AppBarMenuGuide extends StatelessWidget {
         return Showcase(
           key: _key,
           title: '$text菜单',
-          description: '点击打开$text',
+          description: '打开$text',
           child: child,
         );
         // autocorrect: true
@@ -120,7 +120,7 @@ class AppBarTitleGuide extends StatelessWidget {
       ? Showcase(
           key: _key,
           title: '标题栏',
-          description: '点击刷新页面',
+          description: '刷新',
           child: child,
         )
       : child;
@@ -135,7 +135,7 @@ class AppBarPageButtonGuide extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Guide.canShowGuide(context)
-      ? Showcase(key: _key, title: '页数', description: '点击可以跳转页数', child: child)
+      ? Showcase(key: _key, title: '页数', description: '跳转页数', child: child)
       : child;
 }
 
@@ -148,7 +148,7 @@ class AppBarPopupMenuGuide extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Guide.canShowGuide(context)
-      ? Showcase(key: _key, title: '菜单', description: '点击打开功能菜单', child: child)
+      ? Showcase(key: _key, title: '菜单', description: '功能菜单', child: child)
       : child;
 }
 
@@ -164,7 +164,7 @@ class ThreadGuide extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Guide.canShowGuide(context)
       ? Showcase(
-          key: _key, title: '主串', description: '点击查看串的内容，长按打开功能菜单', child: child)
+          key: _key, title: '主串', description: '查看串，长按菜单', child: child)
       : child;
 }
 
@@ -177,7 +177,7 @@ class FloatingButtonGuide extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Guide.canShowGuide(context)
-      ? Showcase(key: _key, title: '发串', description: '点击发串或回串', child: child)
+      ? Showcase(key: _key, title: '发串', description: '发串/回串', child: child)
       : child;
 }
 
@@ -199,14 +199,14 @@ class TabListGuide extends StatelessWidget {
 
     return Obx(() {
       final text = settings.endDrawerSettingRx == 1
-          ? '从左向右划可以打开标签页列表，'
-          : '从右向左划可以打开标签页列表，';
+          ? '右划打开标签页列表，'
+          : '左划打开标签页列表，';
 
       // autocorrect: false
       return Showcase(
         key: _key.currentState == null ? _key : _key2,
         title: '标签页列表',
-        description: '$text点击切换标签页',
+        description: '$text切换标签页',
         child: child,
       );
       // autocorrect: true
@@ -224,7 +224,7 @@ class DarkModeGuide extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Guide.canShowGuide(context)
       ? Showcase(
-          key: _key, title: '黑夜模式', description: '点击切换白天/黑夜模式', child: child)
+          key: _key, title: '黑夜模式', description: '切换白天/黑夜', child: child)
       : child;
 }
 
@@ -240,7 +240,7 @@ class SearchGuide extends StatelessWidget {
       ? Showcase(
           key: _key,
           title: '查询',
-          description: '现在搜索坏了，只有查询串号和标签的功能',
+          description: '只能查询串号和标签',
           child: child)
       : child;
 }
@@ -257,7 +257,7 @@ class SettingsGuide extends StatelessWidget {
       ? Showcase(
           key: _key,
           title: '设置',
-          description: '点击打开设置页面，里面可以管理饼干',
+          description: '设置与饼干管理',
           child: child)
       : child;
 }
@@ -272,7 +272,7 @@ class HistoryGuide extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Guide.canShowGuide(context)
       ? Showcase(
-          key: _key, title: '历史记录', description: '点击查看浏览、发串和回复记录', child: child)
+          key: _key, title: '历史记录', description: '浏览/发串/回复记录', child: child)
       : child;
 }
 
@@ -286,7 +286,7 @@ class FeedGuide extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Guide.canShowGuide(context)
       ? Showcase(
-          key: _key, title: '订阅/标签', description: '点击查看订阅和标签', child: child)
+          key: _key, title: '订阅/标签', description: '订阅和标签', child: child)
       : child;
 }
 
@@ -306,14 +306,14 @@ class ForumListGuide extends StatelessWidget {
 
     return Obx(() {
       final text = settings.endDrawerSettingRx == 1
-          ? '从右向左划可以打开版块列表，'
-          : '从左向右划可以打开版块列表，';
+          ? '左划打开版块列表，'
+          : '右划打开版块列表，';
 
       // autocorrect: false
       return Showcase(
         key: _key,
         title: '版块列表',
-        description: '$text点击进入版块，长按打开功能菜单',
+        description: '$text进入版块，长按菜单',
         child: child,
       );
       // autocorrect: true
@@ -333,7 +333,7 @@ class ReorderForumsGuide extends StatelessWidget {
       ? Showcase(
           key: _key,
           title: '版块管理',
-          description: '点击可以设置版块顺序和显示/隐藏版块',
+          description: '版块顺序与显隐',
           child: child)
       : child;
 }

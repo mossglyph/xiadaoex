@@ -689,7 +689,7 @@ class _AttachDeviceInfo extends StatelessWidget {
           ),
           const Flexible(child: Text('附加应用和设备信息')),
           const SizedBox(width: 5),
-          const QuestionTooltip(message: '提供这些信息以便开发者更好地解决问题'),
+          const QuestionTooltip(message: '附带设备信息帮助排查'),
         ],
       );
 }
@@ -2103,7 +2103,7 @@ class _InlineThreadComposerBarState extends State<InlineThreadComposerBar> {
                   children: [
                     IconButton(
                       visualDensity: VisualDensity.compact,
-                      tooltip: _c.isExpanded ? '收起更多选项' : '展开标题/名称/草稿/画板',
+                      tooltip: _c.isExpanded ? '收起' : '展开更多',
                       color: _c.isExpanded ? theme.colorScheme.primary : null,
                       icon: Icon(
                         _c.isExpanded
@@ -2195,7 +2195,7 @@ class _InlineThreadComposerBarState extends State<InlineThreadComposerBar> {
                         tooltip: widget.canDockRightPanel
                             ? (dockedTab == ComposerPanelTab.emoticons
                                 ? '收起右侧表情面板'
-                                : '表情与字符画（悬停预览 / 点击常驻右侧）')
+                                : '表情与字符画')
                             : '表情与字符画',
                         color: (dockedTab == ComposerPanelTab.emoticons ||
                                 isPeeking)
@@ -3193,7 +3193,7 @@ class _EditPostState extends State<EditPost> {
                             childBuilder: (btnCtx, isPeeking) => IconButton(
                               visualDensity: VisualDensity.compact,
                               tooltip: useDualPane
-                                  ? '表情与字符画（悬停预览 / 点击展开右侧栏）'
+                                  ? '表情与字符画'
                                   : '表情与字符画',
                               color: (activeTab == ComposerPanelTab.emoticons ||
                                       mobileEmoticonActive ||

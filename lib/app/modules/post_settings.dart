@@ -125,13 +125,6 @@ class _Restore extends StatelessWidget {
               },
               child: const Text('恢复默认数值'),
             ),
-            Text(
-              '点击右上角保存并立即生效',
-              style: Theme.of(context)
-                  .textTheme
-                  .bodyMedium
-                  ?.merge(AppTheme.boldRed),
-            ),
           ],
         ),
       );
@@ -377,14 +370,14 @@ class PostFontSettingsView extends GetView<PostFontSettingsController> {
                         fontWeight: controller._postHeaderFontWeight,
                       ),
                       _DoubleRange(
-                        text: '串首高度为字体大小的倍数',
+                        text: '串首行高倍数',
                         dialogText: '倍数',
                         rxValue: controller._postHeaderLineHeight,
                         min: SettingsService.minLineHeight,
                         max: SettingsService.maxLineHeight,
                       ),
                       _DoubleRange(
-                        text: '串首文字之间的距离',
+                        text: '串首字距',
                         dialogText: '间距',
                         rxValue: controller._postHeaderLetterSpacing,
                         min: SettingsService.minLetterSpacing,
@@ -399,14 +392,14 @@ class PostFontSettingsView extends GetView<PostFontSettingsController> {
                         fontWeight: controller._postContentFontWeight,
                       ),
                       _DoubleRange(
-                        text: '串内容行高为字体大小的倍数',
+                        text: '串内容行高倍数',
                         dialogText: '倍数',
                         rxValue: controller._postContentLineHeight,
                         min: SettingsService.minLineHeight,
                         max: SettingsService.maxLineHeight,
                       ),
                       _DoubleRange(
-                        text: '串内容文字之间的距离',
+                        text: '串内容字距',
                         dialogText: '间距',
                         rxValue: controller._postContentLetterSpacing,
                         min: SettingsService.minLetterSpacing,

@@ -146,7 +146,7 @@ class CheckAppVersionService extends GetxService {
 
   Future<void> checkUpdate() async {
     if (kIsWeb) {
-      showToast('网页端无需手动检查安装包更新，刷新页面即可加载部署的新版本');
+      showToast('网页端刷新即可更新');
       return;
     }
     if (!GetPlatform.isIOS &&

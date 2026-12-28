@@ -1222,13 +1222,6 @@ class _EmoticonPickerViewState extends State<EmoticonPickerView> {
                     style: theme.textTheme.bodyMedium
                         ?.copyWith(color: theme.hintColor),
                   ),
-                  const SizedBox(height: 4.0),
-                  Text(
-                    '点击任意颜文字或字符画即可自动记录在这里',
-                    style: theme.textTheme.bodySmall
-                        ?.copyWith(color: theme.hintColor),
-                    textAlign: TextAlign.center,
-                  ),
                 ],
               ),
             ),
