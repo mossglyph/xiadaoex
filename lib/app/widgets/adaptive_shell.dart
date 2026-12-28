@@ -179,7 +179,7 @@ class WideSidebar extends StatelessWidget {
                   onPressed: showShortcutCheatSheetDialog,
                 ),
                 Obx(() {
-                  final mode = settings.themeModeRx.value;
+                  final mode = SettingsService.themeModeRx.value;
                   return IconButton(
                     tooltip: switch (mode) {
                       AppThemeModeSetting.light => '白天模式，点按切换黑夜',

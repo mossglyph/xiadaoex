@@ -27,7 +27,7 @@ class _DarkMode extends StatelessWidget {
     final settings = SettingsService.to;
 
     return Obx(() {
-          final mode = settings.themeModeRx.value;
+          final mode = SettingsService.themeModeRx.value;
           return ListTile(
             title: const Text('外观模式'),
             trailing: DropdownButton<AppThemeModeSetting>(

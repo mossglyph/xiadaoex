@@ -28,7 +28,7 @@ class DarkModeButton extends StatelessWidget {
     final settings = SettingsService.to;
 
     return Obx(() {
-      final mode = settings.themeModeRx.value;
+      final mode = SettingsService.themeModeRx.value;
       final (icon, tooltip) = switch (mode) {
         AppThemeModeSetting.light => (
             Icons.wb_sunny_outlined,

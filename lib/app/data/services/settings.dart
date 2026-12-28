@@ -135,7 +135,9 @@ class SettingsService extends GetxService with WidgetsBindingObserver {
   /// 覆盖不到的平台部件用，主题本身走原生 ThemeMode。
   final RxBool isDarkModeRx = false.obs;
 
-  final Rx<AppThemeModeSetting> themeModeRx =
+  /// 外观模式的响应式状态。做成静态的是因为 MaterialApp 首帧
+  /// 就要读它传 themeMode，那时服务还没通过 Bindings 注册。
+  static final Rx<AppThemeModeSetting> themeModeRx =
       SettingsService.initialThemeMode.obs;
 
   late final RxInt _endDrawerContent;
