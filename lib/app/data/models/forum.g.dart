@@ -27,13 +27,14 @@ class ForumDataAdapter extends TypeAdapter<ForumData> {
       isDeprecated: fields[7] == null ? false : fields[7] as bool,
       userDefinedName: fields[8] as String?,
       isHidden: fields[9] == null ? false : fields[9] as bool,
+      sort: fields[10] == null ? 0 : (fields[10] as num).toInt(),
     );
   }
 
   @override
   void write(BinaryWriter writer, ForumData obj) {
     writer
-      ..writeByte(10)
+      ..writeByte(11)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -53,7 +54,9 @@ class ForumDataAdapter extends TypeAdapter<ForumData> {
       ..writeByte(8)
       ..write(obj.userDefinedName)
       ..writeByte(9)
-      ..write(obj.isHidden);
+      ..write(obj.isHidden)
+      ..writeByte(10)
+      ..write(obj.sort);
   }
 
   @override

@@ -6,7 +6,6 @@ import 'package:xdnmb_api/xdnmb_api.dart' hide ForumList;
 import '../data/models/controller.dart';
 import '../data/services/settings.dart';
 import '../data/services/stack.dart';
-import '../data/services/xdnmb_client.dart';
 import '../modules/post_list.dart';
 import '../routes/routes.dart';
 import '../utils/extensions.dart';
@@ -117,7 +116,6 @@ class WideSidebar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final settings = SettingsService.to;
-    final client = XdnmbClientService.to;
     final theme = Theme.of(context);
     final topPadding = MediaQuery.paddingOf(context).top;
     final bottomPadding = MediaQuery.paddingOf(context).bottom;
@@ -287,13 +285,12 @@ class WideSidebar extends StatelessWidget {
                     const ForumGroupToggleAllButton(
                       visualDensity: VisualDensity.compact,
                     ),
-                    if (client.isReady.value)
-                      const IconButton(
-                        visualDensity: VisualDensity.compact,
-                        tooltip: '版块排序与显隐管理',
-                        icon: Icon(Icons.swap_vert, size: 20.0),
-                        onPressed: AppRoutes.toReorderForums,
-                      ),
+                    const IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: '版块排序与显隐管理',
+                      icon: Icon(Icons.swap_vert, size: 20.0),
+                      onPressed: AppRoutes.toReorderForums,
+                    ),
                   ],
                 ),
               ),

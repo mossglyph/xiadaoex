@@ -19,12 +19,10 @@ import '../utils/theme.dart';
 import '../utils/time.dart';
 import '../utils/toast.dart';
 import 'content.dart';
-import 'desktop_interactions.dart';
 import 'dialog.dart';
 import 'expanded_reference.dart';
 import 'forum_name.dart';
 import 'listenable.dart';
-import 'post_list_scope.dart';
 import 'scroll.dart';
 import 'tag.dart';
 import 'time.dart';
@@ -913,9 +911,6 @@ class PostInkWell extends StatelessWidget {
   /// 桌面端中键点击时调用（与按住滚轮拖动自动滚屏自动协调不冲突）
   final ValueSetter<PostBase>? onMiddleTap;
 
-  /// 桌面端鼠标悬停时右上角浮现的快捷操作项
-  final List<HoverQuickAction>? hoverActions;
-
   final MouseCursor? mouseCursor;
 
   final Color? hoverColor;
@@ -962,7 +957,6 @@ class PostInkWell extends StatelessWidget {
       this.onLongPress,
       this.onSecondaryTapUp,
       this.onMiddleTap,
-      this.hoverActions,
       this.mouseCursor,
       this.hoverColor})
       : content = PostContent(
@@ -1022,18 +1016,6 @@ class PostInkWell extends StatelessWidget {
         onMiddleTap: () => onMiddleTap!(post),
         child: result,
       );
-    }
-
-    if (hoverActions != null && hoverActions!.isNotEmpty) {
-      result = WaterfallGridScope.isWaterfallOf(context)
-          ? _WaterfallHoverActionOverlay(
-              actions: hoverActions!,
-              child: result,
-            )
-          : PostHoverActionOverlay(
-              actions: hoverActions!,
-              child: result,
-            );
     }
 
     return result;
@@ -1132,97 +1114,6 @@ class _PostMiddleClickListenerState extends State<PostMiddleClickListener> {
         },
         child: widget.child,
       );
-}
-
-/// 瀑布流窄卡片专用悬停快捷操作胶囊：锚定右下角，避免遮挡右上角回复数与版块名。
-class _WaterfallHoverActionOverlay extends StatefulWidget {
-  final List<HoverQuickAction> actions;
-  final Widget child;
-
-  const _WaterfallHoverActionOverlay({
-    required this.actions,
-    required this.child,
-  });
-
-  @override
-  State<_WaterfallHoverActionOverlay> createState() =>
-      _WaterfallHoverActionOverlayState();
-}
-
-class _WaterfallHoverActionOverlayState
-    extends State<_WaterfallHoverActionOverlay> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    if (widget.actions.isEmpty) return widget.child;
-
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    return MouseRegion(
-      onEnter: (event) {
-        if (event.kind != PointerDeviceKind.mouse) return;
-        if (!SettingsService.isDesktopHoverEnabledSafe) return;
-        if (!_hovered) setState(() => _hovered = true);
-      },
-      onExit: (event) {
-        if (event.kind != PointerDeviceKind.mouse) return;
-        if (_hovered) setState(() => _hovered = false);
-      },
-      child: Stack(
-        children: [
-          widget.child,
-          if (_hovered)
-            Positioned(
-              bottom: 6.0,
-              right: 8.0,
-              child: Material(
-                elevation: 3.0,
-                shadowColor: Colors.black.withValues(alpha: 0.24),
-                borderRadius: BorderRadius.circular(16.0),
-                color: (isDark ? const Color(0xFF2B2F36) : Colors.white)
-                    .withValues(alpha: 0.95),
-                child: Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(16.0),
-                    border: Border.all(
-                      color: theme.dividerColor.withValues(alpha: 0.4),
-                    ),
-                  ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 4.0,
-                    vertical: 2.0,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      for (final action in widget.actions)
-                        Tooltip(
-                          message: action.tooltip,
-                          waitDuration: const Duration(milliseconds: 350),
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(12.0),
-                            onTap: action.onTap,
-                            child: Padding(
-                              padding: const EdgeInsets.all(5.0),
-                              child: Icon(
-                                action.icon,
-                                size: 15.0,
-                                color: theme.iconTheme.color,
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
 }
 
 class PostCard extends StatefulWidget {

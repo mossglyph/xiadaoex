@@ -26,7 +26,6 @@ import '../utils/toast.dart';
 import '../utils/url.dart';
 import 'anchored_popover.dart';
 import 'bilistview.dart';
-import 'desktop_interactions.dart';
 import 'dialog.dart';
 import 'list_tile.dart';
 import 'listenable.dart';
@@ -362,39 +361,6 @@ class _TaggedPostListItemState extends State<_TaggedPostListItem> {
                             }
                           }
                         : null,
-                    hoverActions: [
-                      if (!_post.isPostHistory && _mainPostId != null)
-                        HoverQuickAction(
-                          icon: Icons.open_in_new,
-                          tooltip: '新标签页后台打开',
-                          onTap: () {
-                            openNewTabBackground(ThreadController(
-                              id: _mainPostId!,
-                              page: _page ?? 1,
-                              jumpToId: jumpId,
-                            ));
-                            showToast(
-                              '已在新标签页后台打开 ${_mainPostId!.toPostNumber()}',
-                            );
-                          },
-                        ),
-                      if (_post.isNormalPost)
-                        HoverQuickAction(
-                          icon: Icons.tag,
-                          tooltip: '复制串号引用',
-                          onTap: () async {
-                            await Clipboard.setData(ClipboardData(
-                                text: _post.id.toPostReference()));
-                            showToast('已复制 ${_post.id.toPostReference()}');
-                          },
-                        ),
-                      HoverQuickAction(
-                        icon: Icons.label_outline,
-                        tooltip: '添加标签',
-                        onTap: () => postListDialog(
-                            AddOrReplacePostTagDialog(post: _post)),
-                      ),
-                    ],
                     onSecondaryTapUp: (post, pos) => _showTaggedContextMenu(
                       context: context,
                       globalPosition: pos,

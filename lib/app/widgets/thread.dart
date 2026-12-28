@@ -26,7 +26,6 @@ import '../utils/toast.dart';
 import '../utils/url.dart';
 import 'anchored_popover.dart';
 import 'bilistview.dart';
-import 'desktop_interactions.dart';
 import 'dialog.dart';
 import 'edit_post.dart';
 import 'forum_name.dart';
@@ -743,30 +742,6 @@ class _ThreadBodyState extends State<ThreadBody> {
         post: post,
         page: postWithPage.page,
       ),
-      hoverActions: !post.isTipType
-          ? [
-              HoverQuickAction(
-                icon: Icons.reply_outlined,
-                tooltip: '引用回复 ${post.id.toPostNumber()}',
-                onTap: () => _replyPost(_controller, post.id),
-              ),
-              HoverQuickAction(
-                icon: Icons.tag,
-                tooltip: '复制串号引用',
-                onTap: () async {
-                  await Clipboard.setData(
-                      ClipboardData(text: post.id.toPostReference()));
-                  showToast('已复制 ${post.id.toPostReference()}');
-                },
-              ),
-              HoverQuickAction(
-                icon: Icons.label_outline,
-                tooltip: '添加标签',
-                onTap: () =>
-                    postListDialog(AddOrReplacePostTagDialog(post: post)),
-              ),
-            ]
-          : null,
       mouseCursor: SystemMouseCursors.basic,
       hoverColor: theme.colorScheme.onSurface.withValues(
         alpha: theme.brightness == Brightness.dark ? 0.05 : 0.035,

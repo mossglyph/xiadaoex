@@ -274,13 +274,28 @@ class SelectForum extends StatefulWidget {
 }
 
 class _SelectForumState extends State<SelectForum> {
-  final Set<int> _collapsedGroupIds = <int>{};
+  final Set<String> _collapsedGroupIds = <String>{};
+
+  Widget _forumOption(ForumData forum, ThemeData theme,
+      {required double leftPadding}) {
+    return SimpleDialogOption(
+      padding:
+          EdgeInsets.only(left: leftPadding, right: 24.0, top: 10.0, bottom: 10.0),
+      onPressed: () => widget.onSelect(forum),
+      child: ForumName(
+        forumId: forum.id,
+        isTimeline: forum.isTimeline,
+        isDeprecated: forum.isDeprecated,
+        textStyle: theme.textTheme.bodyLarge,
+        maxLines: 1,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final forumService = ForumListService.to;
-    final sections = forumService.groupSectionsFor(
-      forumService.forums,
+    final entries = forumService.treeEntriesFor(
       onlyForum: widget.isOnlyForum,
     );
     final theme = Theme.of(context);
@@ -290,61 +305,118 @@ class _SelectForumState extends State<SelectForum> {
 
     return SimpleDialog(
       children: [
-        for (final section in sections) ...[
-          InkWell(
-            onTap: () {
-              setState(() {
-                if (!_collapsedGroupIds.remove(section.group.id)) {
-                  _collapsedGroupIds.add(section.group.id);
-                }
-              });
-            },
-            child: Padding(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 20.0, vertical: 8.0),
-              child: Row(
+        for (final entry in entries)
+          switch (entry) {
+            ForumTreeFavoritesEntry(:final forums) => Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Expanded(
-                    child: ForumNameText(
-                      forumName: section.group.name,
-                      textStyle: (theme.textTheme.titleSmall ??
-                              const TextStyle(fontSize: 14.0))
-                          .copyWith(
-                        color: groupColor,
-                        fontWeight: FontWeight.bold,
+                  InkWell(
+                    onTap: () {
+                      setState(() {
+                        if (!_collapsedGroupIds.remove('__favorites__')) {
+                          _collapsedGroupIds.add('__favorites__');
+                        }
+                      });
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 20.0, vertical: 8.0),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.star,
+                            size: 16.0,
+                            color: theme.brightness == Brightness.dark
+                                ? Colors.amber.shade400
+                                : Colors.amber.shade800,
+                          ),
+                          const SizedBox(width: 6.0),
+                          Expanded(
+                            child: Text(
+                              '收藏 (${forums.length})',
+                              style: (theme.textTheme.titleSmall ??
+                                      const TextStyle(fontSize: 14.0))
+                                  .copyWith(fontWeight: FontWeight.bold),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          AnimatedRotation(
+                            turns:
+                                _collapsedGroupIds.contains('__favorites__')
+                                    ? -0.25
+                                    : 0.0,
+                            duration: const Duration(milliseconds: 160),
+                            child: Icon(
+                              Icons.expand_more,
+                              size: 20.0,
+                              color: theme.colorScheme.onSurface,
+                            ),
+                          ),
+                        ],
                       ),
-                      maxLines: 1,
                     ),
                   ),
-                  AnimatedRotation(
-                    turns:
-                        _collapsedGroupIds.contains(section.group.id) ? -0.25 : 0.0,
-                    duration: const Duration(milliseconds: 160),
-                    child: Icon(
-                      Icons.expand_more,
-                      size: 20.0,
-                      color: groupColor,
-                    ),
-                  ),
+                  if (!_collapsedGroupIds.contains('__favorites__'))
+                    for (final forum in forums)
+                      _forumOption(forum, theme, leftPadding: 32.0),
                 ],
               ),
-            ),
-          ),
-          if (!_collapsedGroupIds.contains(section.group.id))
-            for (final forum in section.forums)
-              SimpleDialogOption(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 32.0, vertical: 10.0),
-                onPressed: () => widget.onSelect(forum),
-                child: ForumName(
-                  forumId: forum.id,
-                  isTimeline: forum.isTimeline,
-                  isDeprecated: forum.isDeprecated,
-                  textStyle: theme.textTheme.bodyLarge,
-                  maxLines: 1,
-                ),
+            ForumTreeRootEntry(:final forum) =>
+              _forumOption(forum, theme, leftPadding: 20.0),
+            ForumTreeGroupEntry(:final section) => Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  InkWell(
+                    onTap: () {
+                      setState(() {
+                        if (!_collapsedGroupIds.remove(section.group.id)) {
+                          _collapsedGroupIds.add(section.group.id);
+                        }
+                      });
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 20.0, vertical: 8.0),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: ForumNameText(
+                              forumName: section.group.name,
+                              textStyle: (theme.textTheme.titleSmall ??
+                                      const TextStyle(fontSize: 14.0))
+                                  .copyWith(
+                                color: groupColor,
+                                fontWeight: FontWeight.bold,
+                              ),
+                              maxLines: 1,
+                            ),
+                          ),
+                          AnimatedRotation(
+                            turns: _collapsedGroupIds
+                                    .contains(section.group.id)
+                                ? -0.25
+                                : 0.0,
+                            duration: const Duration(milliseconds: 160),
+                            child: Icon(
+                              Icons.expand_more,
+                              size: 20.0,
+                              color: groupColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (!_collapsedGroupIds.contains(section.group.id))
+                    for (final forum in section.forums)
+                      _forumOption(forum, theme,
+                          leftPadding: 32.0),
+                ],
               ),
-        ],
+          },
       ],
     );
   }

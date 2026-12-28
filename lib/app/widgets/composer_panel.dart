@@ -2135,7 +2135,7 @@ class ComposerForumPanel extends StatefulWidget {
 
 class _ComposerForumPanelState extends State<ComposerForumPanel> {
   final TextEditingController _searchController = TextEditingController();
-  final Set<int> _collapsedGroupIds = <int>{};
+  final Set<String> _collapsedGroupIds = <String>{};
   String _query = '';
 
   @override
@@ -2156,8 +2156,7 @@ class _ComposerForumPanelState extends State<ComposerForumPanel> {
     }
 
     final forumService = ForumListService.to;
-    final sections = forumService.groupSectionsFor(
-      forumService.forums,
+    final entries = forumService.treeEntriesFor(
       onlyForum: true,
     );
     final trimmed = _query.trim().toLowerCase();
@@ -2211,8 +2210,155 @@ class _ComposerForumPanelState extends State<ComposerForumPanel> {
           child: ListView(
             padding: const EdgeInsets.symmetric(vertical: 6.0, horizontal: 8.0),
             children: [
-              for (final section in sections) ...[
-                () {
+              for (final entry in entries)
+                switch (entry) {
+                  ForumTreeFavoritesEntry(:final forums) => () {
+                  final filteredForums = trimmed.isEmpty
+                      ? forums
+                      : forums.where((f) {
+                          final plain =
+                              htmlToPlainText(context, f.forumDisplayName)
+                                  .toLowerCase();
+                          return plain.contains(trimmed) ||
+                              f.name.toLowerCase().contains(trimmed);
+                        }).toList();
+                  if (filteredForums.isEmpty) return const SizedBox.shrink();
+
+                  final collapsed = trimmed.isEmpty &&
+                      _collapsedGroupIds.contains('__favorites__');
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      InkWell(
+                        borderRadius: BorderRadius.circular(8.0),
+                        onTap: () => setState(() {
+                          if (!_collapsedGroupIds.remove('__favorites__')) {
+                            _collapsedGroupIds.add('__favorites__');
+                          }
+                        }),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8.0,
+                            vertical: 6.0,
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.star,
+                                size: 14.0,
+                                color: isDark
+                                    ? Colors.amber.shade400
+                                    : Colors.amber.shade800,
+                              ),
+                              const SizedBox(width: 4.0),
+                              Expanded(
+                                child: Text(
+                                  '收藏 (${forums.length})',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              Icon(
+                                collapsed
+                                    ? Icons.chevron_right
+                                    : Icons.expand_more,
+                                size: 18.0,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (!collapsed)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6.0),
+                          child: Wrap(
+                            spacing: 6.0,
+                            runSpacing: 6.0,
+                            children: [
+                              for (final forum in filteredForums)
+                                _HoverableChip(
+                                  backgroundColor:
+                                      forum.id == widget.selectedForumId
+                                          ? theme.colorScheme.primary
+                                              .withValues(alpha: 0.16)
+                                          : (isDark
+                                              ? Colors.white
+                                                  .withValues(alpha: 0.05)
+                                              : Colors.black
+                                                  .withValues(alpha: 0.035)),
+                                  hoverColor: theme.colorScheme.primary
+                                      .withValues(alpha: 0.14),
+                                  onTap: () => widget.onSelect(forum),
+                                  child: ForumName(
+                                    forumId: forum.id,
+                                    isTimeline: forum.isTimeline,
+                                    textStyle:
+                                        theme.textTheme.bodyMedium?.copyWith(
+                                      fontSize: 13.0,
+                                      fontWeight:
+                                          forum.id == widget.selectedForumId
+                                              ? FontWeight.w700
+                                              : null,
+                                    ),
+                                    maxLines: 1,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  );
+                    }(),
+                  ForumTreeRootEntry(:final forum) => () {
+                      if (trimmed.isNotEmpty) {
+                        final plain =
+                            htmlToPlainText(context, forum.forumDisplayName)
+                                .toLowerCase();
+                        if (!plain.contains(trimmed) &&
+                            !forum.name.toLowerCase().contains(trimmed)) {
+                          return const SizedBox.shrink();
+                        }
+                      }
+                      return Padding(
+                        padding: const EdgeInsets.only(
+                            left: 8.0, top: 2.0, bottom: 6.0),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: _HoverableChip(
+                            backgroundColor:
+                                forum.id == widget.selectedForumId
+                                    ? theme.colorScheme.primary
+                                        .withValues(alpha: 0.16)
+                                    : (isDark
+                                        ? Colors.white
+                                            .withValues(alpha: 0.05)
+                                        : Colors.black
+                                            .withValues(alpha: 0.035)),
+                            hoverColor: theme.colorScheme.primary
+                                .withValues(alpha: 0.14),
+                            onTap: () => widget.onSelect(forum),
+                            child: ForumName(
+                              forumId: forum.id,
+                              isTimeline: forum.isTimeline,
+                              textStyle:
+                                  theme.textTheme.bodyMedium?.copyWith(
+                                fontSize: 13.0,
+                                fontWeight:
+                                    forum.id == widget.selectedForumId
+                                        ? FontWeight.w700
+                                        : null,
+                              ),
+                              maxLines: 1,
+                            ),
+                          ),
+                        ),
+                      );
+                    }(),
+                  ForumTreeGroupEntry(:final section) => () {
                   final filteredForums = trimmed.isEmpty
                       ? section.forums
                       : section.forums.where((f) {
@@ -2305,8 +2451,8 @@ class _ComposerForumPanelState extends State<ComposerForumPanel> {
                         ),
                     ],
                   );
-                }(),
-              ],
+                    }(),
+                },
             ],
           ),
         ),
