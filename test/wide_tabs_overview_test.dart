@@ -281,19 +281,19 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // 顶部多标签栏开启时：无胶囊切换器、无「标签页」字样，只有清爽的「版块」头
+        // 顶部多标签页栏开启时：无胶囊切换器、无「标签页」字样，只有清爽的「版块」头
         expect(find.byType(SegmentedButton<int>), findsNothing);
         expect(find.text('版块'), findsOneWidget);
         expect(find.text('标签页'), findsNothing);
         expect(find.byType(WideTabsOverviewButton), findsNothing);
 
-        // 收起态同样不展示重复的「标签页列表」或标签下拉兜底按钮
+        // 收起态同样不展示重复的「标签页列表」或标签页下拉兜底按钮
         settings.wideSidebarExpanded = false;
         await tester.pumpAndSettle();
         expect(find.byTooltip('标签页列表'), findsNothing);
         expect(find.byType(WideTabsOverviewButton), findsNothing);
 
-        // 当用户在设置中关闭顶部多标签栏时，侧边栏提供轻量标签下拉兜底入口
+        // 当用户在设置中关闭顶部多标签页栏时，侧边栏提供轻量标签页下拉兜底入口
         settings.showWideTabBar = false;
         await tester.pumpAndSettle();
         expect(find.byType(WideTabsOverviewButton), findsOneWidget);
@@ -343,7 +343,7 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // 顶部标签栏：已加载首楼的串显示正文摘要，未加载首楼的串回退显示串号
+        // 顶部标签页栏：已加载首楼的串显示正文摘要，未加载首楼的串回退显示串号
         expect(find.text('今天遇到一个特别离谱的事 请问肥哥们怎么看'), findsOneWidget);
         expect(find.text('No.62398765'), findsOneWidget);
         expect(find.byType(WideTabsOverviewButton), findsOneWidget);
@@ -357,14 +357,14 @@ void main() {
         expect(find.byType(TabList), findsOneWidget);
         expect(find.text('No.62312345'), findsOneWidget);
 
-        // 在下拉浮层中点击第二个串标签：切换激活标签并自动收起浮层
+        // 在下拉浮层中点击第二个串标签页：切换激活标签页并自动收起浮层
         await tester.tap(find.text('No.62312345'));
         await tester.pumpAndSettle();
 
         expect(stacks.index, 1);
         expect(find.text('全部标签页 (3)'), findsNothing);
 
-        // 再次打开下拉浮层并点击「关闭其他标签页」，仅保留当前标签且可恢复
+        // 再次打开下拉浮层并点击「关闭其他标签页」，仅保留当前标签页且可恢复
         await tester.tap(find.byType(WideTabsOverviewButton));
         await tester.pumpAndSettle();
         await tester.tap(find.byTooltip('关闭其他标签页'));

@@ -374,7 +374,7 @@ void main() {
       expect(plan.skipped, 3);
     });
 
-    test('标签串号转换：历史没导入时异常串号转换不了', () {
+    test('标记串号转换：历史没导入时异常串号转换不了', () {
       const twoPow32 = 4294967296;
       expect(
         convertTaggedPostId(
@@ -451,7 +451,7 @@ void main() {
     });
   });
 
-  group('网页端历史标签往返', () {
+  group('网页端历史标记往返', () {
     late Directory root;
     late tag_web.TagService tagService;
 
@@ -539,7 +539,7 @@ void main() {
       };
       final pkg = makePackage({BackupItemId.history: nativeJson});
 
-      // 标签依赖历史：没选历史时异常引用标跳过，选了不跳。
+      // 标记依赖历史：没选历史时异常引用标跳过，选了不跳。
       final tagRestore = tag_web.TagRestoreData();
       final withoutHistory = await tagRestore.preflight(
         pkg,

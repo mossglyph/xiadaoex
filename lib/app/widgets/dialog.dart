@@ -711,7 +711,7 @@ class AddOrEditTag extends StatelessWidget {
             postListBack();
           }
         },
-        child: Text('${editedTag == null ? '添加' : '修改'}标签',
+        child: Text('${editedTag == null ? '添加' : '修改'}标记',
             style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0)),
       );
 }
@@ -728,7 +728,7 @@ class DeleteTag extends StatelessWidget {
             contentWidget: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('确定删除标签'),
+                const Text('确定删除标记'),
                 Flexible(child: Tag.fromTagData(tag: tag)),
                 const Text('？'),
               ].withSpaceBetween(width: 5.0),
@@ -736,7 +736,7 @@ class DeleteTag extends StatelessWidget {
             onConfirm: () async {
               await TagService.to.deleteTag(tag.id);
 
-              showToast('删除标签 ${tag.name} 成功');
+              showToast('删除标记 ${tag.name} 成功');
               postListBack<bool>(result: true);
             },
             onCancel: () => postListBack<bool>(result: false),
@@ -746,7 +746,7 @@ class DeleteTag extends StatelessWidget {
             postListBack();
           }
         },
-        child: Text('删除标签', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0)),
+        child: Text('删除标记', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0)),
       );
 }
 
@@ -771,7 +771,7 @@ class AddOrReplacePostTag extends StatelessWidget {
           }
         },
         child: Text(
-          '${replacedTag == null ? '添加' : '替换'}标签',
+          '${replacedTag == null ? '添加' : '替换'}标记',
           style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0),
         ),
       );
@@ -794,7 +794,7 @@ class DeletePostTag extends StatelessWidget {
             contentWidget: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('确定删除串的标签'),
+                const Text('确定删除串的标记'),
                 Flexible(child: Tag.fromTagData(tag: tag)),
                 const Text('？'),
               ].withSpaceBetween(width: 5.0),
@@ -804,8 +804,8 @@ class DeletePostTag extends StatelessWidget {
               onDelete?.call(tag.id);
 
               showToast(postId.isNormalPost
-                  ? '删除串 ${postId.toPostNumber()} 的标签 ${tag.name}'
-                  : '删除串的标签 ${tag.name}');
+                  ? '删除串 ${postId.toPostNumber()} 的标记 ${tag.name}'
+                  : '删除串的标记 ${tag.name}');
               postListBack<bool>(result: true);
             },
             onCancel: () => postListBack<bool>(result: false),
@@ -815,7 +815,7 @@ class DeletePostTag extends StatelessWidget {
             postListBack();
           }
         },
-        child: Text('删除标签', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0)),
+        child: Text('删除标记', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0)),
       );
 }
 
@@ -827,7 +827,7 @@ class ToTaggedPostList extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
         onPressed: () => AppRoutes.toTaggedPostList(tagId: tagId),
-        child: Text('查询标签', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0)),
+        child: Text('查询标记', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0)),
       );
 }
 
@@ -842,10 +842,10 @@ class NewTabToTaggedPostList extends StatelessWidget {
           final controller = TaggedPostListController(id: tag.id, page: 1);
           postListBack();
           openNewTab(controller);
-          showToast('已在新标签页查询标签 ${tag.name}');
+          showToast('已在新标签页查询标记 ${tag.name}');
         },
         child:
-            Text('在新标签页查询标签', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0)),
+            Text('在新标签页查询标记', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0)),
       );
 }
 
@@ -859,11 +859,11 @@ class NewTabBackgroundToTaggedPostList extends StatelessWidget {
         onPressed: () {
           final controller = TaggedPostListController(id: tag.id, page: 1);
           openNewTabBackground(controller);
-          showToast('已在新标签页后台查询标签 ${tag.name}');
+          showToast('已在新标签页后台查询标记 ${tag.name}');
           postListBack();
         },
         child: Text(
-          '在新标签页后台查询标签',
+          '在新标签页后台查询标记',
           style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0),
         ),
       );
@@ -1139,7 +1139,7 @@ class _SetTagColorState extends State<_SetTagColor> {
         contentBackgroundColor: theme.cardColor,
         contentPadding: EdgeInsets.zero,
       ),
-      title: Text('设置标签颜色', style: theme.textTheme.titleMedium),
+      title: Text('设置标记颜色', style: theme.textTheme.titleMedium),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: widget.children,
@@ -1202,17 +1202,17 @@ class _AddOrEditTagDialog extends StatelessWidget {
               : const SizedBox.shrink()),
           TextFormField(
             key: _formKey,
-            decoration: const InputDecoration(labelText: '标签'),
+            decoration: const InputDecoration(labelText: '标记'),
             initialValue: _tagName.value,
             onChanged: (value) => _tagName.value = value,
             onSaved: (newValue) => _tagName.value = newValue,
             validator: (value) => (value == null || value.isEmpty)
-                ? '请输入标签名字'
+                ? '请输入标记名称'
                 : (((editedTag == null && tagService.tagNameExists(value)) ||
                         (editedTag != null &&
                             value != editedTag!.name &&
                             tagService.tagNameExists(value)))
-                    ? '已存在该标签名字'
+                    ? '已存在该标记名称'
                     : null),
           ),
           const SizedBox(height: 5.0),
@@ -1268,16 +1268,16 @@ class _AddOrEditTagDialog extends StatelessWidget {
                         name: _tagName.value,
                         backgroundColor: _backgroundColor,
                         textColor: _textColor))) {
-                      showToast('修改标签 ${editedTag?.name} 失败');
+                      showToast('修改标记 ${editedTag?.name} 失败');
 
                       return;
                     }
                   }
 
-                  showToast('$_text标签 $_name 成功');
+                  showToast('$_text标记 $_name 成功');
                   postListBack<bool>(result: true);
                 } catch (e) {
-                  showToast('$_text标签 $_name 失败：$e');
+                  showToast('$_text标记 $_name 失败：$e');
                 }
               }
             }
@@ -1343,8 +1343,8 @@ class _AddOrReplacePostTagDialogState extends State<AddOrReplacePostTagDialog> {
       : null;
 
   String get _text => _replacedTag == null
-      ? '添加标签 ${_controller.text} '
-      : '替换标签 ${_replacedTag?.name} 为 ${_controller.text} ';
+      ? '添加标记 ${_controller.text} '
+      : '替换标记 ${_replacedTag?.name} 为 ${_controller.text} ';
 
   void _onTextChanged({String? text, TagData? tag}) {
     assert((text != null && tag == null) || (text == null && tag != null));
@@ -1403,13 +1403,13 @@ class _AddOrReplacePostTagDialogState extends State<AddOrReplacePostTagDialog> {
           TextFormField(
             key: _formKey,
             controller: _controller,
-            decoration: const InputDecoration(labelText: '标签'),
+            decoration: const InputDecoration(labelText: '标记'),
             onChanged: (value) => _onTextChanged(text: value),
             validator: (value) => (value == null || value.isEmpty)
-                ? '请输入标签名字'
+                ? '请输入标记名称'
                 : ((_replacedTag != null &&
                         _replacedTag!.name == _controller.text)
-                    ? '同一个标签'
+                    ? '同一个标记'
                     : null),
           ),
           const SizedBox(height: 5.0),

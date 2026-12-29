@@ -170,7 +170,7 @@ class _SearchDialog extends StatelessWidget {
                 ),
                 DropdownMenuItem(
                   value: _tagIndex,
-                  child: Text('标签'),
+                  child: Text('标记'),
                 ),
               ],
             ),
@@ -215,7 +215,7 @@ class _SearchDialog extends StatelessWidget {
                                 : null)
                             : (_index.value == _tagIndex
                                 ? (!tagService.tagNameExists(value)
-                                    ? '标签不存在'
+                                    ? '标记不存在'
                                     : null)
                                 : null)),
                   ),
@@ -263,7 +263,7 @@ class _SearchDialog extends StatelessWidget {
 
                     return;
                   } else {
-                    showToast('标签 $content 不存在');
+                    showToast('标记 $content 不存在');
                   }
 
                   return;
@@ -388,7 +388,7 @@ class _SearchPopoverContentState extends State<_SearchPopoverContent> {
         widget.onClose(true);
         AppRoutes.toTaggedPostList(tagId: tag.id);
       } else {
-        showToast('标签 $_content 不存在');
+        showToast('标记 $_content 不存在');
       }
     }
   }
@@ -423,7 +423,7 @@ class _SearchPopoverContentState extends State<_SearchPopoverContent> {
                 ),
                 segments: const [
                   ButtonSegment(value: _postIdIndex, label: Text('串号')),
-                  ButtonSegment(value: _tagIndex, label: Text('标签')),
+                  ButtonSegment(value: _tagIndex, label: Text('标记')),
                 ],
                 selected: {_index},
                 onSelectionChanged: (s) => setState(() {
@@ -462,7 +462,7 @@ class _SearchPopoverContentState extends State<_SearchPopoverContent> {
                   isDense: true,
                   hintText: _index == _postIdIndex
                       ? '输入串号或 >>No.xxx'
-                      : '输入或选择标签名称',
+                      : '输入或选择标记名称',
                 ),
                 onChanged: (v) => _content = v,
                 onSaved: (v) => _content = v ?? '',
@@ -473,7 +473,7 @@ class _SearchPopoverContentState extends State<_SearchPopoverContent> {
                         ? (Regex.getPostId(value) == null
                             ? '请输入串号或串号引用'
                             : null)
-                        : (!tagService.tagNameExists(value) ? '标签不存在' : null)),
+                        : (!tagService.tagNameExists(value) ? '标记不存在' : null)),
               ),
             ),
             optionsViewBuilder: (context, onSelected, options) =>
@@ -659,7 +659,7 @@ class FeedButton extends StatelessWidget {
             : IconButton(
                 padding: iconPadding,
                 onPressed: _onTap,
-                tooltip: '订阅/标签',
+                tooltip: '订阅/标记',
                 icon: Icon(Icons.rss_feed, color: iconColor)),
       ),
     );

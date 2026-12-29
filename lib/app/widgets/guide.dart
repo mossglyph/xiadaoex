@@ -240,7 +240,7 @@ class SearchGuide extends StatelessWidget {
       ? Showcase(
           key: _key,
           title: '查询',
-          description: '只能查询串号和标签',
+          description: '只能查询串号和标记',
           child: child)
       : child;
 }
@@ -286,7 +286,7 @@ class FeedGuide extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Guide.canShowGuide(context)
       ? Showcase(
-          key: _key, title: '订阅/标签', description: '订阅和标签', child: child)
+          key: _key, title: '订阅/标记', description: '订阅和标记', child: child)
       : child;
 }
 

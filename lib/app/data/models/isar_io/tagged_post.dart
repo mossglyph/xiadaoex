@@ -52,7 +52,7 @@ class TaggedPost implements PostBase {
 
   bool hasImage;
 
-  /// 最近添加标签的时间
+  /// 最近添加标记的时间
   ///
   /// UTC
   DateTime taggedTime;
@@ -154,7 +154,7 @@ class TaggedPost implements PostBase {
     }
   }
 
-  /// 添加标签成功返回`true`，有重复标签返回`false`
+  /// 添加标记成功返回`true`，有重复标记返回`false`
   bool addTag(int tagId, [bool modifyTaggedTime = true]) {
     assert(hasTag);
 
@@ -170,7 +170,7 @@ class TaggedPost implements PostBase {
     }
   }
 
-  /// 删除标签，返回是否还有标签
+  /// 删除标记，返回是否还有标记
   bool deleteTag(int tagId) {
     assert(hasTag);
 
@@ -179,7 +179,7 @@ class TaggedPost implements PostBase {
     return hasTag;
   }
 
-  /// 替换标签，返回是否更改了标签
+  /// 替换标记，返回是否更改了标记
   bool replaceTag(int oldTagId, int newTagId) {
     assert(hasTag);
 

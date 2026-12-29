@@ -302,7 +302,7 @@ class TagService extends GetxService {
       ..addAll(webTaggedPostsBox.values.map((raw) => raw['id'] as int));
 
     isReady.value = true;
-    debugPrint('读取 Web 标签数据成功');
+    debugPrint('读取 Web 标记数据成功');
   }
 
   @override
@@ -361,7 +361,7 @@ class TagRestoreData extends RestoreData {
   final RestoreFixture? _fixture;
 
   @override
-  String get title => '标签';
+  String get title => '标记';
 
   @override
   String get itemId => BackupItemId.tags;
@@ -445,7 +445,7 @@ class TagRestoreData extends RestoreData {
           source.data!.tags.length + source.data!.taggedPosts.length,
       skippedCount: source.data!.skipped + dependencySkipped,
       note: dependencySkipped > 0
-          ? '发串或回串历史没选或不兼容，相关标签引用会跳过。'
+          ? '发串或回串历史没选或不兼容，相关标记引用会跳过。'
           : null,
     );
   }
@@ -471,7 +471,7 @@ class TagRestoreData extends RestoreData {
           replyConvertMap: ReplyHistoryRestoreData.convertMap,
         );
 
-    // 合并标签定义：同名覆盖颜色并合并置顶，新名新建。
+    // 合并标记定义：同名覆盖颜色并合并置顶，新名新建。
     for (final record in data.tags) {
       final pinned = <int>[];
       for (final postId in (record['pinnedPosts'] as List).cast<int>()) {

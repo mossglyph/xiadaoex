@@ -209,7 +209,7 @@ class _DismissibleTab extends StatelessWidget {
     return ListenBuilder(
       listenable: settings.dismissibleTabListenable,
       builder: (context, child) => SwitchListTile(
-        title: const Text('滑动标签关闭标签页'),
+        title: const Text('滑动关闭标签页'),
         value: settings.dismissibleTab,
         onChanged: (value) => settings.dismissibleTab = value,
       ),

@@ -2050,7 +2050,7 @@ class EditPostBottomSheetController extends BottomSheetController {
   final Map<int, Map<PostListController, _WaterfallWideThreadHostState>>
       _inlineThreadHosts = {};
 
-  /// 当前已展开「常驻发新串面板」的标签页 keyId 集合（按标签页隔离，避免跨标签误藏 FAB）
+  /// 当前已展开「常驻发新串面板」的标签页 keyId 集合（按标签页隔离，避免跨标签页误藏 FAB）
   final RxSet<int> _splitDockedComposerTabs = <int>{}.obs;
 
   /// 小屏/瀑布流切到大屏或分栏时待接管的草稿（若目标宿主尚未完成首帧挂载，挂载后立刻接管）

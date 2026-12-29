@@ -46,7 +46,7 @@ void main() {
     Get.put<ForumListService>(_FakeForumListService());
   });
 
-  testWidgets('嵌入设置时黑名单仍有三个分类标签和清空菜单', (tester) async {
+  testWidgets('嵌入设置时黑名单仍有三个分类和清空菜单', (tester) async {
     await tester.pumpWidget(
       const GetMaterialApp(home: BlacklistView(embedded: true)),
     );
@@ -56,7 +56,7 @@ void main() {
     expect(find.text('串号'), findsOneWidget);
     expect(find.text('饼干'), findsOneWidget);
     expect(find.byIcon(Icons.more_vert), findsOneWidget);
-    // 标签条与顶栏同色（红底），字和指示线都是顶栏前景色，
+    // 分类条与顶栏同色（红底），字和指示线都是顶栏前景色，
     // 不能在白色主体上另起一套颜色，更不能是蓝线。
     final theme = Theme.of(tester.element(find.byType(TabBar)));
     final tabBar = tester.widget<TabBar>(find.byType(TabBar));
@@ -86,7 +86,7 @@ void main() {
     expect(find.text('清空'), findsOneWidget);
   });
 
-  testWidgets('窄屏黑名单标题和标签都在顶栏里', (tester) async {
+  testWidgets('窄屏黑名单标题和分类都在顶栏里', (tester) async {
     await tester.pumpWidget(const GetMaterialApp(home: BlacklistView()));
     await tester.pump();
 

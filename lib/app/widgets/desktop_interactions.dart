@@ -135,7 +135,7 @@ class _ShortcutCheatSheetDialogState extends State<ShortcutCheatSheetDialog> {
           ('$mod + Shift + T', '恢复最近关闭的标签页'),
           ('Ctrl + Tab / Shift+Tab / PgUp / PgDn', '切换下 / 上一个标签页'),
           ('$mod + 1 ~ 8 / 9', '直达第 N 个 / 最后一个标签页'),
-          ('中键 / $mod + 左键', '后台打开；中键关闭标签'),
+          ('中键 / $mod + 左键', '后台打开；中键关闭标签页'),
         ],
       ),
       (
@@ -157,7 +157,7 @@ class _ShortcutCheatSheetDialogState extends State<ShortcutCheatSheetDialog> {
           ('R / N / P', '回复 / 发新串 / 只看 Po'),
           ('$mod + Enter', '发送'),
           ('$mod + V / 拖入图片文件', '粘贴或拖拽图片'),
-          ('$mod + K 或 /', '查询串号/标签'),
+          ('$mod + K 或 /', '查询串号/标记'),
           ('$mod + B / $mod + \\', '折叠侧边栏 / 切换主从分栏与瀑布流'),
           ('$mod + , / ? / F1', '设置 / 本速查表'),
           ('图片查看器：←/→、↑/↓、+/-、0/1/W/H/R/M', '串内切图 / 放大平移 / 缩放适配 / 旋转镜像'),
@@ -673,7 +673,7 @@ class _KeyCap extends StatelessWidget {
 }
 
 /// 按住鼠标滚轮（中键）快速自动滚屏包装器：
-/// - 在卡片/链接上按下中键但移动距离 >= 8px → 进入按住滚屏模式（松开停止），取消卡片新标签打开；
+/// - 在卡片/链接上按下中键但移动距离 >= 8px → 进入按住滚屏模式（松开停止），取消卡片新标签页打开；
 /// - 在串正文/空白区按住中键移动 → 按住滚屏模式（松开停止）；
 /// - 在串正文/空白区单击中键 → 进入锁定自动滚屏模式（移动鼠标调速，再次点击/滚轮/Esc 退出）。
 class MiddleClickAutoscrollWrapper extends StatefulWidget {

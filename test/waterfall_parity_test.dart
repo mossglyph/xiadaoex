@@ -442,7 +442,7 @@ class _FakeTagService extends GetxService implements TagService {
 
   @override
   TagData? getTagData(int id) =>
-      TagData(id: id, name: '测试标签$id', pinnedPosts: <int>[]);
+      TagData(id: id, name: '测试标记$id', pinnedPosts: <int>[]);
 
   @override
   bool tagIdExists(int id) => true;
@@ -1008,12 +1008,12 @@ void main() {
         tab0Nav.push<void>(
           DialogRoute<void>(
             context: tab0Nav.context,
-            builder: (_) => const AlertDialog(content: Text('切换标签前弹窗')),
+            builder: (_) => const AlertDialog(content: Text('切换标签页前弹窗')),
           ),
         );
         await tester.pumpAndSettle();
 
-        expect(find.text('切换标签前弹窗'), findsOneWidget);
+        expect(find.text('切换标签页前弹窗'), findsOneWidget);
         expect(TabPopupTracker.hasPopup(tab0KeyId), isTrue);
         expect(hub.hasTabPopupOpen(), isTrue);
 

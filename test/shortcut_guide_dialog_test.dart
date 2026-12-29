@@ -11,7 +11,7 @@ const _descriptions = [
   '恢复最近关闭的标签页',
   '切换下 / 上一个标签页',
   '直达第 N 个 / 最后一个标签页',
-  '后台打开；中键关闭标签',
+  '后台打开；中键关闭标签页',
   '刷新',
   '向下 / 向上翻屏',
 ];
@@ -61,6 +61,16 @@ void main() {
     expect(find.text('Ctrl'), findsWidgets);
     expect(find.text('Shift'), findsWidgets);
     expect(find.text('Ctrl + Shift + T'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('标记与标签页文案分开：查询入口叫标记，浏览容器仍叫标签页', (tester) async {
+    await _pumpDialog(tester, size: const Size(900, 900));
+
+    expect(find.text('查询串号/标记'), findsOneWidget);
+    expect(find.text('查询串号/标签'), findsNothing);
+    expect(find.text('新建 / 关闭当前标签页'), findsOneWidget);
+    expect(find.text('后台打开；中键关闭标签页'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

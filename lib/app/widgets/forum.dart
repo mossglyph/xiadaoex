@@ -496,7 +496,7 @@ void _showForumContextMenu({
       ),
       CursorContextMenuItem(
         icon: Icons.label_outline,
-        label: '添加标签',
+        label: '添加标记',
         dividerBefore: true,
         onTap: () => postListDialog(AddOrReplacePostTagDialog(post: post)),
       ),

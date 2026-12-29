@@ -336,7 +336,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(richText('体育'), findsOneWidget);
-      // 根下版块不加标签；隐藏版块带组名标签（组名本身另有一处）。
+      // 根下版块不加徽标；隐藏版块带组名徽标（组名本身另有一处）。
       expect(richText('综合'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('eye-1-false')));

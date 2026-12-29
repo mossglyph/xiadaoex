@@ -25,9 +25,9 @@ enum ActivePane {
   detail,
 }
 
-/// 协调「中键点击后台新标签打开」与「按住滚轮拖动快速滚动 (Autoscroll)」：
+/// 协调「中键点击后台新标签页打开」与「按住滚轮拖动快速滚动 (Autoscroll)」：
 /// - 在卡片/链接上按下中键但拖动距离 >= 阈值 → 判为自动滚屏，取消卡片中键打开；
-/// - 在卡片/链接上按下中键且几乎未移动就松开 → 触发后台新标签打开，不进入锁定自动滚屏；
+/// - 在卡片/链接上按下中键且几乎未移动就松开 → 触发后台新标签页打开，不进入锁定自动滚屏；
 /// - 在非链接空白/阅读区按下并松开中键 → 进入 Windows 风格锁定自动滚屏。
 class MiddleClickCoordinator {
   static bool _pointerDownOnLinkTarget = false;
@@ -194,7 +194,7 @@ class DesktopInteractionHub {
   /// 解析当前快捷键的目标控制器：
   /// - 单栏模式：始终返回当前标签页顶层控制器；
   /// - 主从分栏：
-  ///   - `preferMaster = true`（如 Shift+F5 刷新左侧列表）：无论左侧是版块、订阅、历史还是标签列表，均直接返回 `master`；
+  ///   - `preferMaster = true`（如 Shift+F5 刷新左侧列表）：无论左侧是版块、订阅、历史还是标记列表，均直接返回 `master`；
   ///   - `preferThread = true`（如 R 回复、P 只看Po）：若右侧已开串则固定作用于右侧串；
   ///   - `preferForum = true`（如 N 发新串）：作用于左侧版块（若存在）；
   ///   - 通用操作（F5 刷新、Space/PageDown 滚屏、Home/End、G 跳页、[/] 翻页）：

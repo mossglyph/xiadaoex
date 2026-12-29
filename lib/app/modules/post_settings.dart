@@ -285,7 +285,7 @@ class PostFontSettingsView extends GetView<PostFontSettingsController> {
                   child: SingleChildScrollViewWithScrollbar(
                     child: PostContent(
                       post: _post,
-                      // 示例串没有标签，不查标签库。
+                      // 示例串没有标记，不查标记库。
                       showPostTags: false,
                       showFullTime: false,
                       longPressPostTimeToSwitch: false,
