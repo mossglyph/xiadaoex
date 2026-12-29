@@ -62,8 +62,13 @@ class _XdnmbApp extends StatelessWidget {
   const _XdnmbApp();
 
   @override
-  Widget build(BuildContext context) => Obx(
-        () => GetMaterialApp(
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+        valueListenable: FontPackService.instance.loadedListenable,
+        builder: (context, fontPackLoaded, child) => Obx(() {
+          // 读字体选择让根部随切换重建主题；字体包下载或删除
+          // 由外层状态监听触发同样的重建。
+          SettingsService.fontChoiceRx.value;
+          return GetMaterialApp(
         title: '霞岛EX',
         scrollBehavior: const AppScrollBehavior(),
         initialBinding: servicesBindings(),
@@ -110,6 +115,7 @@ class _XdnmbApp extends StatelessWidget {
           Locale('en', 'US'),
         ],
         debugShowCheckedModeBanner: false,
-        ),
+          );
+        }),
       );
 }

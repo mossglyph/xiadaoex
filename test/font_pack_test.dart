@@ -167,6 +167,25 @@ class _NoRangeClient extends _FakeClient {
   }
 }
 
+/// Gitee 源测速时响应头正常但正文永远不来，GitHub 源正常。
+class _StallClient extends _FakeClient {
+  _StallClient(Uint8List data, List<(int, int)> requests)
+      : super(data, const {}, requests);
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    if (_FakeClient.mirrorOf(request.url) == 0) {
+      requests.add((0, 0));
+      return http.StreamedResponse(
+        StreamController<List<int>>().stream,
+        206,
+        headers: {'content-range': 'bytes 0-8191/${data.length}'},
+      );
+    }
+    return super.send(request);
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -319,6 +338,28 @@ void main() {
     expect(service.state.value.progress, 1);
     expect(store.fonts.keys,
         containsAll(['NotoSansSC.ttf', 'GoNotoCJKCore.ttf']));
+  });
+
+  test('一个镜像测速卡死时不拖住选源', () async {
+    final store = _MemoryStore();
+    final requests = <(int, int)>[];
+    final service = FontPackService(
+      clientFactory: () => _StallClient(zipBytes, requests),
+      store: store,
+      mirrors: const [
+        'https://gitee.example/fonts.zip',
+        'https://github.example/fonts.zip',
+      ],
+      expectedSize: zipBytes.length,
+      expectedSha256: zipSha,
+      probeBytes: 8192,
+      probeTimeout: const Duration(milliseconds: 300),
+    );
+    final ok = await service
+        .ensureDownloaded()
+        .timeout(const Duration(seconds: 10));
+    expect(ok, isTrue);
+    expect(service.isReady, isTrue);
   });
 
   test('校验和不符时失败并清掉断点', () async {

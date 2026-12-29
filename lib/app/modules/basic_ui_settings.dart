@@ -67,7 +67,6 @@ class _FontChoice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final settings = SettingsService.to;
-    final textStyle = Theme.of(context).textTheme.bodyMedium;
 
     return ListenBuilder(
       listenable: settings.fixMissingFontListenable,
@@ -78,7 +77,7 @@ class _FontChoice extends StatelessWidget {
           alignment: Alignment.centerRight,
           underline: const SizedBox.shrink(),
           icon: const SizedBox.shrink(),
-          style: textStyle,
+          style: Theme.of(context).textTheme.bodyMedium,
           onChanged: (value) async {
             if (value == null) {
               return;
