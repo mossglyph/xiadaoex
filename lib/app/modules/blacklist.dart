@@ -59,7 +59,7 @@ class _AppBarPopupMenuButton extends StatelessWidget {
       icon: Icon(Icons.more_vert,
           color: Theme.of(context).colorScheme.onPrimary),
       itemBuilder: (context) => [
-        PopupMenuItem(
+        PopupMenuItem(height: 40.0, 
           onTap: () => WidgetsBinding.instance.addPostFrameCallback(
             (timeStamp) {
               switch (index) {

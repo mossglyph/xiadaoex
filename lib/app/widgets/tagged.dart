@@ -161,7 +161,7 @@ class TaggedPostListAppBarPopupMenuButton extends StatelessWidget {
 
         return [
           if (tag != null)
-            PopupMenuItem(
+            PopupMenuItem(height: 40.0, 
               onTap: () => postListDialog(SearchDialog(
                 search: controller.search,
                 onSearch: (search) => controller._setSearch(search),
@@ -169,7 +169,7 @@ class TaggedPostListAppBarPopupMenuButton extends StatelessWidget {
               child: const Text('搜索'),
             ),
           if (tag != null && count != null && count > 0)
-            PopupMenuItem(
+            PopupMenuItem(height: 40.0, 
               onTap: () => postListDialog(ClearDialog(
                 text: '标签 ${tag.name} ',
                 textWidgetPrefix: '标签',
@@ -281,7 +281,7 @@ class _TaggedPostListItemState extends State<_TaggedPostListItem> {
   @override
   Widget build(BuildContext context) {
     final tagService = TagService.to;
-    final textStyle = Theme.of(context).textTheme.titleMedium;
+    final textStyle = Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0);
 
     return FutureBuilder<void>(
       future: _getData,
@@ -394,7 +394,7 @@ class _TaggedPostListItemState extends State<_TaggedPostListItem> {
                         widget.post.isVisible = false;
                       },
                       children: [
-                        SimpleDialogOption(
+                        SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
                           onPressed: () async {
                             await tagService.pinPost(
                                 postId: _post.id, tagId: _tagId);
@@ -404,7 +404,7 @@ class _TaggedPostListItemState extends State<_TaggedPostListItem> {
                           child: Text('置顶', style: textStyle),
                         ),
                         if (widget.isPinned)
-                          SimpleDialogOption(
+                          SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
                             onPressed: () async {
                               await tagService.unpinPost(
                                   postId: _post.id, tagId: _tagId);

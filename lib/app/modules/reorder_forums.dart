@@ -116,9 +116,11 @@ class _RestoreDefaultDialogState extends State<RestoreDefaultDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return AlertDialog(
-      content: const Text('恢复默认？自定义分组会被删除。'),
+      contentPadding: const EdgeInsets.fromLTRB(20.0, 18.0, 20.0, 8.0),
+      buttonPadding: const EdgeInsets.symmetric(horizontal: 4.0),
+      content: const Text('恢复默认？自定义分组会被删除！'),
       actions: [
-        TextButton(
+        OutlinedButton(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('取消'),
         ),
@@ -191,10 +193,13 @@ class _ForumEditDialogState extends State<ForumEditDialog> {
     final theme = Theme.of(context);
     final mutedStyle = (theme.textTheme.bodyMedium ?? const TextStyle())
         .copyWith(
+          fontSize: 14.0,
           fontStyle: FontStyle.italic,
           color: theme.colorScheme.onSurfaceVariant,
         );
     return AlertDialog(
+      contentPadding: const EdgeInsets.fromLTRB(20.0, 18.0, 20.0, 8.0),
+      buttonPadding: const EdgeInsets.symmetric(horizontal: 4.0),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -226,6 +231,8 @@ class _ForumEditDialogState extends State<ForumEditDialog> {
               runSpacing: 8.0,
               children: [
                 ChoiceChip(
+                  visualDensity: VisualDensity.compact,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   key: const ValueKey<String>('group-choice-none'),
                   selectedColor: theme.colorScheme.primary.withValues(
                     alpha: 0.28,
@@ -239,6 +246,8 @@ class _ForumEditDialogState extends State<ForumEditDialog> {
                 ),
                 for (final group in widget.groups)
                   ChoiceChip(
+                    visualDensity: VisualDensity.compact,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     key: ValueKey<String>('group-choice-${group.id}'),
                     selectedColor: theme.colorScheme.primary.withValues(
                       alpha: 0.28,
@@ -292,6 +301,8 @@ class _NewGroupDialogState extends State<NewGroupDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      contentPadding: const EdgeInsets.fromLTRB(20.0, 18.0, 20.0, 8.0),
+      buttonPadding: const EdgeInsets.symmetric(horizontal: 4.0),
       content: TextField(
         key: const ValueKey<String>('new-group-name-field'),
         controller: _controller,
@@ -301,7 +312,7 @@ class _NewGroupDialogState extends State<NewGroupDialog> {
         onSubmitted: (_) => _confirm(),
       ),
       actions: [
-        TextButton(
+        OutlinedButton(
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('取消'),
         ),
@@ -381,11 +392,13 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
     final theme = Theme.of(context);
     if (_confirmingDelete) {
       return AlertDialog(
+        contentPadding: const EdgeInsets.fromLTRB(20.0, 18.0, 20.0, 8.0),
+        buttonPadding: const EdgeInsets.symmetric(horizontal: 4.0),
         content: Text(
           '删除分组「${widget.group.name}」？组里 ${widget.childCount} 个菜单会移到隐藏区。',
         ),
         actions: [
-          TextButton(
+          OutlinedButton(
             onPressed: () => setState(() => _confirmingDelete = false),
             child: const Text('取消'),
           ),
@@ -408,6 +421,8 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
     }
 
     return AlertDialog(
+      contentPadding: const EdgeInsets.fromLTRB(20.0, 18.0, 20.0, 8.0),
+      buttonPadding: const EdgeInsets.symmetric(horizontal: 4.0),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -430,12 +445,26 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
               runSpacing: 8.0,
               children: [
                 OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    textStyle: const TextStyle(
+                        fontSize: 14.0, fontWeight: FontWeight.w600),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14.0, vertical: 8.0),
+                    minimumSize: const Size(0.0, 36.0),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
                   onPressed: () => setState(() => _pickerOpen = !_pickerOpen),
                   child: const Text('从隐藏版块添加'),
                 ),
                 OutlinedButton(
                   style: OutlinedButton.styleFrom(
                     foregroundColor: theme.colorScheme.error,
+                    textStyle: const TextStyle(
+                        fontSize: 14.0, fontWeight: FontWeight.w600),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14.0, vertical: 8.0),
+                    minimumSize: const Size(0.0, 36.0),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                   onPressed: () => setState(() => _confirmingDelete = true),
                   child: const Text('删除分组'),
@@ -450,6 +479,8 @@ class _GroupEditDialogState extends State<GroupEditDialog> {
                 children: [
                   for (final forum in _hiddenForums)
                     ActionChip(
+                      visualDensity: VisualDensity.compact,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       key: ValueKey<String>(
                         'pick-hidden-${forum.id}-${forum.isTimeline}',
                       ),

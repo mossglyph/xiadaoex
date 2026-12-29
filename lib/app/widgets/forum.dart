@@ -115,24 +115,24 @@ class ForumAppBarPopupMenuButton extends StatelessWidget {
 
     return PopupMenuButton(
       itemBuilder: (context) => [
-        PopupMenuItem(
+        PopupMenuItem(height: 40.0, 
           onTap: () => showNoticeDialog(isAutoUpdate: true),
           child: const Text('公告'),
         ),
-        PopupMenuItem(
+        PopupMenuItem(height: 40.0, 
             onTap: () => postListDialog(const Center(
                 child: ReferenceCard(postId: 50000001, poUserHash: 'Admin'))),
             child: const Text('岛规')),
         if (controller.isForum)
-          PopupMenuItem(
+          PopupMenuItem(height: 40.0, 
             onTap: () => showForumRuleDialog(forumId),
             child: const Text('版规'),
           ),
-        PopupMenuItem(
+        PopupMenuItem(height: 40.0, 
             onTap: () => BottomSheetController.editPostController
                 .showForPostList(controller),
             child: const Text('发串')),
-        PopupMenuItem(
+        PopupMenuItem(height: 40.0, 
           onTap: () async {
             final url = Urls.forumUrl(
                 forumId: forumId, isTimeline: controller.isTimeline);
@@ -164,7 +164,7 @@ class _AddFeed extends StatelessWidget {
   const _AddFeed(this.postId);
 
   @override
-  Widget build(BuildContext context) => SimpleDialogOption(
+  Widget build(BuildContext context) => SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
         onPressed: () async {
           postListBack();
           try {
@@ -174,7 +174,7 @@ class _AddFeed extends StatelessWidget {
             showToast('订阅 ${postId.toPostNumber()} 失败：${exceptionMessage(e)}');
           }
         },
-        child: Text('订阅', style: Theme.of(context).textTheme.titleMedium),
+        child: Text('订阅', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0)),
       );
 }
 
@@ -190,9 +190,9 @@ class _BlockForum extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textStyle = Theme.of(context).textTheme.titleMedium;
+    final textStyle = Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0);
 
-    return SimpleDialogOption(
+    return SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
       onPressed: () async {
         final result = await postListDialog<bool>(ConfirmCancelDialog(
           contentWidget: ForumName(

@@ -903,6 +903,10 @@ class _CookieListState extends State<_CookieList> {
             children: [
               for (final cookie in user.xdnmbCookies)
                 ListTile(
+                  dense: true,
+                  visualDensity: VisualDensity.compact,
+                  contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 20.0, vertical: 2.0),
                   tileColor: cookie.userHash == user.postCookie?.userHash
                       ? theme.focusColor
                       : null,
@@ -913,7 +917,8 @@ class _CookieListState extends State<_CookieList> {
                       Text(cookie.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: cookie.color)),
+                          style:
+                              TextStyle(color: cookie.color, fontSize: 15.0)),
                       if (cookie.name == widget.poUserHash)
                         Tag(
                             text: (snapshot.connectionState ==

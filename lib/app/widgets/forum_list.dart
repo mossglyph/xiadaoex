@@ -28,13 +28,13 @@ class _Dialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textStyle = Theme.of(context).textTheme.titleMedium;
+    final textStyle = Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0);
     final client = XdnmbClientService.to;
     final forumName = htmlToPlainText(context, forum.forumDisplayName);
 
     return SimpleDialog(
       children: [
-        SimpleDialogOption(
+        SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
           onPressed: () async {
             Get.back(result: false);
 
@@ -43,7 +43,7 @@ class _Dialog extends StatelessWidget {
           child: Text('版块管理', style: textStyle),
         ),
         if (client.isReady.value)
-          SimpleDialogOption(
+          SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
             onPressed: () async {
               await ForumListService.to.hideForum(forum);
 
@@ -59,7 +59,7 @@ class _Dialog extends StatelessWidget {
             ),
           ),
         if (client.isReady.value)
-          SimpleDialogOption(
+          SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
             onPressed: () async {
               if (await Get.dialog<bool>(EditForumName(forum: forum)) ??
                   false) {
@@ -75,7 +75,7 @@ class _Dialog extends StatelessWidget {
               maxLines: 1,
             ),
           ),
-        SimpleDialogOption(
+        SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
           onPressed: () {
             final controller = ForumTypeController.fromForumData(forum: forum);
             openNewTab(controller);
@@ -91,7 +91,7 @@ class _Dialog extends StatelessWidget {
             maxLines: 1,
           ),
         ),
-        SimpleDialogOption(
+        SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
           onPressed: () {
             final controller = ForumTypeController.fromForumData(forum: forum);
             openNewTabBackground(controller);
@@ -119,38 +119,38 @@ class _GroupDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textStyle = Theme.of(context).textTheme.titleMedium;
+    final textStyle = Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0);
     final forums = ForumListService.to;
 
     return SimpleDialog(
       title: ForumNameText(
         forumName: group.name,
-        textStyle: Theme.of(context).textTheme.titleLarge,
+        textStyle: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 17.0),
         maxLines: 1,
       ),
       children: [
-        SimpleDialogOption(
+        SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
           onPressed: () async {
             await forums.toggleGroupExpanded(group.id);
             Get.back();
           },
           child: Text(group.expanded ? '收起此分组' : '展开此分组', style: textStyle),
         ),
-        SimpleDialogOption(
+        SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
           onPressed: () async {
             await forums.setAllGroupsExpanded(true);
             Get.back();
           },
           child: Text('展开全部分组', style: textStyle),
         ),
-        SimpleDialogOption(
+        SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
           onPressed: () async {
             await forums.setAllGroupsExpanded(false);
             Get.back();
           },
           child: Text('收起全部分组', style: textStyle),
         ),
-        SimpleDialogOption(
+        SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
           onPressed: () {
             Get.back();
             AppRoutes.toReorderForums();

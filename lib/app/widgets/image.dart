@@ -145,25 +145,25 @@ class _LargeImageDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textStyle = Theme.of(context).textTheme.titleMedium;
+    final textStyle = Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0);
 
     return SimpleDialog(
       children: [
-        SimpleDialogOption(
+        SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
           onPressed: () {
             postListBack();
             toImage();
           },
           child: Text('查看', style: textStyle),
         ),
-        SimpleDialogOption(
+        SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
           onPressed: () async {
             postListBack();
             await savePostImage(post);
           },
           child: Text('保存', style: textStyle),
         ),
-        SimpleDialogOption(
+        SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
           onPressed: () async {
             postListBack();
             final data = await loadImage(post);
@@ -177,14 +177,14 @@ class _LargeImageDialog extends StatelessWidget {
           },
           child: Text('涂鸦', style: textStyle),
         ),
-        SimpleDialogOption(
+        SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
           onPressed: () {
             postListBack();
             rotate();
           },
           child: Text('旋转', style: textStyle),
         ),
-        SimpleDialogOption(
+        SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
           onPressed: () {
             postListBack();
             mirror();

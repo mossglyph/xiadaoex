@@ -5,6 +5,7 @@ import 'package:get/get.dart';
 import '../data/services/settings.dart';
 import '../data/services/xdnmb_client.dart';
 import '../utils/http_client.dart';
+import '../utils/responsive.dart';
 import '../widgets/dialog.dart';
 import '../widgets/listenable.dart';
 
@@ -87,8 +88,15 @@ class _WebProxySettings extends StatelessWidget {
                 final result = await Get.dialog<String>(
                   AlertDialog(
                     title: const Text('反向代理网关地址'),
+                    titlePadding:
+                        const EdgeInsets.fromLTRB(20.0, 18.0, 20.0, 0.0),
+                    contentPadding:
+                        const EdgeInsets.fromLTRB(20.0, 14.0, 20.0, 8.0),
+                    buttonPadding:
+                        const EdgeInsets.symmetric(horizontal: 4.0),
                     content: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 460.0),
+                      constraints: const BoxConstraints(
+                          maxWidth: AppResponsive.dialogContentMaxWidth),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -113,11 +121,11 @@ class _WebProxySettings extends StatelessWidget {
                         },
                         child: const Text('恢复默认'),
                       ),
-                      TextButton(
+                      OutlinedButton(
                         onPressed: () => Get.back<String>(),
                         child: const Text('取消'),
                       ),
-                      TextButton(
+                      ElevatedButton(
                         onPressed: () =>
                             Get.back<String>(result: textController.text),
                         child: const Text('确定'),
