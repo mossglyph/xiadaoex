@@ -61,7 +61,7 @@ class FontPackService {
     int? expectedSize,
     String? expectedSha256,
     this.probeBytes = 512 * 1024,
-    this.slowSpeedBytesPerSecond = 200 * 1024,
+    this.slowSpeedBytesPerSecond = 50 * 1024,
     this.slowWindow = const Duration(seconds: 5),
     this.maxAttempts = 4,
     this.probeTimeout = const Duration(seconds: 10),
@@ -96,13 +96,21 @@ class FontPackService {
     const FontPackState(FontPackStatus.notDownloaded),
   );
 
+  /// 字体是否已注册。应用根部只监听它重建主题，
+  /// 不能监听带进度的 state，否则下载每收到一块数据
+  /// 就重建整个应用，下载会被界面重建拖慢。
+  final ValueNotifier<bool> loadedListenable = ValueNotifier(false);
+
   bool _loaded = false;
 
   /// 字体包字体是否已注册进引擎，主题据此决定字体族。
   bool get isLoaded => _loaded;
 
   @visibleForTesting
-  set debugLoaded(bool value) => _loaded = value;
+  set debugLoaded(bool value) {
+    _loaded = value;
+    loadedListenable.value = value;
+  }
 
   bool get isReady => state.value.status == FontPackStatus.ready;
 
@@ -261,16 +269,20 @@ class FontPackService {
   Future<void> _downloadWithResume(int startMirror) async {
     var mirror = startMirror;
     var attempt = 0;
+    // 已经因为太慢被换掉的源不再换回去，两个源都慢时
+    // 留在当前源下完，来回换只会反复重连和清断点。
+    final slowMirrors = <int>{};
     while (true) {
       attempt++;
       try {
-        // 下一个源不支持 Range 且已下过半时，换源要整包重下，
-        // 不如留在当前源慢慢下完。
         final next = (mirror + 1) % mirrors.length;
         final part = await _store.partLength();
-        final allowSlowSwitch = !(_rangeSupported[next] == false &&
-            expectedSize > 0 &&
-            part > expectedSize ~/ 2);
+        // 下一个源不支持 Range 且已下过半时，换源要整包重下，
+        // 不如留在当前源慢慢下完；下一个源已经慢过也不再换。
+        final allowSlowSwitch = !slowMirrors.contains(next) &&
+            !(_rangeSupported[next] == false &&
+                expectedSize > 0 &&
+                part > expectedSize ~/ 2);
         final done =
             await _downloadFrom(mirror, allowSlowSwitch: allowSlowSwitch);
         if (done) {
@@ -278,7 +290,8 @@ class FontPackService {
           return;
         }
         // 速度过低主动断开，换另一个源续传。
-        mirror = (mirror + 1) % mirrors.length;
+        slowMirrors.add(mirror);
+        mirror = next;
       } catch (e) {
         if (attempt >= maxAttempts) {
           rethrow;
@@ -310,10 +323,9 @@ class FontPackService {
         // 已下超过四分之一且有支持 Range 的源时，换源续传，
         // 不清断点整包重下。
         final other = (mirror + 1) % mirrors.length;
-        if (mirrors.length > 1 &&
-            _rangeSupported[other] == true &&
-            expectedSize > 0 &&
-            offset > expectedSize ~/ 4) {
+        if (mirrors.length > 1 && _rangeSupported[other] == true) {
+          // 有能续传的源就换回去续传，清断点整包重下
+          // 只会让进度归零来回跳。
           return false;
         }
         // 源不支持 Range，整文件重下，进度从 0 重新算。
@@ -337,24 +349,48 @@ class FontPackService {
       var received = offset;
       var windowBytes = 0;
       var windowStart = DateTime.now();
-      await for (final chunk in response.stream.timeout(streamIdleTimeout)) {
-        await _store.appendPart(chunk);
-        received += chunk.length;
-        windowBytes += chunk.length;
-        _reportProgress(received);
-        final elapsed = DateTime.now().difference(windowStart);
-        if (elapsed >= slowWindow) {
-          final speed = windowBytes / (elapsed.inMilliseconds / 1000);
-          if (allowSlowSwitch &&
-              speed < slowSpeedBytesPerSecond &&
-              mirrors.length > 1 &&
-              (expectedSize <= 0 || received < expectedSize)) {
-            return false;
-          }
-          windowBytes = 0;
-          windowStart = DateTime.now();
+      var lastReport = DateTime.fromMillisecondsSinceEpoch(0);
+      // 先攒够一块再落盘，每收到一小块就开文件刷盘
+      // 会把下载速度拖到远低于网络本身。
+      final buffer = BytesBuilder(copy: false);
+      Future<void> flushBuffer() async {
+        if (buffer.isNotEmpty) {
+          await _store.appendPart(buffer.takeBytes());
         }
       }
+
+      try {
+        await for (final chunk in response.stream.timeout(streamIdleTimeout)) {
+          buffer.add(chunk);
+          received += chunk.length;
+          windowBytes += chunk.length;
+          if (buffer.length >= 256 * 1024) {
+            await flushBuffer();
+          }
+          final now = DateTime.now();
+          if (now.difference(lastReport) >=
+              const Duration(milliseconds: 200)) {
+            lastReport = now;
+            _reportProgress(received);
+          }
+          final elapsed = now.difference(windowStart);
+          if (elapsed >= slowWindow) {
+            final speed = windowBytes / (elapsed.inMilliseconds / 1000);
+            if (allowSlowSwitch &&
+                speed < slowSpeedBytesPerSecond &&
+                mirrors.length > 1 &&
+                (expectedSize <= 0 || received < expectedSize)) {
+              await flushBuffer();
+              return false;
+            }
+            windowBytes = 0;
+            windowStart = now;
+          }
+        }
+      } finally {
+        await flushBuffer();
+      }
+      _reportProgress(received);
       if (expectedSize > 0 && received < expectedSize) {
         throw StateError('下载中断：$received/$expectedSize');
       }
@@ -409,6 +445,7 @@ class FontPackService {
       await loader.load();
     }
     _loaded = true;
+    loadedListenable.value = true;
   }
 
   /// 删除字体包。引擎里已注册的字体族本会话内仍在，
@@ -416,6 +453,7 @@ class FontPackService {
   Future<void> delete() async {
     await _store.clearAll();
     _loaded = false;
+    loadedListenable.value = false;
     state.value = const FontPackState(FontPackStatus.notDownloaded);
   }
 

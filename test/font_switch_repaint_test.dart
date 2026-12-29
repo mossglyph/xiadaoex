@@ -12,9 +12,9 @@ class _Root extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) =>
-      ValueListenableBuilder<FontPackState>(
-        valueListenable: FontPackService.instance.state,
-        builder: (context, fontPackState, child) => Obx(() {
+      ValueListenableBuilder<bool>(
+        valueListenable: FontPackService.instance.loadedListenable,
+        builder: (context, fontPackLoaded, child) => Obx(() {
           SettingsService.fontChoiceRx.value;
           return GetMaterialApp(
             theme: AppTheme.theme,
