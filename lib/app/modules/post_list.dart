@@ -14,6 +14,7 @@ import '../data/models/forum.dart';
 import '../data/services/blacklist.dart';
 import '../data/services/draft.dart';
 import '../data/services/emoticon.dart';
+import '../data/services/font_pack.dart';
 import '../data/services/forum.dart';
 import '../data/services/persistent.dart';
 import '../data/services/settings.dart';
@@ -37,6 +38,7 @@ import '../widgets/composer_panel.dart';
 import '../widgets/drawer.dart';
 import '../widgets/edit_post.dart';
 import '../widgets/feed.dart';
+import '../widgets/font_pack_tile.dart';
 import '../widgets/forum.dart';
 import '../widgets/guide.dart';
 import '../widgets/history.dart';
@@ -2841,7 +2843,7 @@ class _PostListViewState extends State<PostListView>
     }
   }
 
-  /// 首次启动选择字体：默认系统字体，可改用内置思源黑体。
+  /// 首次启动选择字体：默认系统字体，可改用内置字体（下载字体包）。
   Future<void> _showFontChoiceDialog() async {
     if (!mounted || !SettingsService.needsFontChoice) {
       return;
@@ -2896,8 +2898,50 @@ class _PostListViewState extends State<PostListView>
       return;
     }
     await SettingsService.to.saveFontChoice(useBuiltinFont);
+    if (useBuiltinFont && mounted) {
+      final ok = await ensureFontPack(context);
+      if (!ok) {
+        showToast('字体包下载失败，可在设置里重试');
+      }
+    }
     AppTheme.updatePostTextStyles();
     Get.forceAppUpdate();
+  }
+
+  /// 老用户已选内置字体但字体包还没下载时，启动提示下载一次。
+  Future<void> _promptFontPackDownload() async {
+    if (!mounted ||
+        SettingsService.needsFontChoice ||
+        !SettingsService.isFixMissingFont ||
+        FontPackService.instance.isReady) {
+      return;
+    }
+    final sizeText = formatFontPackSize(FontPackManifest.sizeBytes);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('下载字体包'),
+        content: Text(sizeText.isEmpty
+            ? '内置字体改为按需下载，下载完成前先用系统字体。'
+            : '内置字体改为按需下载（$sizeText），下载完成前先用系统字体。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('以后再说'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('下载'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      final ok = await ensureFontPack(context);
+      if (!ok) {
+        showToast('字体包下载失败，可在设置里重试');
+      }
+    }
   }
 
   @override
@@ -2911,6 +2955,9 @@ class _PostListViewState extends State<PostListView>
     if (SettingsService.needsFontChoice) {
       WidgetsBinding.instance
           .addPostFrameCallback((_) => _showFontChoiceDialog());
+    } else {
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => _promptFontPackDownload());
     }
     if (SettingsService.isShowGuide) {
       Guide.register(onFinish: _showCase);

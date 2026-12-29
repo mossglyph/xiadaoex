@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../data/services/font_pack.dart';
 import '../data/services/settings.dart';
 import '../utils/extensions.dart';
 import '../utils/responsive.dart';
@@ -67,15 +68,30 @@ abstract class AppTheme {
           ? const Color(0xff848284)
           : Colors.grey;
 
-  static const String defaultFontFamily = 'Source Han Sans SC';
+  /// 字体包下载后注册的正文字体族。
+  static const String defaultFontFamily = 'Noto Sans SC';
 
-  static const List<String> defaultFontFamilyFallback = ['Go Noto CJKCore'];
+  /// 字体包里的颜文字兜底字体族。
+  static const String fontPackFallbackFamily = 'Go Noto CJKCore';
 
-  static String? get fontFamily =>
-      SettingsService.isFixMissingFont ? defaultFontFamily : null;
+  /// 随包内置的生僻符号小字体，永远在回退链末尾，
+  /// 系统字体模式下颜文字也不缺字。
+  static const List<String> bundledFallbackFamilies = [
+    'Noto Sans Canadian Aboriginal',
+    'Noto Sans Thai',
+    'Noto Sans Tagbanwa',
+    'Noto Sans Batak',
+  ];
 
-  static List<String>? get fontFamilyFallback =>
-      SettingsService.isFixMissingFont ? defaultFontFamilyFallback : null;
+  static bool get _useFontPack =>
+      SettingsService.isFixMissingFont && FontPackService.instance.isLoaded;
+
+  static String? get fontFamily => _useFontPack ? defaultFontFamily : null;
+
+  static List<String> get fontFamilyFallback => [
+        if (_useFontPack) fontPackFallbackFamily,
+        ...bundledFallbackFamilies,
+      ];
 
   static TextTheme _buildBaseTextTheme() {
     final base = (Typography.material2018(platform: defaultTargetPlatform).black)
@@ -97,11 +113,12 @@ abstract class AppTheme {
     );
   }
 
-  static final TextTheme textTheme = _buildBaseTextTheme();
+  // 字体包下载完成后字体族会变，主题每次取都重建，不缓存。
+  static TextTheme get textTheme => _buildBaseTextTheme();
 
-  static final TextTheme textThemeLight = textTheme;
+  static TextTheme get textThemeLight => textTheme;
 
-  static final TextTheme textThemeDark =
+  static TextTheme get textThemeDark =>
       textTheme.apply(displayColor: colorDark, bodyColor: colorDark);
 
   static const Curve slideCurve = Curves.easeOutQuart;
@@ -333,7 +350,7 @@ abstract class AppTheme {
         actionsPadding: const EdgeInsets.fromLTRB(16.0, 4.0, 16.0, 14.0),
       );
 
-  static final ThemeData theme = ThemeData(
+  static ThemeData get theme => ThemeData(
     useMaterial3: false,
     brightness: Brightness.light,
     primaryColor: primaryColorLight,
@@ -438,7 +455,7 @@ abstract class AppTheme {
     tabBarTheme: TabBarThemeData(indicatorColor: primaryColorLight),
   );
 
-  static final ThemeData darkTheme = ThemeData(
+  static ThemeData get darkTheme => ThemeData(
     useMaterial3: false,
     brightness: Brightness.dark,
     primaryColor: primaryColorDark,

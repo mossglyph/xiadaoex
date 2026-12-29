@@ -8,6 +8,7 @@ import '../utils/theme.dart';
 import '../utils/toast.dart';
 import '../widgets/desktop_interactions.dart';
 import '../widgets/dialog.dart';
+import '../widgets/font_pack_tile.dart';
 import '../widgets/listenable.dart';
 
 /// 外观模式：白天 / 黑夜 / 跟随系统，只有一项，
@@ -58,7 +59,7 @@ class _AppearanceMode extends StatelessWidget {
   }
 }
 
-/// 字体二选一：系统字体 / 内置字体（思源黑体），
+/// 字体二选一：系统字体 / 内置字体（按需下载字体包），
 /// 与首次启动弹窗同一选项，存储键和取值不变。
 class _FontChoice extends StatelessWidget {
   const _FontChoice();
@@ -81,6 +82,15 @@ class _FontChoice extends StatelessWidget {
           onChanged: (value) async {
             if (value == null) {
               return;
+            }
+            if (value) {
+              // 内置字体是按需下载的字体包，下好才切换，
+              // 失败保持系统字体。
+              final ok = await ensureFontPack(context);
+              if (!ok) {
+                showToast('字体包下载失败');
+                return;
+              }
             }
             await settings.saveFontChoice(value);
             AppTheme.updatePostTextStyles();
@@ -557,6 +567,7 @@ class BasicUISettingsView extends StatelessWidget {
             children: [
               const _AppearanceMode(),
               const _FontChoice(),
+              const FontPackTile(),
               const Divider(height: 10.0, thickness: 1.0),
               const _WideLayoutSettings(),
               const Divider(height: 10.0, thickness: 1.0),

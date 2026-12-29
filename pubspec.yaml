@@ -109,19 +109,24 @@ flutter:
       fonts:
         - asset: assets/fonts/FullWidthSpaceIcon.ttf
 
-    # Official Adobe Source Han Sans SC (思源黑体, full Pan-CJK)
-    - family: 'Source Han Sans SC'
-      fonts:
-        - asset: assets/fonts/SourceHanSansSC-Regular.otf
-          weight: 400
-        - asset: assets/fonts/SourceHanSansSC-Bold.otf
-          weight: 700
+    # 内置字体改为按需下载字体包（Noto Sans SC 可变字体 + Go Noto CJKCore），
+    # 不再随包分发，见 lib/app/data/services/font_pack.dart。
 
-    # Fallback font for rare Kaomoji / 颜文字 glyphs
-    # From https://github.com/satbyy/go-noto-universal (with hangul removed)
-    - family: 'Go Noto CJKCore'
+    # 颜文字生僻符号兜底小字体，永远挂在回退链末尾，
+    # 系统字体模式下也生效。来源 google/fonts 仓库，OFL 许可证
+    # 在 assets/fonts/licenses/ 下。
+    - family: 'Noto Sans Canadian Aboriginal'
       fonts:
-        - asset: assets/fonts/GoNotoCJKCore.ttf
+        - asset: assets/fonts/NotoSansCanadianAboriginal.ttf
+    - family: 'Noto Sans Thai'
+      fonts:
+        - asset: assets/fonts/NotoSansThai.ttf
+    - family: 'Noto Sans Tagbanwa'
+      fonts:
+        - asset: assets/fonts/NotoSansTagbanwa-Regular.ttf
+    - family: 'Noto Sans Batak'
+      fonts:
+        - asset: assets/fonts/NotoSansBatak-Regular.ttf
 
 flutter_launcher_icons:
   image_path_android: assets/icons/icon.png

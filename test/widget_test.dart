@@ -471,18 +471,17 @@ void main() {
     });
   });
 
-  group('Built-in default CJK font (Source Han Sans SC)', () {
-    test('uses Source Han Sans SC with Go Noto CJKCore fallback by default',
-        () {
+  group('内置字体按需下载字体包', () {
+    test('字体包未下载时用系统字体，小字体回退链始终生效', () {
       expect(SettingsService.isFixMissingFont, isTrue);
-      expect(AppTheme.fontFamily, 'Source Han Sans SC');
-      expect(AppTheme.fontFamilyFallback, contains('Go Noto CJKCore'));
-      expect(AppTheme.theme.textTheme.bodyMedium?.fontFamily,
-          'Source Han Sans SC');
-      expect(AppTheme.darkTheme.textTheme.bodyMedium?.fontFamily,
-          'Source Han Sans SC');
+      // 字体包未下载注册前不引用下载字体族，先用系统字体。
+      expect(AppTheme.fontFamily, isNull);
+      expect(AppTheme.fontFamilyFallback,
+          containsAll(AppTheme.bundledFallbackFamilies));
       expect(AppTheme.theme.textTheme.bodyMedium?.fontFamilyFallback,
-          contains('Go Noto CJKCore'));
+          containsAll(AppTheme.bundledFallbackFamilies));
+      expect(AppTheme.darkTheme.textTheme.bodyMedium?.fontFamilyFallback,
+          containsAll(AppTheme.bundledFallbackFamilies));
     });
   });
 
