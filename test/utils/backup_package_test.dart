@@ -3,7 +3,30 @@ import 'dart:convert';
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nmbxd/app/data/services/settings.dart';
-import 'package:nmbxd/app/utils/backup_package.dart';
+import 'package:nmbxd/app/utils/backup.dart';
+
+class _FakeBackupData extends BackupData {
+  @override
+  final String itemId;
+
+  final Map<String, dynamic> data;
+
+  _FakeBackupData(this.itemId, this.data);
+
+  @override
+  String get title => itemId;
+
+  @override
+  List<String> get encodings => const [BackupEncoding.json];
+
+  @override
+  Future<Map<String, dynamic>> jsonData() async => data;
+
+  @override
+  Future<void> backup(String dir) async {
+    progress = 1.0;
+  }
+}
 
 void main() {
   group('manifest 往返', () {
@@ -125,60 +148,80 @@ void main() {
   });
 
   group('设置校验', () {
-    test('缺键不产生值', () {
-      final result = validateSettings({'showImage': false});
-      expect(result.accepted, {'showImage': false});
-      expect(result.skipped, 0);
-      expect(result.unknown, 0);
-    });
+    test('设置校验按表逐项核对接受、跳过与未知计数', () {
+      final cases =
+          <
+            ({
+              String name,
+              Map<String, dynamic> input,
+              Map<String, dynamic> accepted,
+              int skipped,
+              int unknown,
+            })
+          >[
+            (
+              name: '缺键不产生值',
+              input: {'showImage': false},
+              accepted: {'showImage': false},
+              skipped: 0,
+              unknown: 0,
+            ),
+            (
+              name: '未知键与 isDarkMode 按未知忽略',
+              input: {'isDarkMode': true, 'noSuchKey': 1, 'showImage': true},
+              accepted: {'showImage': true},
+              skipped: 0,
+              unknown: 2,
+            ),
+            (
+              name: '类型错误与超范围跳过',
+              input: {
+                'showImage': 'yes',
+                'connectionTimeout': 0,
+                'splitPaneRatio': 0.9,
+                'cacheImageCount': 100,
+              },
+              accepted: {'cacheImageCount': 100},
+              skipped: 3,
+              unknown: 0,
+            ),
+            (
+              name: '枚举不认识时跳过',
+              input: {'themeMode': 'sepia'},
+              accepted: {},
+              skipped: 1,
+              unknown: 0,
+            ),
+            (
+              name: '枚举认识时接受',
+              input: {'themeMode': 'dark'},
+              accepted: {'themeMode': 'dark'},
+              skipped: 0,
+              unknown: 0,
+            ),
+          ];
+      for (final c in cases) {
+        final result = validateSettings(c.input);
+        expect(result.accepted, c.accepted, reason: c.name);
+        expect(result.skipped, c.skipped, reason: c.name);
+        expect(result.unknown, c.unknown, reason: c.name);
+      }
 
-    test('未知键与 isDarkMode 按未知忽略', () {
-      final result = validateSettings({
-        'isDarkMode': true,
-        'noSuchKey': 1,
-        'showImage': true,
-      });
-      expect(result.accepted, {'showImage': true});
-      expect(result.unknown, 2);
-      expect(result.skipped, 0);
-    });
-
-    test('类型错误与超范围跳过', () {
-      final result = validateSettings({
-        'showImage': 'yes',
-        'connectionTimeout': 0,
-        'splitPaneRatio': 0.9,
-        'cacheImageCount': 100,
-      });
-      expect(result.accepted, {'cacheImageCount': 100});
-      expect(result.skipped, 3);
-    });
-
-    test('整数与小数安全转换', () {
-      final result = validateSettings({
+      // 整数与小数安全转换，类型也要对。
+      final converted = validateSettings({
         'connectionTimeout': 20.0,
         'postContentFontSize': 15,
         'cacheImageCount': 1.5,
       });
-      expect(result.accepted['connectionTimeout'], 20);
-      expect(result.accepted['connectionTimeout'], isA<int>());
-      expect(result.accepted['postContentFontSize'], 15.0);
-      expect(result.accepted['postContentFontSize'], isA<double>());
-      expect(result.accepted.containsKey('cacheImageCount'), isFalse);
-      expect(result.skipped, 1);
-    });
+      expect(converted.accepted['connectionTimeout'], 20);
+      expect(converted.accepted['connectionTimeout'], isA<int>());
+      expect(converted.accepted['postContentFontSize'], 15.0);
+      expect(converted.accepted['postContentFontSize'], isA<double>());
+      expect(converted.accepted.containsKey('cacheImageCount'), isFalse);
+      expect(converted.skipped, 1);
 
-    test('枚举不认识时跳过，认识时接受', () {
-      final result = validateSettings({'themeMode': 'sepia'});
-      expect(result.accepted, isEmpty);
-      expect(result.skipped, 1);
-      expect(validateSettings({'themeMode': 'dark'}).accepted, {
-        'themeMode': 'dark',
-      });
-    });
-
-    test('feedId 与 initialForum 可校验', () {
-      final result = validateSettings({
+      // feedId 与 initialForum 可校验。
+      final forum = validateSettings({
         'feedId': 'abc',
         'initialForum': {
           'id': 1,
@@ -187,15 +230,17 @@ void main() {
           'isTimeline': true,
         },
       });
-      expect(result.accepted['feedId'], 'abc');
-      expect((result.accepted['initialForum'] as Map)['name'], '综合线');
-      expect(result.skipped, 0);
+      expect(forum.accepted['feedId'], 'abc');
+      expect((forum.accepted['initialForum'] as Map)['name'], '综合线');
+      expect(forum.skipped, 0);
     });
 
     test('字重按应用内档位刻度导出再预检不跳过', () {
-      for (var weight = SettingsService.minFontWeight;
-          weight <= SettingsService.maxFontWeight;
-          weight++) {
+      for (
+        var weight = SettingsService.minFontWeight;
+        weight <= SettingsService.maxFontWeight;
+        weight++
+      ) {
         final exported = filteredSettingsValues({
           'postHeaderFontWeight': weight,
           'postContentFontWeight': weight,
@@ -204,10 +249,12 @@ void main() {
         expect(result.accepted, exported);
         expect(result.skipped, 0);
       }
-      final defaults = validateSettings(filteredSettingsValues({
-        'postHeaderFontWeight': SettingsService.defaultFontWeight,
-        'postContentFontWeight': SettingsService.defaultFontWeight,
-      }));
+      final defaults = validateSettings(
+        filteredSettingsValues({
+          'postHeaderFontWeight': SettingsService.defaultFontWeight,
+          'postContentFontWeight': SettingsService.defaultFontWeight,
+        }),
+      );
       expect(defaults.skipped, 0);
     });
 
@@ -245,5 +292,73 @@ void main() {
     expect(state, {'a': 'new-a', 'b': 'old-b', 'c': 'new-c'});
     expect(outcomes.map((e) => e.isSuccess), [true, false, true]);
     expect(outcomes[1].failureReason, contains('写入失败'));
+  });
+
+  group('统一 zip 导出', () {
+    test('清单列明父项与子项，子项指向父项 JSON', () {
+      final items = backupManifestItems([
+        _FakeBackupData(BackupItemId.settings, const {}),
+        _FakeBackupData(BackupItemId.blacklist, const {}),
+        _FakeBackupData(BackupItemId.history, const {}),
+        _FakeBackupData(BackupItemId.draft, const {}),
+      ]);
+
+      expect(items.map((e) => e.id), [
+        BackupItemId.settings,
+        BackupItemId.feedId,
+        BackupItemId.blacklist,
+        BackupItemId.forumBlacklist,
+        BackupItemId.postBlacklist,
+        BackupItemId.userBlacklist,
+        BackupItemId.history,
+        BackupItemId.browseHistory,
+        BackupItemId.postHistory,
+        BackupItemId.replyHistory,
+        BackupItemId.tags,
+        BackupItemId.references,
+        BackupItemId.draft,
+      ]);
+      final feedId = items.firstWhere((e) => e.id == BackupItemId.feedId);
+      expect(feedId.files[BackupEncoding.json], 'settings.json');
+      final tags = items.firstWhere((e) => e.id == BackupItemId.tags);
+      expect(tags.files[BackupEncoding.json], 'history.json');
+    });
+
+    test('勾选的项写 JSON 条目并附 manifest，未勾选的不进包', () async {
+      final bytes = await encodeJsonBackupPackage([
+        _FakeBackupData(BackupItemId.settings, {'feedId': 'abc'}),
+        _FakeBackupData(BackupItemId.history, {
+          BackupItemId.tags: {'tags': [], 'taggedPosts': []},
+        }),
+      ], (_) {});
+
+      final pkg = decodeBackupPackage(bytes);
+      expect(pkg.isLegacy, isFalse);
+      expect(pkg.entries.keys, contains(backupManifestEntryName));
+      expect(pkg.entries.keys, contains('settings.json'));
+      expect(pkg.entries.keys, contains('history.json'));
+      expect(pkg.hasItem(BackupItemId.draft), isFalse);
+      expect(pkg.hasItem(BackupItemId.feedId), isTrue);
+      expect(pkg.hasItem(BackupItemId.tags), isTrue);
+      expect(pkg.jsonEntry(BackupItemId.settings), {'feedId': 'abc'});
+      final section = backupJsonSection(
+        pkg,
+        itemId: BackupItemId.tags,
+        parentItemId: BackupItemId.history,
+        sectionKey: BackupItemId.tags,
+      );
+      expect(section.present, isTrue);
+      expect(section.corrupt, isFalse);
+    });
+
+    test('子项父项查找', () {
+      expect(backupParentItemId(BackupItemId.feedId), BackupItemId.settings);
+      expect(
+        backupParentItemId(BackupItemId.userBlacklist),
+        BackupItemId.blacklist,
+      );
+      expect(backupParentItemId(BackupItemId.references), BackupItemId.history);
+      expect(backupParentItemId(BackupItemId.draft), isNull);
+    });
   });
 }

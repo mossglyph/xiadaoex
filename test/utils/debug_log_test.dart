@@ -35,7 +35,10 @@ void main() {
   test('没选日志文件夹时打开开关必须先选文件夹', () {
     bool needsFolder(bool turningOn, bool isWeb, String? folderPath) =>
         SettingsService.debugLogNeedsFolder(
-            turningOn: turningOn, isWeb: isWeb, folderPath: folderPath);
+          turningOn: turningOn,
+          isWeb: isWeb,
+          folderPath: folderPath,
+        );
 
     // 没选文件夹打开开关：先弹选文件夹，取消或失败开关保持关闭。
     expect(needsFolder(true, false, null), isTrue);
@@ -74,8 +77,9 @@ void main() {
   });
 
   test('提前选好日志文件夹后日志写到那里，旧日志带过去', () async {
-    final folder =
-        await Directory.systemTemp.createTemp('xiadaoex_debug_log_folder_');
+    final folder = await Directory.systemTemp.createTemp(
+      'xiadaoex_debug_log_folder_',
+    );
     addTearDown(() async {
       if (await folder.exists()) {
         await folder.delete(recursive: true);
