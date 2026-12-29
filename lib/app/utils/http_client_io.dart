@@ -8,6 +8,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:xdnmb_api/xdnmb_api.dart';
 
 import '../data/services/settings.dart';
+import 'system_proxy_io.dart';
 
 /// 添加 Let’s Encrypt 的证书
 Future<void> addPlatformCerts() async {
@@ -34,7 +35,7 @@ class XdnmbHttpClient extends IOClient {
       _rawHttpClientInstance ??= HttpClient()
         ..connectionTimeout = SettingsService.connectionTimeoutSecond
         ..idleTimeout = idleTimeout
-        ..findProxy = HttpClient.findProxyFromEnvironment
+        ..findProxy = systemFindProxy
         ..userAgent = userAgent
         ..connectionFactory = (url, proxyHost, proxyPort) {
           late final Future<ConnectionTask<Socket>> connection;

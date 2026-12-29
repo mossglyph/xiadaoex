@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
+import '../../utils/system_proxy.dart';
 import 'font_pack_store.dart';
 
 /// 字体包清单。两个镜像放同一份字节，换源续传才成立。
@@ -66,7 +67,7 @@ class FontPackService {
     this.maxAttempts = 4,
     this.probeTimeout = const Duration(seconds: 10),
     this.streamIdleTimeout = const Duration(seconds: 20),
-  }) : _clientFactory = clientFactory ?? http.Client.new,
+  }) : _clientFactory = clientFactory ?? createSystemProxyClient,
        _store = store ?? createFontPackStore(),
        mirrors = mirrors ?? FontPackManifest.mirrors,
        expectedSize = expectedSize ?? FontPackManifest.sizeBytes,
