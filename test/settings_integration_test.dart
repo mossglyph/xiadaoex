@@ -5,11 +5,58 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:hive_ce/hive.dart';
+import 'package:nmbxd/app/data/services/forum.dart';
 import 'package:nmbxd/app/data/services/settings.dart';
+import 'package:nmbxd/app/data/services/time.dart';
+import 'package:nmbxd/app/data/services/user.dart';
 import 'package:nmbxd/app/modules/basic_ui_settings.dart';
+import 'package:nmbxd/app/modules/post_settings.dart';
 import 'package:nmbxd/app/modules/settings.dart';
+import 'package:nmbxd/app/utils/theme.dart';
+import 'package:nmbxd/app/widgets/listenable.dart';
 
 class _FakeBox implements Box {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeUserService extends GetxService implements UserService {
+  @override
+  final Notifier cookieNotifier = Notifier();
+
+  @override
+  Color? getCookieColor(String name) => null;
+
+  @override
+  String? getCookieNote(String name) => null;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeForumListService extends GetxService implements ForumListService {
+  @override
+  final Notifier updateForumNameNotifier = Notifier();
+
+  @override
+  String? forumName(int forumId,
+          {bool isTimeline = false, bool isDisplay = true}) =>
+      '综合版1';
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakeTimeService extends GetxService implements TimeService {
+  @override
+  DateTime get now => DateTime.now();
+
+  @override
+  String relativeTime(DateTime time) => '1天前';
+
+  @override
+  void updateTime() {}
+
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
@@ -20,6 +67,102 @@ class _FakeSettingsService extends GetxService implements SettingsService {
   AppThemeModeSetting? writtenThemeMode;
   bool? writtenFontChoice;
   bool _fixMissingFont = true;
+
+  double _postHeaderFontSize = 15.0;
+  int _postHeaderFontWeight = 5;
+  double _postHeaderLineHeight = 1.3;
+  double _postHeaderLetterSpacing = 0.5;
+  double _postContentFontSize = 17.0;
+  int _postContentFontWeight = 6;
+  double _postContentLineHeight = 1.5;
+  double _postContentLetterSpacing = 0.75;
+
+  /// 串字体八项被写入的次数，用来断言改动当场就落盘。
+  int postFontWriteCount = 0;
+
+  void resetPostFontValues() {
+    _postHeaderFontSize = 15.0;
+    _postHeaderFontWeight = 5;
+    _postHeaderLineHeight = 1.3;
+    _postHeaderLetterSpacing = 0.5;
+    _postContentFontSize = 17.0;
+    _postContentFontWeight = 6;
+    _postContentLineHeight = 1.5;
+    _postContentLetterSpacing = 0.75;
+    postFontWriteCount = 0;
+  }
+
+  @override
+  double get postHeaderFontSize => _postHeaderFontSize;
+
+  @override
+  set postHeaderFontSize(double value) {
+    _postHeaderFontSize = value;
+    postFontWriteCount++;
+  }
+
+  @override
+  int get postHeaderFontWeight => _postHeaderFontWeight;
+
+  @override
+  set postHeaderFontWeight(int value) {
+    _postHeaderFontWeight = value;
+    postFontWriteCount++;
+  }
+
+  @override
+  double get postHeaderLineHeight => _postHeaderLineHeight;
+
+  @override
+  set postHeaderLineHeight(double value) {
+    _postHeaderLineHeight = value;
+    postFontWriteCount++;
+  }
+
+  @override
+  double get postHeaderLetterSpacing => _postHeaderLetterSpacing;
+
+  @override
+  set postHeaderLetterSpacing(double value) {
+    _postHeaderLetterSpacing = value;
+    postFontWriteCount++;
+  }
+
+  @override
+  double get postContentFontSize => _postContentFontSize;
+
+  @override
+  set postContentFontSize(double value) {
+    _postContentFontSize = value;
+    postFontWriteCount++;
+  }
+
+  @override
+  int get postContentFontWeight => _postContentFontWeight;
+
+  @override
+  set postContentFontWeight(int value) {
+    _postContentFontWeight = value;
+    postFontWriteCount++;
+  }
+
+  @override
+  double get postContentLineHeight => _postContentLineHeight;
+
+  @override
+  set postContentLineHeight(double value) {
+    _postContentLineHeight = value;
+    postFontWriteCount++;
+  }
+
+  @override
+  double get postContentLetterSpacing => _postContentLetterSpacing;
+
+  @override
+  set postContentLetterSpacing(double value) {
+    _postContentLetterSpacing = value;
+    postFontWriteCount++;
+  }
 
   final ValueNotifier<Box> _boxNotifier = ValueNotifier<Box>(_FakeBox());
 
@@ -46,11 +189,21 @@ class _FakeSettingsService extends GetxService implements SettingsService {
 
   @override
   TextStyle postHeaderTextStyle([TextStyle? textStyle]) =>
-      const TextStyle(fontSize: 14.0);
+      textStyle ??
+      TextStyle(
+        fontSize: _postHeaderFontSize,
+        height: _postHeaderLineHeight,
+        letterSpacing: _postHeaderLetterSpacing,
+      );
 
   @override
   TextStyle postContentTextStyle([TextStyle? textStyle]) =>
-      const TextStyle(fontSize: 16.0);
+      textStyle ??
+      TextStyle(
+        fontSize: _postContentFontSize,
+        height: _postContentLineHeight,
+        letterSpacing: _postContentLetterSpacing,
+      );
 
   @override
   ValueListenable<Box> get wideLayoutListenable => _listenable;
@@ -138,6 +291,15 @@ class _FakeSettingsService extends GetxService implements SettingsService {
   bool get showRelativeTime => true;
 
   @override
+  ValueListenable<Box> get showImageListenable => _listenable;
+
+  @override
+  bool get showImage => false;
+
+  @override
+  int get cacheImageCount => 200;
+
+  @override
   bool get useHtmlFeed => false;
 
   @override
@@ -160,10 +322,22 @@ void main() {
   setUp(() {
     fake = _FakeSettingsService();
     Get.put<SettingsService>(fake);
+    if (!Get.isRegistered<UserService>()) {
+      Get.put<UserService>(_FakeUserService());
+    }
+    if (!Get.isRegistered<TimeService>()) {
+      Get.put<TimeService>(_FakeTimeService());
+    }
+    if (!Get.isRegistered<ForumListService>()) {
+      Get.put<ForumListService>(_FakeForumListService());
+    }
     SettingsService.themeModeRx.value = AppThemeModeSetting.light;
   });
 
   tearDown(() async {
+    if (Get.isRegistered<PostFontSettingsController>()) {
+      await Get.delete<PostFontSettingsController>(force: true);
+    }
     await Get.delete<SettingsService>(force: true);
   });
 
@@ -240,5 +414,133 @@ void main() {
     expect(source.contains('恢复默认数值'), isTrue);
     expect(source.contains('串首字体大小'), isTrue);
     expect(source.contains('串内容字体大小'), isTrue);
+    expect(source.contains('Icons.check'), isFalse);
+  });
+
+  // SettingsService.to 是静态缓存，页面实际读写的就是它，
+  // 断言也对着它，重置后再进入页面。
+  _FakeSettingsService effectiveFake() {
+    final service = SettingsService.to as _FakeSettingsService;
+    service.resetPostFontValues();
+    return service;
+  }
+
+  Future<void> settleForceUpdate(WidgetTester tester) async {
+    // 保存会调用 Get.forceAppUpdate 全应用刷新，
+    // 不能用 pumpAndSettle 等它，用真实异步等刷新完成。
+    await tester.runAsync(() async {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    });
+    await tester.pump();
+  }
+
+  testWidgets('串字体设置没有对勾，改动直接保存应用，返回不回滚', (tester) async {
+    final service = effectiveFake();
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.physicalSize = const Size(500, 1600);
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    Get.put(PostFontSettingsController());
+    await tester.pumpWidget(
+      GetMaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () =>
+                    Get.to<void>(() => const PostFontSettingsView()),
+                child: const Text('打开'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.text('打开'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('串字体设置'), findsOneWidget);
+    expect(find.byIcon(Icons.check), findsNothing);
+    expect(service.postHeaderFontSize, 15.0);
+    expect(service.postFontWriteCount, 0);
+
+    // 点串首字号滑杆右侧，不点任何确认就应保存并应用。
+    final slider = find.byType(Slider).first;
+    await tester.tapAt(tester.getCenter(slider) + const Offset(90, 0));
+    await settleForceUpdate(tester);
+    expect(service.postHeaderFontSize, greaterThan(15.0));
+    expect(service.postFontWriteCount, greaterThan(0));
+    expect(AppTheme.postHeaderTextStyle.fontSize, service.postHeaderFontSize);
+
+    // 行高对话框改完点对话框自己的确定，同样直接保存。
+    await tester.scrollUntilVisible(find.text('串首行高倍数'), 100.0,
+        scrollable: find.byType(Scrollable).last);
+    await tester.pump();
+    await tester.tap(find.text('串首行高倍数'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), '1.6');
+    await tester.tap(find.text('确定'));
+    await settleForceUpdate(tester);
+    expect(service.postHeaderLineHeight, 1.6);
+    expect(AppTheme.postHeaderTextStyle.height, 1.6);
+
+    // 恢复默认也直接保存应用。
+    await tester.scrollUntilVisible(find.text('恢复默认数值'), -100.0,
+        scrollable: find.byType(Scrollable).last);
+    await tester.pump();
+    await tester.tap(find.text('恢复默认数值'));
+    await settleForceUpdate(tester);
+    expect(service.postHeaderFontSize,
+        SettingsService.defaultPostHeaderFontSize);
+    expect(service.postHeaderFontWeight, SettingsService.defaultFontWeight);
+    expect(service.postHeaderLineHeight, SettingsService.defaultLineHeight);
+    expect(service.postHeaderLetterSpacing,
+        SettingsService.defaultLetterSpacing);
+    expect(service.postContentFontSize,
+        SettingsService.defaultPostContentFontSize);
+    expect(service.postContentFontWeight, SettingsService.defaultFontWeight);
+    expect(service.postContentLineHeight,
+        SettingsService.defaultPostContentLineHeight);
+    expect(service.postContentLetterSpacing,
+        SettingsService.defaultLetterSpacing);
+    expect(AppTheme.postContentTextStyle.fontSize,
+        SettingsService.defaultPostContentFontSize);
+
+    // 再改一次后直接返回，数据不回滚。
+    final sliderAgain = find.byType(Slider).first;
+    await tester.tapAt(tester.getCenter(sliderAgain) + const Offset(90, 0));
+    await settleForceUpdate(tester);
+    final changed = service.postHeaderFontSize;
+    expect(changed,
+        greaterThan(SettingsService.defaultPostHeaderFontSize));
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(find.text('串字体设置'), findsNothing);
+    expect(service.postHeaderFontSize, changed);
+  });
+
+  testWidgets('宽屏嵌入的串字体设置同样没有对勾，改动直接保存', (tester) async {
+    final service = effectiveFake();
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.physicalSize = const Size(900, 1400);
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    Get.put(PostFontSettingsController());
+    await tester.pumpWidget(
+      const GetMaterialApp(home: PostFontSettingsView(embedded: true)),
+    );
+    await tester.pump();
+
+    expect(find.byIcon(Icons.check), findsNothing);
+    final slider = find.byType(Slider).first;
+    await tester.tapAt(tester.getCenter(slider) + const Offset(90, 0));
+    await settleForceUpdate(tester);
+    expect(service.postHeaderFontSize, greaterThan(15.0));
+    expect(service.postFontWriteCount, greaterThan(0));
   });
 }

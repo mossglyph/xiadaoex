@@ -207,7 +207,7 @@ class _SettingsGroup {
 
 void _preparePostFontSettings() {
   // 串字体设置走路由时由 Binding 注入控制器；从设置页进入时手动注入，
-  // 每次进入都重新读取当前设置，避免残留上次未确认的调整。
+  // 每次进入都重新读取当前设置，改动在设置页内已经直接保存。
   if (Get.isRegistered<PostFontSettingsController>()) {
     Get.delete<PostFontSettingsController>();
   }
