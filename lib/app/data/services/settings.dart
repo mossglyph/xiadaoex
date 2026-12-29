@@ -417,16 +417,39 @@ class SettingsService extends GetxService with WidgetsBindingObserver {
   set showGuide(bool showGuide) =>
       _settingsBox.put(Settings.showGuide, showGuide);
 
-  /// 调试日志开关，默认关闭，打开后日志写入应用支持目录 logs/debug.log。
+  /// 打开调试日志前是否必须先选日志文件夹。没选文件夹时不写
+  /// 应用内部目录，设置页先弹选文件夹，选好确认能写才打开开关；
+  /// 网页版没有本地文件系统，不受这个限制。
+  static bool debugLogNeedsFolder({
+    required bool turningOn,
+    required bool isWeb,
+    required String? folderPath,
+  }) =>
+      turningOn && !isWeb && folderPath == null;
+
+  /// 调试日志开关，默认关闭，打开后日志写入选好的日志文件夹。
   bool get debugLogEnabled =>
       _settingsBox.get(Settings.debugLogEnabled, defaultValue: false);
 
   set debugLogEnabled(bool value) {
+    if (debugLogNeedsFolder(
+        turningOn: value, isWeb: kIsWeb, folderPath: debugLogFolderPath)) {
+      return;
+    }
     _settingsBox.put(Settings.debugLogEnabled, value);
     DebugLog.enabled = value;
     if (value) {
       DebugLog.log('调试日志已打开');
     }
+  }
+
+  /// 用户提前选好的日志文件夹，没选时调试日志不能打开。
+  String? get debugLogFolderPath =>
+      _settingsBox.get(Settings.debugLogFolderPath, defaultValue: null);
+
+  set debugLogFolderPath(String? directory) {
+    _settingsBox.put(Settings.debugLogFolderPath, directory);
+    DebugLog.folderPath = directory;
   }
 
   bool get showDrawerAndEndDrawerGuide => _settingsBox
@@ -1185,8 +1208,8 @@ class SettingsService extends GetxService with WidgetsBindingObserver {
     fixMissingFontListenable =
         _settingsBox.listenable(keys: [Settings.fixMissingFont]);
     showGuideListenable = _settingsBox.listenable(keys: [Settings.showGuide]);
-    debugLogListenable =
-        _settingsBox.listenable(keys: [Settings.debugLogEnabled]);
+    debugLogListenable = _settingsBox.listenable(
+        keys: [Settings.debugLogEnabled, Settings.debugLogFolderPath]);
     endDrawerSettingListenable =
         _settingsBox.listenable(keys: [Settings.endDrawerContent]);
     autoHideAppBarListenable =
@@ -1234,6 +1257,15 @@ class SettingsService extends GetxService with WidgetsBindingObserver {
     _waterfallMaxCardWidth = waterfallMaxCardWidth.obs;
     _waterfallMaxLines = waterfallMaxLines.obs;
     _enableDesktopHover = enableDesktopHover.obs;
+    DebugLog.folderPath = debugLogFolderPath;
+    // 旧版本没选文件夹也能开日志，升级后把这种开关关掉，
+    // 下次打开时先选文件夹，不再往应用内部目录写。
+    if (debugLogNeedsFolder(
+        turningOn: debugLogEnabled,
+        isWeb: kIsWeb,
+        folderPath: debugLogFolderPath)) {
+      _settingsBox.put(Settings.debugLogEnabled, false);
+    }
     DebugLog.enabled = debugLogEnabled;
     shouldShowGuide = kIsWeb ? false : showGuide;
     isShowGuide = shouldShowGuide;
