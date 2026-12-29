@@ -645,9 +645,9 @@ const List<SettingSpec> settingSpecs = [
   SettingSpec(
     'postHeaderFontWeight',
     SettingValueType.integer,
-    defaultValue: 400,
-    min: 100,
-    max: 900,
+    defaultValue: 4,
+    min: 1,
+    max: 9,
   ),
   SettingSpec(
     'postHeaderLineHeight',
@@ -674,9 +674,9 @@ const List<SettingSpec> settingSpecs = [
   SettingSpec(
     'postContentFontWeight',
     SettingValueType.integer,
-    defaultValue: 400,
-    min: 100,
-    max: 900,
+    defaultValue: 4,
+    min: 1,
+    max: 9,
   ),
   SettingSpec(
     'postContentLineHeight',

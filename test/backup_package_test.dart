@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nmbxd/app/data/services/settings.dart';
 import 'package:nmbxd/app/utils/backup_package.dart';
 
 void main() {
@@ -189,6 +190,36 @@ void main() {
       expect(result.accepted['feedId'], 'abc');
       expect((result.accepted['initialForum'] as Map)['name'], '综合线');
       expect(result.skipped, 0);
+    });
+
+    test('字重按应用内档位刻度导出再预检不跳过', () {
+      for (var weight = SettingsService.minFontWeight;
+          weight <= SettingsService.maxFontWeight;
+          weight++) {
+        final exported = filteredSettingsValues({
+          'postHeaderFontWeight': weight,
+          'postContentFontWeight': weight,
+        });
+        final result = validateSettings(exported);
+        expect(result.accepted, exported);
+        expect(result.skipped, 0);
+      }
+      final defaults = validateSettings(filteredSettingsValues({
+        'postHeaderFontWeight': SettingsService.defaultFontWeight,
+        'postContentFontWeight': SettingsService.defaultFontWeight,
+      }));
+      expect(defaults.skipped, 0);
+    });
+
+    test('键表默认值全部能通过自身校验', () {
+      final input = <String, dynamic>{
+        for (final spec in settingSpecs)
+          if (spec.defaultValue != null) spec.key: spec.defaultValue,
+      };
+      final result = validateSettings(input);
+      expect(result.skipped, 0);
+      expect(result.unknown, 0);
+      expect(result.accepted.length, input.length);
     });
   });
 
