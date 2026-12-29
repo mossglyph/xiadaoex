@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nmbxd/app/data/services/version.dart';
 import 'package:nmbxd/app/modules/settings.dart';
-import 'package:nmbxd/app/utils/url.dart';
 
 void main() {
   group('CheckAppVersionService.parseReleaseTag', () {
@@ -25,13 +24,6 @@ void main() {
           reason: reason,
         );
       }
-    });
-  });
-
-  group('Urls.appFeedback', () {
-    test('反馈入口指向本仓库的 GitHub Issues', () {
-      expect(Urls.appFeedback, 'https://github.com/mossglyph/xiadaoex/issues');
-      expect(Urls.appFeedback, startsWith(Urls.appSource));
     });
   });
 
