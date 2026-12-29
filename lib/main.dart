@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:get/get.dart';
 
+import 'app/data/services/font_pack.dart';
 import 'app/data/services/persistent.dart';
 import 'app/data/services/services.dart';
 import 'app/data/services/settings.dart';
@@ -35,6 +36,8 @@ void main() async {
   }
   await SettingsService.getSettings();
   await PersistentDataService.getData();
+  // 字体包已下载时启动即注册字体族，首帧就是内置字体。
+  await FontPackService.instance.init();
 
   runApp(const _XdnmbApp());
 }
