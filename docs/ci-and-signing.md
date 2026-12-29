@@ -71,6 +71,18 @@ keytool -genkeypair -v -keystore release.jks -keyalg RSA -keysize 2048 `
 （该文件和 `*.jks` 都已被 `.gitignore` 忽略）。没有 `key.properties` 时
 release 构建自动退回 debug 签名，保证 CI 能出包。
 
+本地只打单个架构时，先设置环境变量
+`ORG_GRADLE_PROJECT_xiadaoAbiFilters=arm64-v8a`，打出的安装包就只带
+该架构的原生库，不会再混入其他架构的插件库。这一项只在本次打包
+生效，CI 不设置，拆分包和应用包仍保持全部架构。本地单架构包用
+`--target-platform` 指定架构，不要用 `--split-per-abi`，拆分方式会
+改写实际 versionCode。
+
+```powershell
+$env:ORG_GRADLE_PROJECT_xiadaoAbiFilters = 'arm64-v8a'
+flutter build apk --release --target-platform android-arm64 --build-name=0.0.1 --build-number=<构建号>
+```
+
 ### Windows
 
 | Secret | 内容 |
