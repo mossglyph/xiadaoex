@@ -23,6 +23,17 @@ if (flutterVersionName == null) {
     flutterVersionName = "1.0"
 }
 
+// 本地打包时可以通过环境变量 ORG_GRADLE_PROJECT_xiadaoAbiFilters
+// 限定打入安装包的原生库架构，多个架构之间用逗号分隔。
+// CI 不设置这一项，拆分包和应用包保持全部架构不变。
+// Gradle 守护进程复用时环境变量不会自动转成项目属性，所以这里直接读环境变量兜底。
+def localAbiFilters = project.findProperty("xiadaoAbiFilters")
+        ?: System.getenv("ORG_GRADLE_PROJECT_xiadaoAbiFilters")
+if (localAbiFilters) {
+    // Flutter 插件默认会清掉 abiFilters 并写回全部架构，本地限定架构时先关掉这一行为。
+    project.ext.set("disable-abi-filtering", "true")
+}
+
 def keystoreProperties = new Properties()
 def keystorePropertiesFile = rootProject.file('key.properties')
 if (keystorePropertiesFile.exists()) {
@@ -49,6 +60,12 @@ android {
         targetSdk = 34
         versionCode = flutterVersionCode.toInteger()
         versionName = flutterVersionName
+
+        if (localAbiFilters) {
+            ndk {
+                abiFilters(*localAbiFilters.split(",")*.trim())
+            }
+        }
     }
 
     signingConfigs {
@@ -68,6 +85,18 @@ android {
             // such builds cannot update a release-signed install.
             // See docs/ci-and-signing.md.
             signingConfig = keystoreProperties['storeFile'] ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    if (localAbiFilters) {
+        // 依赖包里预置的其他架构原生库也要一并排除，只靠 abiFilters 拦不住。
+        def keepAbis = localAbiFilters.split(",")*.trim()
+        packaging {
+            jniLibs {
+                excludes += ["armeabi-v7a", "arm64-v8a", "x86", "x86_64"]
+                        .findAll { !keepAbis.contains(it) }
+                        .collect { "lib/${it}/**" }
+            }
         }
     }
 }
