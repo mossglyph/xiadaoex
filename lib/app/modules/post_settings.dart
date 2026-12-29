@@ -11,46 +11,6 @@ import '../widgets/dialog.dart';
 import '../widgets/post.dart';
 import '../widgets/scroll.dart';
 
-class _Confirm extends StatelessWidget {
-  final PostFontSettingsController controller;
-
-  /// 嵌入设置详情时没有独立页面可返回，保存后停留在原地。
-  final bool embedded;
-
-  // ignore: unused_element
-  const _Confirm(this.controller, {this.embedded = false});
-
-  @override
-  Widget build(BuildContext context) => IconButton(
-        onPressed: () {
-          final settings = SettingsService.to;
-
-          settings.postHeaderFontSize = controller._postHeaderFontSize.value;
-          settings.postHeaderFontWeight =
-              controller._postHeaderFontWeight.value;
-          settings.postHeaderLineHeight =
-              controller._postHeaderLineHeight.value;
-          settings.postHeaderLetterSpacing =
-              controller._postHeaderLetterSpacing.value;
-          settings.postContentFontSize = controller._postContentFontSize.value;
-          settings.postContentFontWeight =
-              controller._postContentFontWeight.value;
-          settings.postContentLineHeight =
-              controller._postContentLineHeight.value;
-          settings.postContentLetterSpacing =
-              controller._postContentLetterSpacing.value;
-
-          AppTheme.updatePostTextStyles();
-          ControllerStacksService.to.notifier.notify();
-          Get.forceAppUpdate();
-          if (!embedded) {
-            Get.back();
-          }
-        },
-        icon: const Icon(Icons.check),
-      );
-}
-
 class _Restore extends StatelessWidget {
   final PostFontSettingsController controller;
 
@@ -83,6 +43,7 @@ class _Restore extends StatelessWidget {
                     SettingsService.defaultPostContentLineHeight;
                 controller._postContentLetterSpacing.value =
                     SettingsService.defaultLetterSpacing;
+                controller._saveAndApply();
               },
               child: const Text('恢复默认数值'),
             ),
@@ -96,8 +57,11 @@ class _FontSize extends StatelessWidget {
 
   final RxDouble fontSize;
 
+  final VoidCallback onChanged;
+
   // ignore: unused_element
-  const _FontSize({required this.text, required this.fontSize});
+  const _FontSize(
+      {required this.text, required this.fontSize, required this.onChanged});
 
   @override
   Widget build(BuildContext context) => Obx(
@@ -115,10 +79,15 @@ class _FontSize extends StatelessWidget {
               divisions: (SettingsService.maxPostFontSize -
                       SettingsService.minPostFontSize)
                   .toInt(),
-              onChanged: (value) => fontSize.value = value
-                  .roundToDouble()
-                  .clamp(SettingsService.minPostFontSize,
-                      SettingsService.maxPostFontSize),
+              onChanged: (value) {
+                final newValue = value.roundToDouble().clamp(
+                    SettingsService.minPostFontSize,
+                    SettingsService.maxPostFontSize);
+                if (newValue != fontSize.value) {
+                  fontSize.value = newValue;
+                  onChanged();
+                }
+              },
             ),
           ],
         ),
@@ -130,8 +99,11 @@ class _FontWeight extends StatelessWidget {
 
   final RxInt fontWeight;
 
+  final VoidCallback onChanged;
+
   // ignore: unused_element
-  const _FontWeight({required this.text, required this.fontWeight});
+  const _FontWeight(
+      {required this.text, required this.fontWeight, required this.onChanged});
 
   @override
   Widget build(BuildContext context) => Obx(
@@ -148,8 +120,15 @@ class _FontWeight extends StatelessWidget {
               max: SettingsService.maxFontWeight.toDouble(),
               divisions:
                   SettingsService.maxFontWeight - SettingsService.minFontWeight,
-              onChanged: (value) => fontWeight.value = value.round().clamp(
-                  SettingsService.minFontWeight, SettingsService.maxFontWeight),
+              onChanged: (value) {
+                final newValue = value.round().clamp(
+                    SettingsService.minFontWeight,
+                    SettingsService.maxFontWeight);
+                if (newValue != fontWeight.value) {
+                  fontWeight.value = newValue;
+                  onChanged();
+                }
+              },
             ),
           ],
         ),
@@ -167,13 +146,16 @@ class _DoubleRange extends StatelessWidget {
 
   final double max;
 
+  final VoidCallback onChanged;
+
   const _DoubleRange(
       // ignore: unused_element
       {required this.text,
       required this.dialogText,
       required this.rxValue,
       required this.min,
-      required this.max});
+      required this.max,
+      required this.onChanged});
 
   @override
   Widget build(BuildContext context) => Obx(
@@ -187,8 +169,9 @@ class _DoubleRange extends StatelessWidget {
                 min: min,
                 max: max));
 
-            if (ratio != null) {
+            if (ratio != null && ratio != rxValue.value) {
               rxValue.value = ratio;
+              onChanged();
             }
           },
         ),
@@ -230,6 +213,26 @@ class PostFontSettingsController extends GetxController {
     _postContentLetterSpacing = settings.postContentLetterSpacing.obs;
   }
 
+  /// 每个数据项一改变就直接保存并应用生效，不再等确认按钮。
+  void _saveAndApply() {
+    final settings = SettingsService.to;
+
+    settings.postHeaderFontSize = _postHeaderFontSize.value;
+    settings.postHeaderFontWeight = _postHeaderFontWeight.value;
+    settings.postHeaderLineHeight = _postHeaderLineHeight.value;
+    settings.postHeaderLetterSpacing = _postHeaderLetterSpacing.value;
+    settings.postContentFontSize = _postContentFontSize.value;
+    settings.postContentFontWeight = _postContentFontWeight.value;
+    settings.postContentLineHeight = _postContentLineHeight.value;
+    settings.postContentLetterSpacing = _postContentLetterSpacing.value;
+
+    AppTheme.updatePostTextStyles();
+    if (Get.isRegistered<ControllerStacksService>()) {
+      ControllerStacksService.to.notifier.notify();
+    }
+    Get.forceAppUpdate();
+  }
+
   @override
   void onClose() {
     _scrollController.dispose();
@@ -269,18 +272,12 @@ class PostFontSettingsView extends GetView<PostFontSettingsController> {
         appBar: embedded ? null : AppBar(
           automaticallyImplyLeading: !embedded,
           title: const Text('串字体设置'),
-          actions: [_Confirm(controller)],
         ),
         body: ResponsivePageBody(
           maxWidth: embedded ? double.infinity : 760.0,
           child: LayoutBuilder(
             builder: (context, constraints) => Column(
             children: [
-              if (embedded)
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: _Confirm(controller, embedded: true),
-                ),
               Obx(
                 () => ConstrainedBox(
                   constraints:
@@ -288,6 +285,8 @@ class PostFontSettingsView extends GetView<PostFontSettingsController> {
                   child: SingleChildScrollViewWithScrollbar(
                     child: PostContent(
                       post: _post,
+                      // 示例串没有标签，不查标签库。
+                      showPostTags: false,
                       showFullTime: false,
                       longPressPostTimeToSwitch: false,
                       longPressPostIdToCopy: false,
@@ -329,10 +328,12 @@ class PostFontSettingsView extends GetView<PostFontSettingsController> {
                       _FontSize(
                         text: '串首字体大小',
                         fontSize: controller._postHeaderFontSize,
+                        onChanged: controller._saveAndApply,
                       ),
                       _FontWeight(
                         text: '串首字体粗细',
                         fontWeight: controller._postHeaderFontWeight,
+                        onChanged: controller._saveAndApply,
                       ),
                       _DoubleRange(
                         text: '串首行高倍数',
@@ -340,6 +341,7 @@ class PostFontSettingsView extends GetView<PostFontSettingsController> {
                         rxValue: controller._postHeaderLineHeight,
                         min: SettingsService.minLineHeight,
                         max: SettingsService.maxLineHeight,
+                        onChanged: controller._saveAndApply,
                       ),
                       _DoubleRange(
                         text: '串首字距',
@@ -347,14 +349,17 @@ class PostFontSettingsView extends GetView<PostFontSettingsController> {
                         rxValue: controller._postHeaderLetterSpacing,
                         min: SettingsService.minLetterSpacing,
                         max: SettingsService.maxLetterSpacing,
+                        onChanged: controller._saveAndApply,
                       ),
                       _FontSize(
                         text: '串内容字体大小',
                         fontSize: controller._postContentFontSize,
+                        onChanged: controller._saveAndApply,
                       ),
                       _FontWeight(
                         text: '串内容字体粗细',
                         fontWeight: controller._postContentFontWeight,
+                        onChanged: controller._saveAndApply,
                       ),
                       _DoubleRange(
                         text: '串内容行高倍数',
@@ -362,6 +367,7 @@ class PostFontSettingsView extends GetView<PostFontSettingsController> {
                         rxValue: controller._postContentLineHeight,
                         min: SettingsService.minLineHeight,
                         max: SettingsService.maxLineHeight,
+                        onChanged: controller._saveAndApply,
                       ),
                       _DoubleRange(
                         text: '串内容字距',
@@ -369,6 +375,7 @@ class PostFontSettingsView extends GetView<PostFontSettingsController> {
                         rxValue: controller._postContentLetterSpacing,
                         min: SettingsService.minLetterSpacing,
                         max: SettingsService.maxLetterSpacing,
+                        onChanged: controller._saveAndApply,
                       ),
                     ],
                   ),
