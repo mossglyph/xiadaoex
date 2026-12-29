@@ -256,17 +256,19 @@ void main() {
       );
 
       expect(find.text('No.70000000'), findsNWidgets(5));
-      expect(find.text('展开下 5 层'), findsOneWidget);
+      expect(find.text('展开下 5 层'), findsNothing);
+      expect(find.text('>>No.70000000'), findsOneWidget);
       expect(calls, 1);
 
-      await tester.tap(find.text('展开下 5 层'));
+      await tester.tap(find.text('>>No.70000000'));
       await tester.pump();
       await tester.pump();
       expect(find.text('No.70000000'), findsNWidgets(10));
-      expect(find.text('展开下 5 层'), findsOneWidget);
+      expect(find.text('展开下 5 层'), findsNothing);
+      expect(find.text('>>No.70000000'), findsOneWidget);
       expect(calls, 1);
 
-      await tester.tap(find.text('展开下 5 层'));
+      await tester.tap(find.text('>>No.70000000'));
       await tester.pump();
       await tester.pump();
       expect(find.text('No.70000000'), findsNWidgets(15));
@@ -285,7 +287,7 @@ void main() {
         makePost(70000100, '&gt;&gt;No.70000000'),
         fetcher: fetcher,
       );
-      await tester.tap(find.text('展开下 5 层'));
+      await tester.tap(find.text('>>No.70000000'));
       await tester.pump();
       await tester.pump();
       expect(find.text('No.70000000'), findsNWidgets(10));
