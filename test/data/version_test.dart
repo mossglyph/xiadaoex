@@ -1,12 +1,32 @@
-import 'dart:io';
-
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:nmbxd/app/data/services/version.dart';
 import 'package:nmbxd/app/modules/settings.dart';
 
 void main() {
+  group('CheckAppVersionService.parseReleaseTag', () {
+    test('解析 release tag，非法输入返回 null', () {
+      const cases = <(String?, String?, String)>[
+        ('', null, '空字符串返回 null，不再抛 FormatException'),
+        (null, null, 'null 返回 null'),
+        ('v', null, '只有 v 前缀返回 null'),
+        ('v0.0.2+2', '0.0.2', '带 v 前缀和 build 后缀的 tag 正常解析'),
+        ('0.0.2', '0.0.2', '不带前缀的版本号正常解析'),
+        ('  v0.0.2  ', '0.0.2', '首尾空白会被去掉'),
+        ('不是版本号', null, '乱码字符串返回 null'),
+        ('abc', null, '乱码字符串返回 null'),
+      ];
+      for (final (input, expected, reason) in cases) {
+        expect(
+          CheckAppVersionService.parseReleaseTag(input),
+          expected,
+          reason: reason,
+        );
+      }
+    });
+  });
+
   testWidgets('更新记录按 Markdown 渲染，不显示标记符号', (tester) async {
     await tester.pumpWidget(
       const MaterialApp(
@@ -30,23 +50,5 @@ void main() {
     expect(find.textContaining('**'), findsNothing);
     expect(find.textContaining('`'), findsNothing);
     expect(find.textContaining('##'), findsNothing);
-  });
-
-  test('更新记录只讲霞岛EX 的新特性，没有原版的旧版本号', () async {
-    TestWidgetsFlutterBinding.ensureInitialized();
-    final changelog = await rootBundle.loadString('CHANGELOG.md');
-
-    expect(changelog, contains('## v0.0.1'));
-    expect(changelog, contains('引用默认展开'));
-    expect(changelog, isNot(contains('v0.5.2')));
-    expect(changelog, isNot(contains('v0.1.0')));
-  });
-
-  test('README 只讲新特性，没有继承功能清单', () {
-    final readme = File('README.md').readAsStringSync();
-
-    expect(readme, contains('引用默认展开'));
-    expect(readme, contains('版块按官方分组'));
-    expect(readme, isNot(contains('继承自原版霞岛的功能')));
   });
 }

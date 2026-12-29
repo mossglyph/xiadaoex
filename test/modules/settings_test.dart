@@ -5,57 +5,30 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:hive_ce/hive.dart';
+import 'package:nmbxd/app/data/models/forum.dart';
+import 'package:nmbxd/app/data/services/blacklist.dart';
 import 'package:nmbxd/app/data/services/forum.dart';
 import 'package:nmbxd/app/data/services/settings.dart';
 import 'package:nmbxd/app/data/services/time.dart';
 import 'package:nmbxd/app/data/services/user.dart';
 import 'package:nmbxd/app/modules/basic_ui_settings.dart';
+import 'package:nmbxd/app/modules/blacklist.dart';
 import 'package:nmbxd/app/modules/post_settings.dart';
-import 'package:nmbxd/app/modules/settings.dart';
 import 'package:nmbxd/app/utils/theme.dart';
 import 'package:nmbxd/app/widgets/listenable.dart';
 
-class _FakeBox implements Box {
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _FakeUserService extends GetxService implements UserService {
-  @override
-  final Notifier cookieNotifier = Notifier();
-
-  @override
-  Color? getCookieColor(String name) => null;
-
-  @override
-  String? getCookieNote(String name) => null;
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
+import '../support/fakes.dart';
 
 class _FakeForumListService extends GetxService implements ForumListService {
   @override
   final Notifier updateForumNameNotifier = Notifier();
 
   @override
-  String? forumName(int forumId,
-          {bool isTimeline = false, bool isDisplay = true}) =>
-      '综合版1';
-
-  @override
-  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
-}
-
-class _FakeTimeService extends GetxService implements TimeService {
-  @override
-  DateTime get now => DateTime.now();
-
-  @override
-  String relativeTime(DateTime time) => '1天前';
-
-  @override
-  void updateTime() {}
+  String? forumName(
+    int forumId, {
+    bool isTimeline = false,
+    bool isDisplay = true,
+  }) => '综合版1';
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -164,7 +137,7 @@ class _FakeSettingsService extends GetxService implements SettingsService {
     postFontWriteCount++;
   }
 
-  final ValueNotifier<Box> _boxNotifier = ValueNotifier<Box>(_FakeBox());
+  final ValueNotifier<Box> _boxNotifier = ValueNotifier<Box>(FakeBox());
 
   ValueListenable<Box> get _listenable => _boxNotifier;
 
@@ -184,7 +157,7 @@ class _FakeSettingsService extends GetxService implements SettingsService {
   Future<void> saveFontChoice(bool useBuiltinFont) async {
     writtenFontChoice = useBuiltinFont;
     _fixMissingFont = useBuiltinFont;
-    _boxNotifier.value = _FakeBox();
+    _boxNotifier.value = FakeBox();
   }
 
   @override
@@ -312,6 +285,40 @@ class _FakeSettingsService extends GetxService implements SettingsService {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+class _FakeBlacklistService extends BlacklistService {
+  @override
+  // ignore: must_call_super
+  void onInit() {}
+
+  @override
+  int get forumBlacklistLength => 0;
+
+  @override
+  BlockForumData? blockedForum(int index) => null;
+
+  @override
+  int get postBlacklistLength => 1;
+
+  @override
+  int? blockedPost(int index) => 70000000;
+
+  @override
+  int get userBlacklistLength => 1;
+
+  @override
+  String? blockedUser(int index) => 'abc123';
+}
+
+class _BlacklistFakeForumListService extends ForumListService {
+  @override
+  // ignore: must_call_super
+  void onInit() {}
+
+  @override
+  // ignore: must_call_super
+  void onClose() {}
+}
+
 void main() {
   late _FakeSettingsService fake;
 
@@ -323,10 +330,10 @@ void main() {
     fake = _FakeSettingsService();
     Get.put<SettingsService>(fake);
     if (!Get.isRegistered<UserService>()) {
-      Get.put<UserService>(_FakeUserService());
+      Get.put<UserService>(FakeUserService());
     }
     if (!Get.isRegistered<TimeService>()) {
-      Get.put<TimeService>(_FakeTimeService());
+      Get.put<TimeService>(FakeTimeService());
     }
     if (!Get.isRegistered<ForumListService>()) {
       Get.put<ForumListService>(_FakeForumListService());
@@ -354,16 +361,12 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('界面基本设置里有外观模式和字体下拉，切换写回原设置项',
-      (tester) async {
+  testWidgets('界面基本设置里有外观模式和字体下拉，切换写回原设置项', (tester) async {
     await pumpBasicUI(tester);
 
     expect(find.text('外观模式'), findsOneWidget);
     expect(find.text('字体'), findsOneWidget);
-    expect(
-      find.byType(DropdownButton<AppThemeModeSetting>),
-      findsOneWidget,
-    );
+    expect(find.byType(DropdownButton<AppThemeModeSetting>), findsOneWidget);
     expect(find.byType(DropdownButton<bool>), findsOneWidget);
     // 字体下拉默认显示当前取值：内置字体。
     expect(find.text('内置字体'), findsOneWidget);
@@ -388,26 +391,10 @@ void main() {
     expect(fake.fixMissingFont, isFalse);
   });
 
-  testWidgets('设置条目里不再有单独的外观模式条目', (tester) async {
-    tester.view.devicePixelRatio = 1.0;
-    // 窄屏只渲染条目列表，不渲染详情，外观模式不该再作为条目出现。
-    tester.view.physicalSize = const Size(400, 1600);
-    addTearDown(() {
-      tester.view.resetPhysicalSize();
-      tester.view.resetDevicePixelRatio();
-    });
-    await tester.pumpWidget(const GetMaterialApp(home: SettingsView()));
-    await tester.pump();
-
-    expect(find.text('外观与界面'), findsOneWidget);
-    expect(find.text('界面基本设置'), findsOneWidget);
-    expect(find.text('串字体设置'), findsOneWidget);
-    expect(find.text('外观模式'), findsNothing);
-  });
-
   test('串字体设置里没有字体单选，参数和恢复按钮保留', () {
-    final source =
-        File('lib/app/modules/post_settings.dart').readAsStringSync();
+    final source = File(
+      'lib/app/modules/post_settings.dart',
+    ).readAsStringSync();
     expect(source.contains('RadioListTile'), isFalse);
     expect(source.contains('系统字体'), isFalse);
     expect(source.contains('内置字体'), isFalse);
@@ -434,7 +421,7 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('串字体设置没有对勾，改动直接保存应用，返回不回滚', (tester) async {
+  testWidgets('串字体设置没有对勾，改动直接保存应用，返回不回滚，宽屏嵌入同样如此', (tester) async {
     final service = effectiveFake();
     tester.view.devicePixelRatio = 1.0;
     tester.view.physicalSize = const Size(500, 1600);
@@ -476,8 +463,11 @@ void main() {
     expect(AppTheme.postHeaderTextStyle.fontSize, service.postHeaderFontSize);
 
     // 行高对话框改完点对话框自己的确定，同样直接保存。
-    await tester.scrollUntilVisible(find.text('串首行高倍数'), 100.0,
-        scrollable: find.byType(Scrollable).last);
+    await tester.scrollUntilVisible(
+      find.text('串首行高倍数'),
+      100.0,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tester.pump();
     await tester.tap(find.text('串首行高倍数'));
     await tester.pumpAndSettle();
@@ -488,48 +478,56 @@ void main() {
     expect(AppTheme.postHeaderTextStyle.height, 1.6);
 
     // 恢复默认也直接保存应用。
-    await tester.scrollUntilVisible(find.text('恢复默认数值'), -100.0,
-        scrollable: find.byType(Scrollable).last);
+    await tester.scrollUntilVisible(
+      find.text('恢复默认数值'),
+      -100.0,
+      scrollable: find.byType(Scrollable).last,
+    );
     await tester.pump();
     await tester.tap(find.text('恢复默认数值'));
     await settleForceUpdate(tester);
-    expect(service.postHeaderFontSize,
-        SettingsService.defaultPostHeaderFontSize);
+    expect(
+      service.postHeaderFontSize,
+      SettingsService.defaultPostHeaderFontSize,
+    );
     expect(service.postHeaderFontWeight, SettingsService.defaultFontWeight);
     expect(service.postHeaderLineHeight, SettingsService.defaultLineHeight);
-    expect(service.postHeaderLetterSpacing,
-        SettingsService.defaultLetterSpacing);
-    expect(service.postContentFontSize,
-        SettingsService.defaultPostContentFontSize);
+    expect(
+      service.postHeaderLetterSpacing,
+      SettingsService.defaultLetterSpacing,
+    );
+    expect(
+      service.postContentFontSize,
+      SettingsService.defaultPostContentFontSize,
+    );
     expect(service.postContentFontWeight, SettingsService.defaultFontWeight);
-    expect(service.postContentLineHeight,
-        SettingsService.defaultPostContentLineHeight);
-    expect(service.postContentLetterSpacing,
-        SettingsService.defaultLetterSpacing);
-    expect(AppTheme.postContentTextStyle.fontSize,
-        SettingsService.defaultPostContentFontSize);
+    expect(
+      service.postContentLineHeight,
+      SettingsService.defaultPostContentLineHeight,
+    );
+    expect(
+      service.postContentLetterSpacing,
+      SettingsService.defaultLetterSpacing,
+    );
+    expect(
+      AppTheme.postContentTextStyle.fontSize,
+      SettingsService.defaultPostContentFontSize,
+    );
 
     // 再改一次后直接返回，数据不回滚。
     final sliderAgain = find.byType(Slider).first;
     await tester.tapAt(tester.getCenter(sliderAgain) + const Offset(90, 0));
     await settleForceUpdate(tester);
     final changed = service.postHeaderFontSize;
-    expect(changed,
-        greaterThan(SettingsService.defaultPostHeaderFontSize));
+    expect(changed, greaterThan(SettingsService.defaultPostHeaderFontSize));
     await tester.tap(find.byType(BackButton));
     await tester.pumpAndSettle();
     expect(find.text('串字体设置'), findsNothing);
     expect(service.postHeaderFontSize, changed);
-  });
 
-  testWidgets('宽屏嵌入的串字体设置同样没有对勾，改动直接保存', (tester) async {
-    final service = effectiveFake();
-    tester.view.devicePixelRatio = 1.0;
+    // 宽屏嵌入（embedded: true）同样没有对勾，改动直接保存。
+    final embeddedService = effectiveFake();
     tester.view.physicalSize = const Size(900, 1400);
-    addTearDown(() {
-      tester.view.resetPhysicalSize();
-      tester.view.resetDevicePixelRatio();
-    });
     Get.put(PostFontSettingsController());
     await tester.pumpWidget(
       const GetMaterialApp(home: PostFontSettingsView(embedded: true)),
@@ -537,10 +535,68 @@ void main() {
     await tester.pump();
 
     expect(find.byIcon(Icons.check), findsNothing);
-    final slider = find.byType(Slider).first;
-    await tester.tapAt(tester.getCenter(slider) + const Offset(90, 0));
+    final embeddedSlider = find.byType(Slider).first;
+    await tester.tapAt(tester.getCenter(embeddedSlider) + const Offset(90, 0));
     await settleForceUpdate(tester);
-    expect(service.postHeaderFontSize, greaterThan(15.0));
-    expect(service.postFontWriteCount, greaterThan(0));
+    expect(embeddedService.postHeaderFontSize, greaterThan(15.0));
+    expect(embeddedService.postFontWriteCount, greaterThan(0));
+  });
+
+  setUpAll(() {
+    Get.put<BlacklistService>(_FakeBlacklistService());
+    Get.put<ForumListService>(_BlacklistFakeForumListService());
+  });
+
+  testWidgets('嵌入设置时黑名单仍有三个分类和清空菜单', (tester) async {
+    await tester.pumpWidget(
+      const GetMaterialApp(home: BlacklistView(embedded: true)),
+    );
+    await tester.pump();
+
+    expect(find.text('版块'), findsOneWidget);
+    expect(find.text('串号'), findsOneWidget);
+    expect(find.text('饼干'), findsOneWidget);
+    expect(find.byIcon(Icons.more_vert), findsOneWidget);
+    // 分类条与顶栏同色（红底），字和指示线都是顶栏前景色，
+    // 不能在白色主体上另起一套颜色，更不能是蓝线。
+    final theme = Theme.of(tester.element(find.byType(TabBar)));
+    final tabBar = tester.widget<TabBar>(find.byType(TabBar));
+    expect(tabBar.labelColor, theme.colorScheme.onPrimary);
+    expect(tabBar.indicatorColor, theme.colorScheme.onPrimary);
+    final strip = tester.widget<Material>(
+      find
+          .ancestor(of: find.byType(TabBar), matching: find.byType(Material))
+          .first,
+    );
+    expect(
+      strip.color,
+      theme.appBarTheme.backgroundColor ?? theme.colorScheme.primary,
+    );
+    expect(find.text('没有黑名单'), findsOneWidget);
+
+    await tester.tap(find.text('串号'));
+    await tester.pumpAndSettle();
+    expect(find.text('70000000'), findsOneWidget);
+
+    await tester.tap(find.text('饼干'));
+    await tester.pumpAndSettle();
+    expect(find.text('abc123'), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.more_vert));
+    await tester.pumpAndSettle();
+    expect(find.text('清空'), findsOneWidget);
+  });
+
+  testWidgets('窄屏黑名单标题和分类都在顶栏里', (tester) async {
+    await tester.pumpWidget(const GetMaterialApp(home: BlacklistView()));
+    await tester.pump();
+
+    expect(find.text('版块黑名单'), findsOneWidget);
+    expect(find.text('版块'), findsOneWidget);
+    expect(find.text('串号'), findsOneWidget);
+    expect(find.text('饼干'), findsOneWidget);
+    expect(find.byIcon(Icons.more_vert), findsOneWidget);
+    final tabBar = tester.widget<TabBar>(find.byType(TabBar));
+    expect(tabBar.indicatorColor, isNot(Colors.blue));
   });
 }

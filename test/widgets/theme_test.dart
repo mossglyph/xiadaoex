@@ -1,9 +1,39 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
+import 'package:nmbxd/app/utils/responsive.dart';
 import 'package:nmbxd/app/utils/theme.dart';
+import 'package:nmbxd/app/widgets/dialog.dart';
 import 'package:nmbxd/app/widgets/forum_list.dart';
 import 'package:nmbxd/app/widgets/forum_name.dart';
+
+Future<void> _pumpDialog(
+  WidgetTester tester,
+  Widget dialog, {
+  ThemeData? theme,
+}) async {
+  tester.view.physicalSize = const Size(1200.0, 800.0);
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: theme ?? AppTheme.theme,
+      home: Scaffold(body: Center(child: dialog)),
+    ),
+  );
+  await tester.pump();
+}
+
+Size _dialogSurfaceSize(WidgetTester tester, Type dialogType) {
+  return tester.getSize(
+    find
+        .descendant(
+          of: find.byType(dialogType),
+          matching: find.byType(Material),
+        )
+        .first,
+  );
+}
 
 Color? _spanColor(WidgetTester tester, String text) {
   for (final richText in tester.widgetList<RichText>(find.byType(RichText))) {
@@ -33,6 +63,40 @@ Future<void> _switchBrightness(
 }
 
 void main() {
+  testWidgets('宽屏下确认弹窗不再撑宽，取消描边确定实底', (tester) async {
+    await _pumpDialog(
+      tester,
+      ConfirmCancelDialog(
+        title: '确定屏蔽？',
+        content: '屏蔽后可以在黑名单里取消。',
+        onCancel: () {},
+        onConfirm: () {},
+      ),
+    );
+
+    final size = _dialogSurfaceSize(tester, AlertDialog);
+    expect(size.width, lessThanOrEqualTo(AppResponsive.dialogMaxWidth));
+    expect(find.byType(OutlinedButton), findsOneWidget);
+    expect(find.byType(ElevatedButton), findsOneWidget);
+    expect(tester.getSize(find.byType(OutlinedButton)).height, 40.0);
+    expect(tester.getSize(find.byType(ElevatedButton)).height, 40.0);
+  });
+
+  testWidgets('长文本确认弹窗走宽档', (tester) async {
+    await _pumpDialog(
+      tester,
+      ConfirmCancelDialog(
+        wide: true,
+        content: '这是一段需要连续阅读的长文本，宽度应该和公告版规同一档，不挤在普通确认框里。' * 4,
+        onConfirm: () {},
+      ),
+    );
+
+    final size = _dialogSurfaceSize(tester, AlertDialog);
+    expect(size.width, greaterThan(AppResponsive.dialogMaxWidth));
+    expect(size.width, lessThanOrEqualTo(AppResponsive.wideDialogMaxWidth));
+  });
+
   testWidgets('系统白天黑夜切换时版块名和主题颜色跟随主题', (tester) async {
     tester.platformDispatcher.platformBrightnessTestValue = Brightness.light;
     addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);

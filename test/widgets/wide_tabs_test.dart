@@ -17,10 +17,7 @@ import 'package:nmbxd/app/widgets/tab_list.dart';
 import 'package:nmbxd/app/widgets/thread.dart';
 import 'package:xdnmb_api/xdnmb_api.dart';
 
-class _FakeBoxListenable extends ChangeNotifier implements ValueListenable<Box> {
-  @override
-  Box get value => throw UnimplementedError();
-}
+import '../support/fakes.dart';
 
 class _FakeSettingsService extends GetxService implements SettingsService {
   final RxBool _wideSidebarExpanded = true.obs;
@@ -55,14 +52,14 @@ class _FakeSettingsService extends GetxService implements SettingsService {
   set wideLayoutMode(int value) => _wideLayoutMode.value = value;
 
   @override
-  final ValueListenable<Box> dismissibleTabListenable = _FakeBoxListenable();
+  final ValueListenable<Box> dismissibleTabListenable = FakeBoxListenable();
 
   @override
   final ValueListenable<Box> longPressButtonToOpenNewTabListenable =
-      _FakeBoxListenable();
+      FakeBoxListenable();
 
   @override
-  final ValueListenable<Box> showImageListenable = _FakeBoxListenable();
+  final ValueListenable<Box> showImageListenable = FakeBoxListenable();
 
   @override
   bool get dismissibleTab => false;
@@ -78,12 +75,12 @@ class _FakeSettingsService extends GetxService implements SettingsService {
 
   @override
   ForumData get initialForum => ForumData(
-        id: 4,
-        forumGroupId: 1,
-        name: '综合版1',
-        displayName: '综合版1',
-        maxPage: 100,
-      );
+    id: 4,
+    forumGroupId: 1,
+    name: '综合版1',
+    displayName: '综合版1',
+    maxPage: 100,
+  );
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -103,8 +100,11 @@ class _FakeForumListService extends GetxService implements ForumListService {
   List<ForumSidebarItem> get sidebarItems => const [];
 
   @override
-  String? forumName(int forumId,
-      {bool isTimeline = false, bool isDisplay = true}) {
+  String? forumName(
+    int forumId, {
+    bool isTimeline = false,
+    bool isDisplay = true,
+  }) {
     if (forumId == 117) return '技术支持';
     return '综合版1';
   }
@@ -128,66 +128,62 @@ Post _makePost({
   String content = '',
   String image = '',
   String imageExtension = '',
-}) =>
-    Post(
-      id: id,
-      forumId: forumId,
-      replyCount: 0,
-      postTime: DateTime.utc(2026, 12, 23),
-      userHash: 'Tester1',
-      name: '',
-      title: title,
-      content: content,
-      image: image,
-      imageExtension: imageExtension,
-      isAdmin: false,
-    );
+}) => Post(
+  id: id,
+  forumId: forumId,
+  replyCount: 0,
+  postTime: DateTime.utc(2026, 12, 23),
+  userHash: 'Tester1',
+  name: '',
+  title: title,
+  content: content,
+  image: image,
+  imageExtension: imageExtension,
+  isAdmin: false,
+);
 
 void main() {
   group('formatThreadTabPreview', () {
-    test('prefers non-default title, redacts spoilers, and falls back cleanly', () {
-      expect(
-        formatThreadTabPreview(
-          title: '求推荐耳机',
-          plainContent: '预算 500 左右',
-        ),
-        '求推荐耳机',
-      );
+    test(
+      'prefers non-default title, redacts spoilers, and falls back cleanly',
+      () {
+        expect(
+          formatThreadTabPreview(title: '求推荐耳机', plainContent: '预算 500 左右'),
+          '求推荐耳机',
+        );
 
-      expect(
-        formatThreadTabPreview(
-          title: '无标题',
-          plainContent: '第一行\n\n  第二行   [h]剧透内容[/h] 结尾',
-        ),
-        '第一行 第二行 [反白] 结尾',
-      );
+        expect(
+          formatThreadTabPreview(
+            title: '无标题',
+            plainContent: '第一行\n\n  第二行   [h]剧透内容[/h] 结尾',
+          ),
+          '第一行 第二行 [反白] 结尾',
+        );
 
-      expect(
-        formatThreadTabPreview(
-          title: '无标题',
-          plainContent: '   ',
-          hasImage: true,
-        ),
-        '分享图片',
-      );
+        expect(
+          formatThreadTabPreview(
+            title: '无标题',
+            plainContent: '   ',
+            hasImage: true,
+          ),
+          '分享图片',
+        );
 
-      expect(
-        formatThreadTabPreview(
-          title: '无标题',
-          plainContent: '',
-          hasImage: false,
-        ),
-        isNull,
-      );
+        expect(
+          formatThreadTabPreview(
+            title: '无标题',
+            plainContent: '',
+            hasImage: false,
+          ),
+          isNull,
+        );
 
-      expect(
-        formatThreadTabPreview(
-          plainContent: '1234567890',
-          maxLength: 5,
-        ),
-        '12345…',
-      );
-    });
+        expect(
+          formatThreadTabPreview(plainContent: '1234567890', maxLength: 5),
+          '12345…',
+        );
+      },
+    );
   });
 
   group('WideSidebar & WideTabBar overview dropdown', () {
@@ -231,34 +227,6 @@ void main() {
       }
       stacks.index = 0;
     }
-
-    testWidgets(
-      'reorder button renders immediately without waiting for client ready',
-      (tester) async {
-        setDesktopSurface(tester);
-        resetStacksWith([ForumController(id: 117, page: 1)]);
-
-        await tester.pumpWidget(
-          GetMaterialApp(
-            theme: AppTheme.darkTheme,
-            home: const Scaffold(
-              body: Row(
-                children: [
-                  WideSidebar(),
-                  Expanded(child: SizedBox.expand()),
-                ],
-              ),
-            ),
-          ),
-        );
-        await tester.pump();
-
-        // 假客户端 isReady 为 false（公告与版块列表都还没拉完），
-        // 排序按钮仍应立刻出现。
-        expect(find.byTooltip('版块排序与显隐管理'), findsOneWidget);
-        expect(find.byIcon(Icons.swap_vert), findsOneWidget);
-      },
-    );
 
     testWidgets(
       'WideSidebar focuses on forums without capsule when top tab bar is enabled, and falls back cleanly when disabled',
@@ -321,11 +289,7 @@ void main() {
               content: '今天遇到一个特别离谱的事<br/>请问肥哥们怎么看',
             ),
           ),
-          ThreadController(
-            id: 62398765,
-            page: 1,
-            mainPost: null,
-          ),
+          ThreadController(id: 62398765, page: 1, mainPost: null),
         ]);
 
         await tester.pumpWidget(

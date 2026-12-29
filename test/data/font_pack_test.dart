@@ -4,10 +4,14 @@ import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
 import 'package:crypto/crypto.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
 import 'package:http/http.dart' as http;
 import 'package:nmbxd/app/data/services/font_pack.dart';
 import 'package:nmbxd/app/data/services/font_pack_store.dart';
+import 'package:nmbxd/app/data/services/settings.dart';
+import 'package:nmbxd/app/utils/theme.dart';
 
 class _MemoryStore implements FontPackStore {
   final BytesBuilder part = BytesBuilder(copy: false);
@@ -118,7 +122,7 @@ class _FakeClient extends http.BaseClient {
 /// Gitee 源返回 200 JSON 错误页、GitHub 源正常的假客户端。
 class _JsonErrorClient extends _FakeClient {
   _JsonErrorClient(Uint8List data, List<(int, int)> requests)
-      : super(data, const {}, requests);
+    : super(data, const {}, requests);
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
@@ -137,17 +141,13 @@ class _JsonErrorClient extends _FakeClient {
 /// Gitee 源不支持 Range：带 Range 请求也返回 200 全量。
 class _NoRangeClient extends _FakeClient {
   _NoRangeClient(Uint8List data, List<(int, int)> requests)
-      : super(
-          data,
-          {
-            1: (
-              delay: const Duration(milliseconds: 300),
-              failAfterBytes: null,
-              chunkDelay: Duration.zero,
-            ),
-          },
-          requests,
-        );
+    : super(data, {
+        1: (
+          delay: const Duration(milliseconds: 300),
+          failAfterBytes: null,
+          chunkDelay: Duration.zero,
+        ),
+      }, requests);
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
@@ -170,7 +170,7 @@ class _NoRangeClient extends _FakeClient {
 /// Gitee 源测速时响应头正常但正文永远不来，GitHub 源正常。
 class _StallClient extends _FakeClient {
   _StallClient(Uint8List data, List<(int, int)> requests)
-      : super(data, const {}, requests);
+    : super(data, const {}, requests);
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
@@ -184,6 +184,29 @@ class _StallClient extends _FakeClient {
     }
     return super.send(request);
   }
+}
+
+/// 根部与 main.dart 同构：字体包状态监听包住 Obx，
+/// Obx 读字体选择后用 AppTheme 建主题。
+class _Root extends StatelessWidget {
+  const _Root();
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+    valueListenable: FontPackService.instance.loadedListenable,
+    builder: (context, fontPackLoaded, child) => Obx(() {
+      SettingsService.fontChoiceRx.value;
+      return GetMaterialApp(
+        theme: AppTheme.theme,
+        home: Scaffold(
+          body: Builder(
+            builder: (context) =>
+                Text('字体', style: Theme.of(context).textTheme.bodyMedium),
+          ),
+        ),
+      );
+    }),
+  );
 }
 
 void main() {
@@ -336,8 +359,10 @@ void main() {
     expect(await service.ensureDownloaded(), isTrue);
     expect(service.state.value.status, FontPackStatus.ready);
     expect(service.state.value.progress, 1);
-    expect(store.fonts.keys,
-        containsAll(['NotoSansSC.ttf', 'GoNotoCJKCore.ttf']));
+    expect(
+      store.fonts.keys,
+      containsAll(['NotoSansSC.ttf', 'GoNotoCJKCore.ttf']),
+    );
   });
 
   test('一个镜像测速卡死时不拖住选源', () async {
@@ -355,9 +380,9 @@ void main() {
       probeBytes: 8192,
       probeTimeout: const Duration(milliseconds: 300),
     );
-    final ok = await service
-        .ensureDownloaded()
-        .timeout(const Duration(seconds: 10));
+    final ok = await service.ensureDownloaded().timeout(
+      const Duration(seconds: 10),
+    );
     expect(ok, isTrue);
     expect(service.isReady, isTrue);
   });
@@ -370,5 +395,56 @@ void main() {
     expect(await service.ensureDownloaded(), isFalse);
     expect(service.state.value.status, FontPackStatus.failed);
     expect(await store.partLength(), 0);
+  });
+
+  tearDown(() {
+    SettingsService.isFixMissingFont = true;
+    SettingsService.fontChoiceRx.value = true;
+    FontPackService.instance.debugLoaded = false;
+  });
+
+  testWidgets('切换字体选择后界面立即换字体，不用退回主界面', (tester) async {
+    FontPackService.instance.debugLoaded = true;
+    SettingsService.isFixMissingFont = false;
+    SettingsService.fontChoiceRx.value = false;
+
+    await tester.pumpWidget(const _Root());
+    await tester.pump();
+    var text = tester.widget<Text>(find.text('字体'));
+    expect(text.style?.fontFamily, isNot('Noto Sans SC'));
+
+    SettingsService.isFixMissingFont = true;
+    SettingsService.fontChoiceRx.value = true;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    text = tester.widget<Text>(find.text('字体'));
+    expect(text.style?.fontFamily, 'Noto Sans SC');
+
+    SettingsService.isFixMissingFont = false;
+    SettingsService.fontChoiceRx.value = false;
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    text = tester.widget<Text>(find.text('字体'));
+    expect(text.style?.fontFamily, isNot('Noto Sans SC'));
+  });
+
+  group('内置字体按需下载字体包', () {
+    test('字体包未下载时用系统字体，小字体回退链始终生效', () {
+      expect(SettingsService.isFixMissingFont, isTrue);
+      // 字体包未下载注册前不引用下载字体族，先用系统字体。
+      expect(AppTheme.fontFamily, isNull);
+      expect(
+        AppTheme.fontFamilyFallback,
+        containsAll(AppTheme.bundledFallbackFamilies),
+      );
+      expect(
+        AppTheme.theme.textTheme.bodyMedium?.fontFamilyFallback,
+        containsAll(AppTheme.bundledFallbackFamilies),
+      );
+      expect(
+        AppTheme.darkTheme.textTheme.bodyMedium?.fontFamilyFallback,
+        containsAll(AppTheme.bundledFallbackFamilies),
+      );
+    });
   });
 }

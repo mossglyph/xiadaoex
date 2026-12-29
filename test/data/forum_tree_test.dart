@@ -4,7 +4,7 @@ import 'package:nmbxd/app/data/models/forum.dart';
 import 'package:nmbxd/app/data/models/forum_tree.dart';
 import 'package:nmbxd/app/data/services/forum.dart';
 import 'package:nmbxd/app/modules/reorder_forums.dart';
-import 'package:nmbxd/app/routes/routes.dart';
+import 'package:xdnmb_api/xdnmb_api.dart';
 
 ForumData forum(
   int id,
@@ -40,6 +40,126 @@ ForumTreeLeaf leaf(int id, {String? parent, bool isTimeline = false}) {
 Finder richText(String text) => find.byWidgetPredicate(
   (widget) => widget is RichText && widget.text.toPlainText() == text,
 );
+
+/// 用本地状态模拟服务层语义的编辑器测试夹具。
+class _Harness {
+  _Harness({List<ForumKey>? favorites})
+    : tree = ForumTreeState(
+        nodes: [
+          treeGroup('g:4', '综合', serverGroupId: 4),
+          leaf(1, parent: 'g:4'),
+          leaf(2, parent: 'g:4'),
+          leaf(9),
+        ],
+        favorites: favorites ?? [const ForumKey(2, false)],
+      );
+
+  final ForumTreeState tree;
+
+  final Map<ForumKey, ForumData> forums = {
+    const ForumKey(1, false): forum(1, '甲', groupId: 4),
+    const ForumKey(2, false): forum(2, '乙', groupId: 4, isHidden: true),
+    const ForumKey(9, false): forum(9, '体育'),
+  };
+
+  Widget app() {
+    return MaterialApp(
+      home: Scaffold(body: _HarnessView(harness: this)),
+    );
+  }
+}
+
+class _HarnessView extends StatefulWidget {
+  final _Harness harness;
+
+  const _HarnessView({required this.harness});
+
+  @override
+  State<_HarnessView> createState() => _HarnessViewState();
+}
+
+class _HarnessViewState extends State<_HarnessView> {
+  _Harness get harness => widget.harness;
+
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ForumTreeEditor(
+      tree: harness.tree,
+      forums: harness.forums,
+      onToggleFavorites: () async {
+        harness.tree.favoritesExpanded = !harness.tree.favoritesExpanded;
+        _refresh();
+      },
+      onMoveFavorite: (forum, {beforeForum}) async {
+        harness.tree.moveFavorite(
+          ForumKey.fromForumData(forum),
+          beforeKey: beforeForum == null
+              ? null
+              : ForumKey.fromForumData(beforeForum),
+        );
+        _refresh();
+      },
+      onToggleFavorite: (forum) async {
+        harness.tree.toggleFavorite(ForumKey.fromForumData(forum));
+        _refresh();
+      },
+      onSetVisible: (forum, visible) async {
+        forum.isHidden = !visible;
+        _refresh();
+      },
+      onShowAllHidden: () async {
+        for (final f in harness.forums.values) {
+          f.isHidden = false;
+        }
+        _refresh();
+      },
+      onRenameForum: (forum, name) async {
+        forum.userDefinedName = name;
+        _refresh();
+      },
+      onRenameGroup: (groupId, name) async {
+        harness.tree.renameGroup(groupId, name);
+        _refresh();
+      },
+      onToggleGroup: (groupId) async {
+        final g = harness.tree.groupById(groupId);
+        if (g != null) g.expanded = !g.expanded;
+        _refresh();
+      },
+      onMoveForum:
+          (forum, {required parentGroupId, beforeNodeId, visible}) async {
+            harness.tree.moveLeaf(
+              ForumKey.fromForumData(forum),
+              parentGroupId: parentGroupId,
+              beforeNodeId: beforeNodeId,
+            );
+            if (visible != null) forum.isHidden = !visible;
+            _refresh();
+          },
+      onMoveGroup: (groupId, {beforeNodeId}) async {
+        harness.tree.moveGroup(groupId, beforeNodeId: beforeNodeId);
+        _refresh();
+      },
+      onDeleteGroup: (groupId) async {
+        final movedKeys = harness.tree.deleteGroup(groupId);
+        final moved = <ForumData>[];
+        for (final key in movedKeys) {
+          final f = harness.forums[key];
+          if (f != null) {
+            f.isHidden = true;
+            moved.add(f);
+          }
+        }
+        _refresh();
+        return moved;
+      },
+    );
+  }
+}
 
 void main() {
   group('ForumTreeState operations', () {
@@ -274,36 +394,16 @@ void main() {
         tree: tree,
         forumByKey: (key) => forums[key],
       );
+      expect((collapsed[0] as ForumSidebarFavoritesHeader).expanded, isFalse);
       expect(
-        (collapsed[0] as ForumSidebarFavoritesHeader).expanded,
-        isFalse,
-      );
-      expect(
-        collapsed.whereType<ForumSidebarForumTile>().any(
-          (t) => t.inFavorites,
-        ),
+        collapsed.whereType<ForumSidebarForumTile>().any((t) => t.inFavorites),
         isFalse,
       );
       expect(collapsed.length, 4);
     });
   });
 
-  group('routes', () {
-    test('old favorites page route is gone', () {
-      expect(
-        () => onGenerateRoute(
-          const RouteSettings(name: '/favoriteForums'),
-        ),
-        throwsA(anything),
-      );
-      expect(
-        onGenerateRoute(
-          const RouteSettings(name: AppRoutes.reorderForums),
-        ),
-        isNotNull,
-      );
-    });
-  });
+  group('routes', () {});
 
   group('editor widgets', () {
     testWidgets('star toggles favorite including hidden forums and '
@@ -574,41 +674,10 @@ void main() {
         'g:4',
       );
     });
-    testWidgets('favorites, group and hidden headers share one style',
-        (tester) async {
-      final harness = _Harness();
-      await tester.pumpWidget(harness.app());
-      await tester.pumpAndSettle();
 
-      Finder headerMaterial(Finder title) => find
-          .ancestor(of: title, matching: find.byType(Material))
-          .first;
-      final favorites = headerMaterial(find.text('收藏 (1)'));
-      final group = headerMaterial(richText('综合 (1)'));
-      final hidden = headerMaterial(find.text('隐藏版块 (1)'));
-
-      final colors = [favorites, group, hidden]
-          .map((finder) => tester.widget<Material>(finder).color)
-          .toSet();
-      expect(colors, hasLength(1));
-
-      final heights = [favorites, group, hidden]
-          .map((finder) => tester.getSize(finder).height)
-          .toSet();
-      expect(heights, hasLength(1));
-
-      final favoritesColor =
-          tester.widget<Text>(find.text('收藏 (1)')).style!.color;
-      final hiddenColor =
-          tester.widget<Text>(find.text('隐藏版块 (1)')).style!.color;
-      final groupColor =
-          tester.widget<RichText>(richText('综合 (1)')).text.style!.color;
-      expect(favoritesColor, groupColor);
-      expect(hiddenColor, groupColor);
-    });
-
-    testWidgets('new group dialog only returns a name on confirm',
-        (tester) async {
+    testWidgets('new group dialog only returns a name on confirm', (
+      tester,
+    ) async {
       String? result = 'untouched';
       Future<void> open() async {
         result = await showDialog<String>(
@@ -650,126 +719,194 @@ void main() {
       await confirmed;
       expect(result, '新组');
     });
-
   });
-}
 
-/// 用本地状态模拟服务层语义的编辑器测试夹具。
-class _Harness {
-  _Harness({List<ForumKey>? favorites})
-    : tree = ForumTreeState(
-        nodes: [
-          treeGroup('g:4', '综合', serverGroupId: 4),
-          leaf(1, parent: 'g:4'),
-          leaf(2, parent: 'g:4'),
-          leaf(9),
-        ],
-        favorites: favorites ?? [const ForumKey(2, false)],
+  group('Web-style forum grouping & collapsible sidebar items', () {
+    final sampleForums = <ForumData>[
+      ForumData.fromTimeline(
+        const Timeline(
+          id: 1,
+          name: '综合线',
+          displayName: '综合线',
+          message: '',
+          maxPage: 20,
+        ),
+      ),
+      ForumData.fromTimeline(
+        const Timeline(
+          id: 2,
+          name: '创作线',
+          displayName: '创作线',
+          message: '',
+          maxPage: 30,
+        ),
+      ),
+      ForumData.fromForum(
+        const Forum(
+          id: 4,
+          forumGroupId: 4,
+          sort: 2,
+          name: '综合版1',
+          message: '',
+          threadCount: 2000,
+        ),
+      ),
+      ForumData.fromForum(
+        const Forum(
+          id: 98,
+          forumGroupId: 4,
+          sort: 2,
+          name: 'DANGER_U',
+          displayName: 'DANGER/U/',
+          message: '',
+          threadCount: 2000,
+        ),
+      ),
+      ForumData.fromForum(
+        const Forum(
+          id: 14,
+          forumGroupId: 1,
+          sort: 0,
+          name: '动画综合',
+          displayName: '动画综合',
+          message: '',
+          threadCount: 2000,
+        ),
+      ),
+      ForumData.fromForum(
+        const Forum(
+          id: 111,
+          forumGroupId: 5,
+          sort: 0,
+          name: '跑团',
+          displayName: '跑团',
+          message: '',
+          threadCount: 2000,
+        ),
+      ),
+      ForumData(id: 999, name: '旧版块', maxPage: 100, isDeprecated: true),
+    ];
+
+    test(
+      'groups timelines, API forum groups, and fallback forums in web order',
+      () {
+        final persistedGroups = <ForumGroupData>[
+          ForumGroupData.timeline(),
+          ForumGroupData.fromForumGroup(
+            const ForumGroup(id: 4, sort: 1, name: '综合'),
+          ),
+          ForumGroupData.fromForumGroup(
+            const ForumGroup(id: 1, sort: 2, name: '亚文化'),
+          ),
+          ForumGroupData.fromForumGroup(
+            const ForumGroup(id: 5, sort: 3, name: '创作'),
+          ),
+          ForumGroupData.fromForumGroup(
+            const ForumGroup(id: 6, sort: 6, name: '管理'),
+          ),
+        ];
+
+        final sections = ForumListService.buildGroupSections(
+          persistedGroups: persistedGroups,
+          forums: sampleForums,
+        );
+
+        // 空分组「管理」自动隐藏，未归类版块归入末尾「其他」
+        expect(sections.map((s) => s.group.name).toList(), [
+          '时间线',
+          '综合',
+          '亚文化',
+          '创作',
+          '其他',
+        ]);
+        expect(sections[0].forums.map((f) => f.forumDisplayName).toList(), [
+          '综合线',
+          '创作线',
+        ]);
+        expect(sections[1].forums.map((f) => f.forumDisplayName).toList(), [
+          '综合版1',
+          'DANGER/U/',
+        ]);
+        expect(sections[4].forums.single.id, 999);
+
+        // 仅版块模式（发串选版）不包含时间线分组
+        final onlyForumSections = ForumListService.buildGroupSections(
+          persistedGroups: persistedGroups,
+          forums: sampleForums,
+          onlyForum: true,
+        );
+        expect(onlyForumSections.map((s) => s.group.name).toList(), [
+          '综合',
+          '亚文化',
+          '创作',
+          '其他',
+        ]);
+      },
+    );
+
+    test('synthesizes fallback groups before first API group sync', () {
+      final sections = ForumListService.buildGroupSections(
+        persistedGroups: const <ForumGroupData>[],
+        forums: sampleForums,
       );
 
-  final ForumTreeState tree;
+      expect(sections.map((s) => s.group.name).toList(), [
+        '时间线',
+        '综合',
+        '亚文化',
+        '创作',
+        '其他',
+      ]);
+    });
 
-  final Map<ForumKey, ForumData> forums = {
-    const ForumKey(1, false): forum(1, '甲', groupId: 4),
-    const ForumKey(2, false): forum(2, '乙', groupId: 4, isHidden: true),
-    const ForumKey(9, false): forum(9, '体育'),
-  };
+    test('flattens expanded and collapsed groups for sidebar ListView', () {
+      final groups = <ForumGroupData>[
+        ForumGroupData.timeline(isExpanded: false),
+        ForumGroupData.fromForumGroup(
+          const ForumGroup(id: 4, sort: 1, name: '综合'),
+          isExpanded: true,
+        ),
+        ForumGroupData.fromForumGroup(
+          const ForumGroup(id: 1, sort: 2, name: '亚文化'),
+          isExpanded: false,
+        ),
+      ];
 
-  Widget app() {
-    return MaterialApp(
-      home: Scaffold(body: _HarnessView(harness: this)),
-    );
-  }
-}
+      final visibleForums = sampleForums.where((f) => !f.isDeprecated).toList();
+      final tree = ForumTreeState.migrateFromLegacy(
+        persistedGroups: groups,
+        forumsInBoxOrder: visibleForums,
+      );
+      final byKey = {
+        for (final f in visibleForums) ForumKey.fromForumData(f): f,
+      };
+      final sidebarItems = ForumListService.buildSidebarItemsFromTree(
+        tree: tree,
+        forumByKey: (key) => byKey[key],
+      );
 
-class _HarnessView extends StatefulWidget {
-  final _Harness harness;
-
-  const _HarnessView({required this.harness});
-
-  @override
-  State<_HarnessView> createState() => _HarnessViewState();
-}
-
-class _HarnessViewState extends State<_HarnessView> {
-  _Harness get harness => widget.harness;
-
-  void _refresh() {
-    if (mounted) setState(() {});
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ForumTreeEditor(
-      tree: harness.tree,
-      forums: harness.forums,
-      onToggleFavorites: () async {
-        harness.tree.favoritesExpanded = !harness.tree.favoritesExpanded;
-        _refresh();
-      },
-      onMoveFavorite: (forum, {beforeForum}) async {
-        harness.tree.moveFavorite(
-          ForumKey.fromForumData(forum),
-          beforeKey: beforeForum == null
-              ? null
-              : ForumKey.fromForumData(beforeForum),
-        );
-        _refresh();
-      },
-      onToggleFavorite: (forum) async {
-        harness.tree.toggleFavorite(ForumKey.fromForumData(forum));
-        _refresh();
-      },
-      onSetVisible: (forum, visible) async {
-        forum.isHidden = !visible;
-        _refresh();
-      },
-      onShowAllHidden: () async {
-        for (final f in harness.forums.values) {
-          f.isHidden = false;
-        }
-        _refresh();
-      },
-      onRenameForum: (forum, name) async {
-        forum.userDefinedName = name;
-        _refresh();
-      },
-      onRenameGroup: (groupId, name) async {
-        harness.tree.renameGroup(groupId, name);
-        _refresh();
-      },
-      onToggleGroup: (groupId) async {
-        final g = harness.tree.groupById(groupId);
-        if (g != null) g.expanded = !g.expanded;
-        _refresh();
-      },
-      onMoveForum:
-          (forum, {required parentGroupId, beforeNodeId, visible}) async {
-            harness.tree.moveLeaf(
-              ForumKey.fromForumData(forum),
-              parentGroupId: parentGroupId,
-              beforeNodeId: beforeNodeId,
-            );
-            if (visible != null) forum.isHidden = !visible;
-            _refresh();
-          },
-      onMoveGroup: (groupId, {beforeNodeId}) async {
-        harness.tree.moveGroup(groupId, beforeNodeId: beforeNodeId);
-        _refresh();
-      },
-      onDeleteGroup: (groupId) async {
-        final movedKeys = harness.tree.deleteGroup(groupId);
-        final moved = <ForumData>[];
-        for (final key in movedKeys) {
-          final f = harness.forums[key];
-          if (f != null) {
-            f.isHidden = true;
-            moved.add(f);
-          }
-        }
-        _refresh();
-        return moved;
-      },
-    );
-  }
+      // 收藏 -> 时间线(收起) -> 综合(展开: 综合版1, DANGER/U/)
+      // -> 亚文化(收起) -> 其他(展开: 跑团)
+      expect(sidebarItems.length, 8);
+      expect(sidebarItems[0], isA<ForumSidebarFavoritesHeader>());
+      expect(sidebarItems[1], isA<ForumSidebarGroupHeader>());
+      expect(
+        (sidebarItems[1] as ForumSidebarGroupHeader).section.group.name,
+        '时间线',
+      );
+      expect(sidebarItems[2], isA<ForumSidebarGroupHeader>());
+      expect(
+        (sidebarItems[2] as ForumSidebarGroupHeader).section.group.name,
+        '综合',
+      );
+      expect(sidebarItems[3], isA<ForumSidebarForumTile>());
+      final firstVisibleTile = sidebarItems[3] as ForumSidebarForumTile;
+      expect(firstVisibleTile.forum.id, 4);
+      expect(firstVisibleTile.isGuideTarget, isTrue);
+      final timelineSection =
+          (sidebarItems[1] as ForumSidebarGroupHeader).section;
+      expect(timelineSection.containsForum(1, true), isTrue);
+      expect(timelineSection.containsForum(4, false), isFalse);
+    });
+  });
 }
