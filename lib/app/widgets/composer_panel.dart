@@ -2254,7 +2254,7 @@ class _ComposerForumPanelState extends State<ComposerForumPanel> {
                               const SizedBox(width: 4.0),
                               Expanded(
                                 child: Text(
-                                  '收藏 (${forums.length})',
+                                  '收藏',
                                   style: theme.textTheme.bodySmall?.copyWith(
                                     fontWeight: FontWeight.bold,
                                   ),

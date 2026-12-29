@@ -126,14 +126,9 @@ sealed class ForumSidebarItem {
 /// 侧栏最上方的收藏节点，和分组一样可展开收起，
 /// 展开后子项是已收藏版块，隐藏的也照样出现。
 class ForumSidebarFavoritesHeader extends ForumSidebarItem {
-  final int count;
-
   final bool expanded;
 
-  const ForumSidebarFavoritesHeader({
-    required this.count,
-    required this.expanded,
-  });
+  const ForumSidebarFavoritesHeader({required this.expanded});
 }
 
 class ForumSidebarGroupHeader extends ForumSidebarItem {
@@ -412,10 +407,7 @@ class ForumListService extends GetxService {
       for (final key in tree.favorites) ?forumByKey(key),
     ];
     final items = <ForumSidebarItem>[
-      ForumSidebarFavoritesHeader(
-        count: favoriteForums.length,
-        expanded: tree.favoritesExpanded,
-      ),
+      ForumSidebarFavoritesHeader(expanded: tree.favoritesExpanded),
       if (tree.favoritesExpanded)
         for (final forum in favoriteForums)
           ForumSidebarForumTile(
