@@ -1,6 +1,5 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 
 import '../data/services/image.dart';
@@ -31,7 +30,6 @@ class _SaveImagePath extends StatelessWidget {
         onTap: () async {
           try {
             final path = await getDirectoryPathOsFirst(
-              context,
               // autocorrect: false
               dialogTitle: 'X岛',
               // autocorrect: true
@@ -279,8 +277,62 @@ class _ShowGuide extends StatelessWidget {
   }
 }
 
-class _DebugLog extends StatelessWidget {
+class _DebugLog extends StatefulWidget {
   const _DebugLog();
+
+  @override
+  State<_DebugLog> createState() => _DebugLogState();
+}
+
+class _DebugLogState extends State<_DebugLog> {
+  bool _selecting = false;
+
+  /// 选日志文件夹，选好并确认能写才返回 true，取消或失败返回 false。
+  Future<bool> _selectLogFolder(SettingsService settings) async {
+    if (_selecting) return false;
+    _selecting = true;
+    try {
+      if (!await requestFolderWritePermission()) {
+        showToast('没有存储权限无法选择日志文件夹');
+        return false;
+      }
+      final path = await getDirectoryPathOsFirst(
+        dialogTitle: '日志文件夹',
+        initialDirectory: settings.debugLogFolderPath,
+      );
+      if (path == null) return false;
+      if (GetPlatform.isAndroid && path == '/') {
+        showToast('获取日志文件夹失败');
+        return false;
+      }
+      await DebugLog.switchFolder(path);
+      settings.debugLogFolderPath = path;
+      DebugLog.log('日志文件夹已设置');
+      showToast('日志文件夹已设置');
+      return true;
+    } catch (e) {
+      showToast('设置日志文件夹失败：$e');
+      return false;
+    } finally {
+      _selecting = false;
+      if (mounted) setState(() {});
+    }
+  }
+
+  Future<void> _onSwitchChanged(SettingsService settings, bool value) async {
+    // 没选日志文件夹时打开开关先选文件夹，取消或失败开关保持关闭；
+    // 已经选过文件夹时直接生效，关闭开关不清除已选文件夹。
+    if (SettingsService.debugLogNeedsFolder(
+        turningOn: value,
+        isWeb: kIsWeb,
+        folderPath: settings.debugLogFolderPath)) {
+      if (await _selectLogFolder(settings)) {
+        settings.debugLogEnabled = true;
+      }
+      return;
+    }
+    settings.debugLogEnabled = value;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -293,19 +345,15 @@ class _DebugLog extends StatelessWidget {
           SwitchListTile(
             title: const Text('调试日志'),
             value: settings.debugLogEnabled,
-            onChanged: (value) => settings.debugLogEnabled = value,
+            onChanged: (value) => _onSwitchChanged(settings, value),
           ),
           if (!kIsWeb)
             ListTile(
-              title: const Text('打开日志文件夹'),
-              onTap: () => DebugLog.openLogFolder(),
-              onLongPress: () async {
-                final path = await DebugLog.logFilePath();
-                if (path != null) {
-                  await Clipboard.setData(ClipboardData(text: path));
-                  showToast('日志路径已复制');
-                }
-              },
+              title: const Text('日志文件夹'),
+              subtitle: settings.debugLogFolderPath != null
+                  ? Text(settings.debugLogFolderPath!)
+                  : null,
+              onTap: () => _selectLogFolder(settings),
             ),
         ],
       ),
