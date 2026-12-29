@@ -1053,14 +1053,118 @@ class ForumListService extends GetxService {
   }
 }
 
+
+/// 版块 JSON 数据的校验结果：版块、分组、树状态与跳过数。
+class _ForumBackupRecords {
+  final List<Map<String, dynamic>> forums;
+  final List<Map<String, dynamic>> groups;
+  final Map<String, dynamic>? tree;
+  final int skipped;
+
+  const _ForumBackupRecords({
+    required this.forums,
+    required this.groups,
+    required this.tree,
+    required this.skipped,
+  });
+
+  Map<String, dynamic> toJson() => {
+        'forums': forums,
+        'groups': groups,
+        if (tree != null) 'tree': tree,
+      };
+}
+
+_ForumBackupRecords? _validateForumBackup(Object? section) {
+  if (section is! Map) return null;
+  final map = section.cast<String, dynamic>();
+  final forums = validateRecordSection(map['forums'], validateForumRecord);
+  if (forums == null) return null;
+  var skipped = forums.skipped;
+  var groups = const ValidatedRecords([], 0);
+  if (map.containsKey('groups') && map['groups'] != null) {
+    final validated =
+        validateRecordSection(map['groups'], validateForumGroupRecord);
+    if (validated == null) return null;
+    groups = validated;
+    skipped += groups.skipped;
+  }
+  Map<String, dynamic>? tree;
+  if (map.containsKey('tree') && map['tree'] != null) {
+    final validated = validateForumTree(map['tree']);
+    if (validated == null) {
+      skipped++;
+    } else {
+      tree = validated.tree;
+      skipped += validated.skipped;
+    }
+  }
+  return _ForumBackupRecords(
+    forums: forums.records,
+    groups: groups.records,
+    tree: tree,
+    skipped: skipped,
+  );
+}
+
+Map<String, dynamic> _forumGroupToRecord(ForumGroupData group) => {
+      'id': group.id,
+      'sort': group.sort,
+      'name': group.name,
+      'status': group.status,
+      'isExpanded': group.isExpanded,
+    };
+
 class ForumListBackupData extends BackupData {
+  final Map<String, dynamic> Function()? _data;
+
   @override
   String get title => '时间线和版块';
 
-  ForumListBackupData();
+  @override
+  String get itemId => BackupItemId.forums;
+
+  @override
+  List<String> get encodings => backupEncodings();
+
+  ForumListBackupData({Map<String, dynamic> Function()? data}) : _data = data;
+
+  @override
+  Future<Map<String, dynamic>> jsonData() async {
+    if (_data != null) return _data();
+    final service = ForumListService.to;
+    return {
+      'forums': [
+        for (final forum in service._forumBox.values)
+          {
+            'id': forum.id,
+            'name': forum.name,
+            'displayName': forum.displayName,
+            'message': forum.message,
+            'maxPage': forum.maxPage,
+            'isTimeline': forum.isTimeline,
+            'forumGroupId': forum.forumGroupId,
+            'isDeprecated': forum.isDeprecated,
+            'userDefinedName': forum.userDefinedName,
+            'isHidden': forum.isHidden,
+            'sort': forum.sort,
+          },
+      ],
+      'groups': [
+        for (final group in service._forumGroupBox.values)
+          _forumGroupToRecord(group),
+      ],
+      'tree': service._tree.toJson(),
+    };
+  }
 
   @override
   Future<void> backup(String dir) async {
+    await writeBackupJsonFile(dir, itemId, await jsonData());
+    if (kIsWeb) {
+      progress = 1.0;
+      return;
+    }
     await ForumListService.to._forumBox.close();
     await ForumListService.to._forumGroupBox.close();
     await ForumListService.to._forumTreeBox.close();
@@ -1077,29 +1181,160 @@ class ForumListBackupData extends BackupData {
 }
 
 class ForumListRestoreData extends RestoreData {
+  final RestoreFixture? _fixture;
+
   @override
   String get title => '时间线和版块';
 
   @override
   String get subTitle => '会覆盖自定义名字、顺序和显隐';
 
-  ForumListRestoreData();
+  @override
+  String get itemId => BackupItemId.forums;
+
+  ForumListRestoreData({RestoreFixture? fixture}) : _fixture = fixture;
+
+  Future<({ _ForumBackupRecords? data, String? error, String? note})> _source(
+      BackupPackage pkg) async {
+    final section = backupJsonSection(pkg, itemId: itemId);
+    String? note;
+    if (section.present && !section.corrupt) {
+      final data = _validateForumBackup(section.section);
+      if (data != null) return (data: data, error: null, note: null);
+      return (data: null, error: corruptBackupItemReason, note: null);
+    }
+    if (section.corrupt) {
+      note = 'JSON 数据损坏，已改用原生格式数据。';
+    }
+    if (pkg.entryBytes(itemId, BackupEncoding.hive) == null) {
+      return (
+        data: null,
+        error:
+            section.corrupt ? corruptBackupItemReason : missingBackupItemReason,
+        note: null
+      );
+    }
+    if (kIsWeb) {
+      return (data: null, error: nativeOnlyBackupItemReason, note: null);
+    }
+    final dir = pkg.extractedDir;
+    if (dir == null) {
+      return (data: null, error: '备份包还没有解压，无法读取原生格式数据。', note: null);
+    }
+    try {
+      return (data: await _readHiveForums(dir), error: null, note: note);
+    } catch (_) {
+      return (data: null, error: corruptBackupItemReason, note: null);
+    }
+  }
+
+  /// 读旧 Hive 版块、分组与树状态，统一成 JSON 记录形态再校验。
+  Future<_ForumBackupRecords> _readHiveForums(String dir) async {
+    final forumBox = await Hive.openBox<ForumData>(
+        hiveBackupName(HiveBoxName.forums),
+        path: dir);
+    final List<Map<String, dynamic>> forums;
+    try {
+      forums = [
+        for (final forum in forumBox.values)
+          {
+            'id': forum.id,
+            'name': forum.name,
+            'displayName': forum.displayName,
+            'message': forum.message,
+            'maxPage': forum.maxPage,
+            'isTimeline': forum.isTimeline,
+            'forumGroupId': forum.forumGroupId,
+            'isDeprecated': forum.isDeprecated,
+            'userDefinedName': forum.userDefinedName,
+            'isHidden': forum.isHidden,
+            'sort': forum.sort,
+          },
+      ];
+    } finally {
+      await forumBox.close();
+      await deleteHiveBackupLockFileInDir(dir, HiveBoxName.forums);
+    }
+
+    var groups = <Map<String, dynamic>>[];
+    if (await hiveBackupFileInDir(dir, HiveBoxName.forumGroups).exists()) {
+      final groupBox = await Hive.openBox<ForumGroupData>(
+          hiveBackupName(HiveBoxName.forumGroups),
+          path: dir);
+      try {
+        groups = [
+          for (final group in groupBox.values) _forumGroupToRecord(group),
+        ];
+      } finally {
+        await groupBox.close();
+        await deleteHiveBackupLockFileInDir(dir, HiveBoxName.forumGroups);
+      }
+    }
+
+    Object? tree;
+    if (await hiveBackupFileInDir(dir, HiveBoxName.forumTree).exists()) {
+      final treeBox = await Hive.openBox<dynamic>(
+          hiveBackupName(HiveBoxName.forumTree),
+          path: dir);
+      try {
+        final state = treeBox.get('state');
+        if (state is String && state.isNotEmpty) {
+          tree = jsonDecode(state);
+        }
+      } finally {
+        await treeBox.close();
+        await deleteHiveBackupLockFileInDir(dir, HiveBoxName.forumTree);
+      }
+    }
+
+    return _validateForumBackup(
+        {'forums': forums, 'groups': groups, 'tree': tree})!;
+  }
 
   @override
-  Future<bool> canRestore(String dir) =>
-      hiveBackupFileInDir(dir, HiveBoxName.forums).exists();
+  Future<RestorePreflight> preflight(BackupPackage pkg,
+      {RestorePreflightContext? context}) async {
+    final reason = pkg.incompatibilityReason(itemId);
+    if (reason != null) {
+      return RestorePreflight(
+          itemId: itemId, title: title, incompatibleReason: reason);
+    }
+    final source = await _source(pkg);
+    return RestorePreflight(
+      itemId: itemId,
+      title: title,
+      importableCount: source.data == null
+          ? 0
+          : source.data!.forums.length + source.data!.groups.length,
+      skippedCount: source.data?.skipped ?? 0,
+      incompatibleReason: source.error,
+      note: source.note,
+    );
+  }
 
-  @override
-  Future<void> restore(String dir) async {
-    final forumService = ForumListService.to;
-
-    final file = await copyHiveBackupFile(dir, HiveBoxName.forums);
-    final box =
-        await Hive.openBox<ForumData>(hiveBackupName(HiveBoxName.forums));
-    final backupMap = HashMap.fromEntries(box.values
+  Future<RestoreOutcome> _apply(_ForumBackupRecords data) async {
+    if (_fixture != null) return _fixture.apply(data.toJson());
+    final service = ForumListService.to;
+    final backupForums = [
+      for (final record in data.forums)
+        ForumData(
+          id: record['id'] as int,
+          name: record['name'] as String,
+          displayName: record['displayName'] as String,
+          message: record['message'] as String,
+          maxPage: record['maxPage'] as int,
+          isTimeline: record['isTimeline'] as bool,
+          forumGroupId: record['forumGroupId'] as int?,
+          isDeprecated: record['isDeprecated'] as bool,
+          userDefinedName: record['userDefinedName'] as String?,
+          isHidden: record['isHidden'] as bool,
+          sort: record['sort'] as int,
+        ),
+    ];
+    final backupMap = HashMap.fromEntries(backupForums
         .map((forum) => MapEntry(_ForumKey.fromForumData(forum), forum)));
     final Map<_ForumKey, ForumData> map = {
-      for (final forum in forumService._forumBox.values)
+      for (final forum in service._forumBox.values)
         _ForumKey.fromForumData(forum): forum,
     };
 
@@ -1114,65 +1349,119 @@ class ForumListRestoreData extends RestoreData {
     }
 
     // 添加本地没有的版块
-    map.addEntries(box.values
-        .where((forum) =>
-            !forumService._forumMap.containsKey(_ForumKey.fromForumData(forum)))
-        .map((forum) => MapEntry(_ForumKey.fromForumData(forum), forum)));
+    for (final forum in backupForums) {
+      map.putIfAbsent(_ForumKey.fromForumData(forum), () => forum);
+    }
 
     // 恢复版块排序和显示/隐藏
-    await forumService._forumBox.clear();
-    for (final backupForum in box.values) {
+    await service._forumBox.clear();
+    for (final backupForum in backupForums) {
       final key = _ForumKey.fromForumData(backupForum);
       final forum = map[key];
       if (forum != null) {
         forum.isHidden = backupForum.isHidden;
-        await forumService._forumBox.add(forum.copy());
+        await service._forumBox.add(forum.copy());
         map.remove(key);
-      } else {
-        debugPrint('存在未保存的版块数据');
       }
     }
     if (map.isNotEmpty) {
-      await forumService._forumBox
-          .addAll(map.values.map((forum) => forum.copy()));
+      await service._forumBox.addAll(map.values.map((forum) => forum.copy()));
     }
 
-    await box.close();
-    await file.delete();
-    await deleteHiveBackupLockFile(HiveBoxName.forums);
-
-    if (await hiveBackupFileInDir(dir, HiveBoxName.forumGroups).exists()) {
-      final groupFile =
-          await copyHiveBackupFile(dir, HiveBoxName.forumGroups);
-      final groupBox = await Hive.openBox<ForumGroupData>(
-          hiveBackupName(HiveBoxName.forumGroups));
-      if (groupBox.isNotEmpty) {
-        await forumService._forumGroupBox.clear();
-        await forumService._forumGroupBox
-            .addAll(groupBox.values.map((g) => g.copy()));
-      }
-      await groupBox.close();
-      await groupFile.delete();
-      await deleteHiveBackupLockFile(HiveBoxName.forumGroups);
+    if (data.groups.isNotEmpty) {
+      await service._forumGroupBox.clear();
+      await service._forumGroupBox.addAll([
+        for (final record in data.groups)
+          ForumGroupData(
+            id: record['id'] as int,
+            sort: record['sort'] as int,
+            name: record['name'] as String,
+            status: record['status'] as String,
+            isExpanded: record['isExpanded'] as bool,
+          ),
+      ]);
     }
 
     var treeRestored = false;
-    if (await hiveBackupFileInDir(dir, HiveBoxName.forumTree).exists()) {
-      final treeFile =
-          await copyHiveBackupFile(dir, HiveBoxName.forumTree);
-      final treeBox = await Hive.openBox<dynamic>(
-          hiveBackupName(HiveBoxName.forumTree));
-      final state = treeBox.get('state');
-      if (state is String && state.isNotEmpty) {
-        await forumService._forumTreeBox.put('state', state);
-        treeRestored = true;
-      }
-      await treeBox.close();
-      await treeFile.delete();
-      await deleteHiveBackupLockFile(HiveBoxName.forumTree);
+    if (data.tree != null) {
+      await service._forumTreeBox.put('state', jsonEncode(data.tree));
+      treeRestored = true;
     }
-    await forumService._reloadTreeAfterRestore(treeRestored: treeRestored);
+    await service._reloadTreeAfterRestore(treeRestored: treeRestored);
 
     progress = 1.0;
+    return RestoreOutcome(
+      itemId: itemId,
+      importedCount: data.forums.length + data.groups.length,
+      skippedCount: data.skipped,
+    );
+  }
+
+  @override
+  Future<RestoreOutcome> applyPackage(BackupPackage pkg,
+      {RestorePreflightContext? context}) async {
+    final source = await _source(pkg);
+    if (source.data == null) {
+      return RestoreOutcome(itemId: itemId, failureReason: source.error);
+    }
+    return _apply(source.data!);
+  }
+
+  @override
+  Future<Object?> snapshot() async {
+    if (_fixture != null) return _fixture.snapshot?.call();
+    final service = ForumListService.to;
+    return (
+      forums: {
+        for (final e in service._forumBox.toMap().entries)
+          e.key: e.value.copy(),
+      },
+      groups: {
+        for (final e in service._forumGroupBox.toMap().entries)
+          e.key: e.value.copy(),
+      },
+      treeState: service._forumTreeBox.get('state'),
+      tree: service._tree.copy(),
+    );
+  }
+
+  @override
+  Future<void> rollback(Object? snapshot) async {
+    if (_fixture != null) {
+      await _fixture.rollback?.call(snapshot);
+      return;
+    }
+    if (snapshot
+        is ({
+          Map<dynamic, ForumData> forums,
+          Map<dynamic, ForumGroupData> groups,
+          Object? treeState,
+          ForumTreeState tree
+        })) {
+      final service = ForumListService.to;
+      await service._forumBox.clear();
+      await service._forumBox.putAll(snapshot.forums);
+      await service._forumGroupBox.clear();
+      await service._forumGroupBox.putAll(snapshot.groups);
+      if (snapshot.treeState == null) {
+        await service._forumTreeBox.delete('state');
+      } else {
+        await service._forumTreeBox.put('state', snapshot.treeState);
+      }
+      service._tree = snapshot.tree;
+      service._updateForumMap();
+      service._updateDisplayedForumIndexNotifier();
+      service._notifyUpdateForumName();
+    }
+  }
+
+  @override
+  Future<bool> canRestore(String dir) =>
+      hiveBackupFileInDir(dir, HiveBoxName.forums).exists();
+
+  @override
+  Future<void> restore(String dir) async {
+    final data = await _readHiveForums(dir);
+    await _apply(data);
   }
 }

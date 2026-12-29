@@ -37,6 +37,9 @@ Future<void> deleteHiveBackupFile(String name) =>
 Future<void> deleteHiveBackupLockFile(String name) =>
     _hiveBackupLockFile(name).deleteIfExist();
 
+Future<void> deleteHiveBackupLockFileInDir(String dir, String name) =>
+    File(join(dir, _hiveLockFilename(hiveBackupName(name)))).deleteIfExist();
+
 Future<File> copyHiveFileToBackupDir(String dir, String name) =>
     hiveFile(name).copy(hiveBackupFilePathInDir(dir, name));
 

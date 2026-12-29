@@ -7,9 +7,15 @@ Future<String> runNativeBackupData(
   List<BackupData> list,
   ValueSetter<int> setCompleteNum,
 ) {
-  throw UnsupportedError('Web 端请使用 JSON 备份导出');
+  throw UnsupportedError('Web 端请使用统一 zip 备份导出');
 }
 
 Future<ExtractedBackupDir> unzipNativeBackupFile(String backupFile) {
-  throw UnsupportedError('Web 端请使用 JSON 备份导入');
+  throw UnsupportedError('Web 端备份包不解压到目录');
 }
+
+Future<void> writeBackupJsonFile(
+  String dir,
+  String itemId,
+  Map<String, dynamic> data,
+) async {}

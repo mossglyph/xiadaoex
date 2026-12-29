@@ -1293,17 +1293,149 @@ class SettingsService extends GetxService with WidgetsBindingObserver {
   }
 }
 
+
+/// ForumData 转成 JSON 记录，字段与键表校验对齐。
+Map<String, dynamic> forumDataToRecord(ForumData forum) => {
+      'id': forum.id,
+      'name': forum.name,
+      'displayName': forum.displayName,
+      'message': forum.message,
+      'maxPage': forum.maxPage,
+      'isTimeline': forum.isTimeline,
+      'forumGroupId': forum.forumGroupId,
+      'isDeprecated': forum.isDeprecated,
+      'userDefinedName': forum.userDefinedName,
+      'isHidden': forum.isHidden,
+      'sort': forum.sort,
+    };
+
+ForumData forumDataFromRecord(Map<String, dynamic> record) => ForumData(
+      id: record['id'] as int,
+      name: record['name'] as String,
+      displayName: record['displayName'] as String? ?? '',
+      message: record['message'] as String? ?? '',
+      maxPage: record['maxPage'] as int,
+      isTimeline: record['isTimeline'] as bool? ?? false,
+      forumGroupId: record['forumGroupId'] as int?,
+      isDeprecated: record['isDeprecated'] as bool? ?? false,
+      userDefinedName: record['userDefinedName'] as String?,
+      isHidden: record['isHidden'] as bool? ?? false,
+      sort: record['sort'] as int? ?? 0,
+    );
+
+/// 导出过滤：只留键表内的键（含 feedId、initialForum），
+/// 本机路径类键和旧键不在键表里，自然不会导出。
+/// initialForum 统一转成 Map。
+Map<String, dynamic> filteredSettingsValues(Map<dynamic, dynamic> raw) {
+  final result = <String, dynamic>{};
+  for (final spec in settingSpecs) {
+    if (!raw.containsKey(spec.key)) continue;
+    final value = raw[spec.key];
+    if (spec.key == Settings.initialForum) {
+      if (value is ForumData) {
+        result[spec.key] = forumDataToRecord(value);
+      } else if (value is Map) {
+        result[spec.key] = value.cast<String, dynamic>();
+      }
+    } else {
+      result[spec.key] = value;
+    }
+  }
+  return result;
+}
+
+/// 从包里取设置原始键值：优先 JSON，损坏或没有时回退旧 Hive 条目。
+Future<({Map<String, dynamic>? values, String? error, String? note})>
+    _settingsSource(BackupPackage pkg) async {
+  final section = backupJsonSection(pkg, itemId: BackupItemId.settings);
+  String? note;
+  if (section.present && !section.corrupt && section.section is Map) {
+    return (
+      values: (section.section as Map).cast<String, dynamic>(),
+      error: null,
+      note: null
+    );
+  }
+  if (section.corrupt) {
+    note = 'JSON 数据损坏，已改用原生格式数据。';
+  }
+  final hasHive =
+      pkg.entryBytes(BackupItemId.settings, BackupEncoding.hive) != null;
+  if (!hasHive) {
+    return (
+      values: null,
+      error: section.corrupt ? corruptBackupItemReason : missingBackupItemReason,
+      note: null
+    );
+  }
+  if (kIsWeb) {
+    return (values: null, error: nativeOnlyBackupItemReason, note: null);
+  }
+  final dir = pkg.extractedDir;
+  if (dir == null) {
+    return (values: null, error: '备份包还没有解压，无法读取原生格式数据。', note: null);
+  }
+  try {
+    final values = await _readSettingsHiveValues(dir);
+    return (values: values, error: null, note: note);
+  } catch (_) {
+    return (values: null, error: corruptBackupItemReason, note: null);
+  }
+}
+
+Future<Map<String, dynamic>> _readSettingsHiveValues(String dir) async {
+  final box = await Hive.openBox(hiveBackupName(HiveBoxName.settings),
+      path: dir);
+  try {
+    return filteredSettingsValues(box.toMap());
+  } finally {
+    await box.close();
+    await deleteHiveBackupLockFileInDir(dir, HiveBoxName.settings);
+  }
+}
+
 class SettingsBackupData extends BackupData {
+  final Map<String, dynamic> Function()? _values;
+
   @override
   String get title => '设置';
 
-  SettingsBackupData();
+  @override
+  String get itemId => BackupItemId.settings;
+
+  @override
+  List<String> get encodings => backupEncodings();
+
+  SettingsBackupData({Map<String, dynamic> Function()? values})
+      : _values = values;
+
+  @override
+  Future<Map<String, dynamic>> jsonData() async => filteredSettingsValues(
+      _values?.call() ?? SettingsService.to._settingsBox.toMap());
 
   @override
   Future<void> backup(String dir) async {
-    await SettingsService.to._settingsBox.close();
-
-    await copyHiveFileToBackupDir(dir, HiveBoxName.settings);
+    final values = await jsonData();
+    await writeBackupJsonFile(dir, itemId, values);
+    if (!kIsWeb) {
+      // 原生 Hive 条目只写过滤后的盒，不再整盒复制，
+      // 本机路径类键不会进备份包。
+      final box = await Hive.openBox(hiveBackupName(HiveBoxName.settings),
+          path: dir);
+      try {
+        await box.clear();
+        await box.putAll({
+          for (final e in values.entries)
+            e.key: e.key == Settings.initialForum && e.value is Map
+                ? forumDataFromRecord(
+                    (e.value as Map).cast<String, dynamic>())
+                : e.value,
+        });
+      } finally {
+        await box.close();
+        await deleteHiveBackupLockFileInDir(dir, HiveBoxName.settings);
+      }
+    }
     progress = 1.0;
   }
 }
@@ -1323,6 +1455,8 @@ class SettingsRestoreOperator implements CommonRestoreOperator {
 }
 
 class FeedIdRestoreData extends RestoreData {
+  final RestoreFixture? _fixture;
+
   // autocorrect: false
   @override
   String get title => '订阅ID';
@@ -1332,9 +1466,106 @@ class FeedIdRestoreData extends RestoreData {
   // autocorrect: true
 
   @override
+  String get itemId => BackupItemId.feedId;
+
+  @override
   CommonRestoreOperator? get commonOperator => const SettingsRestoreOperator();
 
-  FeedIdRestoreData();
+  FeedIdRestoreData({RestoreFixture? fixture}) : _fixture = fixture;
+
+  Future<({String? feedId, String? error, String? note})> _source(
+      BackupPackage pkg) async {
+    final section = backupJsonSection(pkg,
+        itemId: BackupItemId.feedId,
+        parentItemId: BackupItemId.settings,
+        sectionKey: Settings.feedId);
+    if (section.present && !section.corrupt) {
+      final raw = section.section;
+      final value = raw is Map ? raw[Settings.feedId] : raw;
+      final validated = validateSettings({Settings.feedId: value});
+      if (validated.accepted.containsKey(Settings.feedId)) {
+        return (
+          feedId: validated.accepted[Settings.feedId] as String,
+          error: null,
+          note: null
+        );
+      }
+      return (feedId: null, error: corruptBackupItemReason, note: null);
+    }
+    final settings = await _settingsSource(pkg);
+    if (settings.values == null) {
+      return (feedId: null, error: settings.error, note: null);
+    }
+    final validated = validateSettings(settings.values!);
+    final feedId = validated.accepted[Settings.feedId] as String?;
+    if (feedId == null) {
+      return (feedId: null, error: missingBackupItemReason, note: null);
+    }
+    return (feedId: feedId, error: null, note: settings.note);
+  }
+
+  @override
+  Future<RestorePreflight> preflight(BackupPackage pkg,
+      {RestorePreflightContext? context}) async {
+    final reason = pkg.incompatibilityReason(itemId) ??
+        pkg.incompatibilityReason(BackupItemId.settings);
+    if (reason != null) {
+      return RestorePreflight(
+          itemId: itemId, title: title, incompatibleReason: reason);
+    }
+    final source = await _source(pkg);
+    return RestorePreflight(
+      itemId: itemId,
+      title: title,
+      importableCount: source.feedId != null ? 1 : 0,
+      skippedCount: source.feedId != null ? 0 : 1,
+      incompatibleReason: source.error,
+      note: source.note,
+    );
+  }
+
+  @override
+  Future<RestoreOutcome> applyPackage(BackupPackage pkg,
+      {RestorePreflightContext? context}) async {
+    final source = await _source(pkg);
+    if (source.feedId == null) {
+      return RestoreOutcome(
+          itemId: itemId, skippedCount: 1, failureReason: source.error);
+    }
+    if (_fixture != null) {
+      return _fixture.apply(source.feedId);
+    }
+    await SettingsService.to._settingsBox
+        .put(Settings.feedId, source.feedId);
+    progress = 1.0;
+    return RestoreOutcome(itemId: itemId, importedCount: 1);
+  }
+
+  @override
+  Future<Object?> snapshot() async {
+    if (_fixture != null) return _fixture.snapshot?.call();
+    final box = SettingsService.to._settingsBox;
+    return (
+      present: box.containsKey(Settings.feedId),
+      value: box.get(Settings.feedId)
+    );
+  }
+
+  @override
+  Future<void> rollback(Object? snapshot) async {
+    if (_fixture != null) {
+      await _fixture.rollback?.call(snapshot);
+      return;
+    }
+    if (snapshot is ({bool present, Object? value})) {
+      final box = SettingsService.to._settingsBox;
+      if (snapshot.present) {
+        await box.put(Settings.feedId, snapshot.value);
+      } else {
+        await box.delete(Settings.feedId);
+      }
+    }
+  }
 
   @override
   Future<bool> canRestore(String dir) =>
@@ -1342,72 +1573,18 @@ class FeedIdRestoreData extends RestoreData {
 
   @override
   Future<void> restore(String dir) async {
-    final box = await Hive.openBox(hiveBackupName(HiveBoxName.settings));
-    if (box.containsKey(Settings.feedId)) {
-      await SettingsService.to._settingsBox
-          .put(Settings.feedId, box.get(Settings.feedId));
+    final values = await _readSettingsHiveValues(dir);
+    final validated = validateSettings(values);
+    final feedId = validated.accepted[Settings.feedId];
+    if (feedId != null) {
+      await SettingsService.to._settingsBox.put(Settings.feedId, feedId);
     }
-    await box.close();
-
     progress = 1.0;
   }
 }
 
 class SettingsRestoreData extends RestoreData {
-  static final List<String> _settings = [
-    Settings.isRestoreTabs,
-    Settings.showImage,
-    Settings.showLargeImageInPost,
-    Settings.isWatermark,
-    Settings.isJumpToLastBrowsePage,
-    Settings.isJumpToLastBrowsePosition,
-    Settings.isAfterPostRefresh,
-    Settings.dismissibleTab,
-    Settings.selectCookieBeforePost,
-    Settings.forbidDuplicatedPosts,
-    Settings.useHtmlFeed,
-    Settings.useBackupApi,
-    Settings.connectionTimeout,
-    Settings.cacheImageCount,
-    Settings.themeMode,
-    Settings.addBlueIslandEmoticons,
-    Settings.restoreForumPage,
-    Settings.addDeleteFeedInThread,
-    Settings.longPressButtonToOpenNewTab,
-    Settings.maxPagesEachTab,
-    Settings.imageDisposeDistance,
-    Settings.fixedImageDisposeRatio,
-    Settings.endDrawerContent,
-    Settings.autoHideAppBar,
-    Settings.hideFloatingButton,
-    Settings.autoHideFloatingButton,
-    Settings.drawerEdgeDragWidthRatio,
-    if (SettingsService.isAllowTransparentSystemNavigationBar)
-      Settings.transparentSystemNavigationBar,
-    Settings.showPoCookieTag,
-    Settings.poCookieColor,
-    Settings.showUserCookieNote,
-    Settings.showUserCookieColor,
-    Settings.showRelativeTime,
-    Settings.showLatestPostTimeInFeed,
-    Settings.postHeaderFontSize,
-    Settings.postHeaderFontWeight,
-    Settings.postHeaderLineHeight,
-    Settings.postHeaderLetterSpacing,
-    Settings.postContentFontSize,
-    Settings.postContentFontWeight,
-    Settings.postContentLineHeight,
-    Settings.postContentLetterSpacing,
-    Settings.webProxyUrl,
-    Settings.proxyImages,
-    Settings.wideLayoutMode,
-    Settings.splitPaneRatio,
-    Settings.wideSidebarExpanded,
-    Settings.showWideTabBar,
-    Settings.waterfallMaxCardWidth,
-    Settings.waterfallMaxLines,
-    Settings.enableDesktopHover,
-  ];
+  final RestoreFixture? _fixture;
 
   @override
   String get title => '设置';
@@ -1416,9 +1593,122 @@ class SettingsRestoreData extends RestoreData {
   String get subTitle => '会覆盖大部分设置';
 
   @override
+  String get itemId => BackupItemId.settings;
+
+  @override
   CommonRestoreOperator? get commonOperator => const SettingsRestoreOperator();
 
-  SettingsRestoreData();
+  SettingsRestoreData({RestoreFixture? fixture}) : _fixture = fixture;
+
+  static bool get _allowTransparentSystemNavigationBar {
+    try {
+      return SettingsService.isAllowTransparentSystemNavigationBar;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// 校验并去掉订阅 ID（单独一项）和本平台不允许的键。
+  ({Map<String, dynamic> accepted, int skipped}) _validate(
+      Map<String, dynamic> values) {
+    final validated = validateSettings(values);
+    final accepted = Map<String, dynamic>.of(validated.accepted)
+      ..remove(Settings.feedId);
+    var skipped = validated.skipped + validated.unknown;
+    if (!_allowTransparentSystemNavigationBar &&
+        accepted.remove(Settings.transparentSystemNavigationBar) != null) {
+      skipped++;
+    }
+    return (accepted: accepted, skipped: skipped);
+  }
+
+  @override
+  Future<RestorePreflight> preflight(BackupPackage pkg,
+      {RestorePreflightContext? context}) async {
+    final reason = pkg.incompatibilityReason(itemId);
+    if (reason != null) {
+      return RestorePreflight(
+          itemId: itemId, title: title, incompatibleReason: reason);
+    }
+    final source = await _settingsSource(pkg);
+    if (source.values == null) {
+      return RestorePreflight(
+          itemId: itemId,
+          title: title,
+          incompatibleReason: source.error);
+    }
+    final result = _validate(source.values!);
+    return RestorePreflight(
+      itemId: itemId,
+      title: title,
+      importableCount: result.accepted.length,
+      skippedCount: result.skipped,
+      note: source.note,
+    );
+  }
+
+  Future<RestoreOutcome> _applyValues(Map<String, dynamic> values) async {
+    final result = _validate(values);
+    if (_fixture != null) {
+      return _fixture.apply(result.accepted);
+    }
+    final box = SettingsService.to._settingsBox;
+    for (final e in result.accepted.entries) {
+      await box.put(
+        e.key,
+        e.key == Settings.initialForum && e.value is Map
+            ? forumDataFromRecord((e.value as Map).cast<String, dynamic>())
+            : e.value,
+      );
+    }
+    progress = 1.0;
+    return RestoreOutcome(
+      itemId: itemId,
+      importedCount: result.accepted.length,
+      skippedCount: result.skipped,
+    );
+  }
+
+  @override
+  Future<RestoreOutcome> applyPackage(BackupPackage pkg,
+      {RestorePreflightContext? context}) async {
+    final source = await _settingsSource(pkg);
+    if (source.values == null) {
+      return RestoreOutcome(itemId: itemId, failureReason: source.error);
+    }
+    return _applyValues(source.values!);
+  }
+
+  @override
+  Future<Object?> snapshot() async {
+    if (_fixture != null) return _fixture.snapshot?.call();
+    final box = SettingsService.to._settingsBox;
+    final values = <String, dynamic>{};
+    final absent = <String>{};
+    for (final spec in settingSpecs) {
+      if (spec.key == Settings.feedId) continue;
+      if (box.containsKey(spec.key)) {
+        final value = box.get(spec.key);
+        values[spec.key] = value is ForumData ? value.copy() : value;
+      } else {
+        absent.add(spec.key);
+      }
+    }
+    return (values: values, absent: absent);
+  }
+
+  @override
+  Future<void> rollback(Object? snapshot) async {
+    if (_fixture != null) {
+      await _fixture.rollback?.call(snapshot);
+      return;
+    }
+    if (snapshot is ({Map<String, dynamic> values, Set<String> absent})) {
+      final box = SettingsService.to._settingsBox;
+      await box.deleteAll(snapshot.absent);
+      await box.putAll(snapshot.values);
+    }
+  }
 
   @override
   Future<bool> canRestore(String dir) =>
@@ -1426,21 +1716,7 @@ class SettingsRestoreData extends RestoreData {
 
   @override
   Future<void> restore(String dir) async {
-    final settings = SettingsService.to;
-
-    final box = await Hive.openBox(hiveBackupName(HiveBoxName.settings));
-    for (final s in _settings) {
-      if (box.containsKey(s)) {
-        await settings._settingsBox.put(s, box.get(s));
-      }
-    }
-    // initialForum 需要特殊处理
-    if (box.containsKey(Settings.initialForum)) {
-      await settings._settingsBox.put(Settings.initialForum,
-          (box.get(Settings.initialForum) as ForumData).copy());
-    }
-    await box.close();
-
-    progress = 1.0;
+    final values = await _readSettingsHiveValues(dir);
+    await _applyValues(values);
   }
 }
