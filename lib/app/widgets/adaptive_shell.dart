@@ -593,7 +593,7 @@ class _CompactTabLabel extends StatelessWidget {
   }
 }
 
-/// 宽屏顶部多标签栏 + 一键切换「主从分栏 / 多列瀑布流」按钮
+/// 宽屏顶部多标签页栏 + 一键切换「主从分栏 / 多列瀑布流」按钮
 class WideTabBar extends StatefulWidget {
   static const double height = 42.0;
 

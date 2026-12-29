@@ -65,9 +65,9 @@ class TagService extends GetxService {
   static Future<int> getTaggedPostCount(int tagId) =>
       _taggedPostData.where().tagsElementEqualTo(tagId).count();
 
-  /// 删除拥有标签 [tagId] 的所有的串的标签 [tagId]
+  /// 删除拥有标记 [tagId] 的所有的串的标记 [tagId]
   ///
-  /// 串数据没有任何标签时会被删除
+  /// 串数据没有任何标记时会被删除
   static Future<void> deleteTagInPosts({required int tagId, Search? search}) =>
       isar.writeTxn(() async {
         final list = await (_buildQuery(tagId: tagId, search: search)
@@ -166,7 +166,7 @@ class TagService extends GetxService {
   Iterable<TagData> getTagsData(Iterable<int> tagsId) =>
       tagsId.map((tagId) => _tagsBox.get(tagId)).whereType<TagData>();
 
-  /// 返回标签 ID，标签不存在则新建标签，已有的标签不做任何改动
+  /// 返回标记 ID，标记不存在则新建标记，已有的标记不做任何改动
   Future<int> getTagIdOrAddNewTag(
       {required String tagName,
       Color? backgroundColor,
@@ -191,7 +191,7 @@ class TagService extends GetxService {
     return tagId;
   }
 
-  /// 修改成功返回`true`，修改失败返回`false`，失败原因通常是标签名重复
+  /// 修改成功返回`true`，修改失败返回`false`，失败原因通常是标记名重复
   Future<bool> editTag(TagData tag) async {
     final oldTagName = _tagsBox.get(tag.id)?.name;
 
@@ -209,15 +209,15 @@ class TagService extends GetxService {
 
       return true;
     } else {
-      debugPrint('不存在标签 ID：${tag.id}');
+      debugPrint('不存在标记 ID：${tag.id}');
     }
 
     return false;
   }
 
-  /// 删除标签
+  /// 删除标记
   ///
-  /// 串数据没有任何标签时会被删除
+  /// 串数据没有任何标记时会被删除
   Future<void> deleteTag(int tagId) async {
     await deleteTagInPosts(tagId: tagId);
 
@@ -227,11 +227,11 @@ class TagService extends GetxService {
       _tagsMap.remove(tag.name);
       PersistentDataService.to.deleteRecentTag(tagId);
     } else {
-      debugPrint('不存在标签 ID：$tagId');
+      debugPrint('不存在标记 ID：$tagId');
     }
   }
 
-  /// 添加串的标签
+  /// 添加串的标记
   ///
   /// 数据库里没有 [post] 的数据时会新建数据
   Future<void> addPostTag(PostBase post, int tagId, [int? forumId]) async {
@@ -252,13 +252,13 @@ class TagService extends GetxService {
 
       PersistentDataService.to.addRecentTag(tagId);
     } else {
-      debugPrint('不存在标签 ID：$tagId');
+      debugPrint('不存在标记 ID：$tagId');
     }
   }
 
-  /// 删除串的标签
+  /// 删除串的标记
   ///
-  /// 串数据没有任何标签时会被删除
+  /// 串数据没有任何标记时会被删除
   Future<void> deletePostTag({required int postId, required int tagId}) async {
     await isar.writeTxn(() async {
       final data = await _taggedPostData.get(postId);
@@ -270,7 +270,7 @@ class TagService extends GetxService {
           _taggedPostIdSet.remove(postId);
         }
       } else {
-        debugPrint('要删除标签的串 ${postId.toPostNumber()} 的数据不存在');
+        debugPrint('要删除标记的串 ${postId.toPostNumber()} 的数据不存在');
       }
     });
 
@@ -291,13 +291,13 @@ class TagService extends GetxService {
               PersistentDataService.to.addRecentTag(newTagId);
             }
           } else {
-            debugPrint('要替换标签的串 ${postId.toPostNumber()} 的数据不存在');
+            debugPrint('要替换标记的串 ${postId.toPostNumber()} 的数据不存在');
           }
         });
 
         await unpinPost(postId: postId, tagId: oldTagId);
       } else {
-        debugPrint('不存在要替换的标签 ID： $newTagId');
+        debugPrint('不存在要替换的标记 ID： $newTagId');
       }
     }
   }
@@ -322,7 +322,7 @@ class TagService extends GetxService {
         HashSet.of(await _taggedPostData.where().idProperty().findAll());
 
     isReady.value = true;
-    debugPrint('读取标签数据成功');
+    debugPrint('读取标记数据成功');
   }
 
   @override
@@ -367,7 +367,7 @@ abstract class TagBackupRestore {
     return list;
   }
 
-  /// 合并标签定义，返回导入数与因串号转换不了跳过的置顶引用数。
+  /// 合并标记定义，返回导入数与因串号转换不了跳过的置顶引用数。
   static Future<({int imported, int skippedPinned})> _applyTagDefinitions(
       List<TagData> tags) async {
     final tagService = TagService.to;
@@ -413,7 +413,7 @@ abstract class TagBackupRestore {
   }
 }
 
-/// 标签 JSON 段校验结果。
+/// 标记 JSON 段校验结果。
 class _TagBackupRecords {
   final List<Map<String, dynamic>> tags;
   final List<Map<String, dynamic>> taggedPosts;
@@ -462,10 +462,10 @@ class TagRestoreData extends RestoreData {
       IsarRestoreOperator.backupIsar.taggedPosts;
 
   @override
-  String get title => '标签';
+  String get title => '标记';
 
   @override
-  String get subTitle => '会覆盖和合并现有标签';
+  String get subTitle => '会覆盖和合并现有标记';
 
   @override
   String get itemId => BackupItemId.tags;
@@ -482,7 +482,7 @@ class TagRestoreData extends RestoreData {
       if (newTagId != null) {
         newTags.add(newTagId);
       } else {
-        debugPrint('无法获取新的标签 ID');
+        debugPrint('无法获取新的标记 ID');
       }
     }
 
@@ -597,7 +597,7 @@ class TagRestoreData extends RestoreData {
             source.data!.tags.length + source.data!.taggedPosts.length,
         skippedCount: source.data!.skipped + dependencySkipped,
         note: dependencySkipped > 0
-            ? '发串或回串历史没选或不兼容，相关标签引用会跳过。'
+            ? '发串或回串历史没选或不兼容，相关标记引用会跳过。'
             : source.note,
       );
     }

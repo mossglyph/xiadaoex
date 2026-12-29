@@ -419,7 +419,7 @@ class ThreadAppBarPopupMenuButton extends StatelessWidget {
             PopupMenuItem(height: 40.0, 
               onTap: () =>
                   postListDialog(AddOrReplacePostTagDialog(post: mainPost)),
-              child: const Text('添加主串标签'),
+              child: const Text('添加主串标记'),
             ),
           if (isBlockedPost)
             PopupMenuItem(height: 40.0, 
@@ -1057,7 +1057,7 @@ void _showThreadContextMenu({
       if (!post.isTipType)
         CursorContextMenuItem(
           icon: Icons.label_outline,
-          label: '添加标签',
+          label: '添加标记',
           onTap: () => postListDialog(AddOrReplacePostTagDialog(post: post)),
         ),
       if (!post.isTipType)

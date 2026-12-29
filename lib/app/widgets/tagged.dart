@@ -54,7 +54,7 @@ class TaggedPostListController extends PostListController {
   @override
   PostListType get postListType => PostListType.taggedPostList;
 
-  /// 标签 ID
+  /// 标记 ID
   @override
   final int id;
 
@@ -171,8 +171,8 @@ class TaggedPostListAppBarPopupMenuButton extends StatelessWidget {
           if (tag != null && count != null && count > 0)
             PopupMenuItem(height: 40.0, 
               onTap: () => postListDialog(ClearDialog(
-                text: '标签 ${tag.name} ',
-                textWidgetPrefix: '标签',
+                text: '标记 ${tag.name} ',
+                textWidgetPrefix: '标记',
                 textWidget: Tag.fromTagData(tag: tag),
                 onClear: controller._clear,
               )),
@@ -558,7 +558,7 @@ void _showTaggedContextMenu({
         ),
       CursorContextMenuItem(
         icon: Icons.label_outline,
-        label: '添加标签',
+        label: '添加标记',
         onTap: () => postListDialog(AddOrReplacePostTagDialog(post: post)),
       ),
       if (hasPostId)

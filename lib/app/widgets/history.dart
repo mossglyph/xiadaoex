@@ -1343,7 +1343,7 @@ void _showHistoryPostContextMenu({
         ),
       CursorContextMenuItem(
         icon: Icons.label_outline,
-        label: '添加标签',
+        label: '添加标记',
         dividerBefore: hasMainPostId,
         onTap: () => postListDialog(AddOrReplacePostTagDialog(post: post)),
       ),

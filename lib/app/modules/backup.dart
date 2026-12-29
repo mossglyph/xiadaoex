@@ -332,7 +332,7 @@ class _RestoreDialogState extends State<_RestoreDialog> {
   }
 
   /// 逐项预检；不兼容集合变化时再检一轮，
-  /// 让依赖历史项的标签按最终结果判断。
+  /// 让依赖历史项的标记按最终结果判断。
   Future<List<RestorePreflight>> _preflightAll(
     List<RestoreData> restores,
   ) async {

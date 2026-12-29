@@ -532,7 +532,7 @@ class _PostTagState extends State<_PostTag> {
   void _setStream() =>
       _stream = TagService.getPostTagsIdStream(_post.id).map((event) {
         if (event.isNotEmpty) {
-          debugPrint('串 ${_post.toPostNumber()} 有标签');
+          debugPrint('串 ${_post.toPostNumber()} 有标记');
         }
 
         return event.isNotEmpty ? event.last : null;
@@ -562,7 +562,7 @@ class _PostTagState extends State<_PostTag> {
       stream: _stream,
       builder: (context, snapshot) {
         if (snapshot.hasError) {
-          debugPrint('获取串 ${_post.toPostNumber()} 标签失败：${snapshot.error}');
+          debugPrint('获取串 ${_post.toPostNumber()} 标记失败：${snapshot.error}');
         }
 
         if (snapshot.hasData) {
@@ -701,7 +701,7 @@ class PostContent extends StatelessWidget {
   /// 串号被按时调用，参数是串号
   final ValueSetter<int>? onTapPostId;
 
-  /// 标签被删除时调用，参数是标签 ID
+  /// 标记被删除时调用，参数是标记 ID
   final ValueSetter<int>? onDeleteTag;
 
   late final TextStyle? headerTextStyle;
@@ -1023,7 +1023,7 @@ class PostInkWell extends StatelessWidget {
 }
 
 /// 严格追踪中键指针 ID、按下坐标与取消事件的中键点击监听器：
-/// 避免不可滚动列表拖动误触发新标签、按住中键时误松开左键触发、或手势取消后 coordinator 锁死。
+/// 避免不可滚动列表拖动误触发新标签页、按住中键时误松开左键触发、或手势取消后 coordinator 锁死。
 class PostMiddleClickListener extends StatefulWidget {
   final VoidCallback onMiddleTap;
   final Widget child;

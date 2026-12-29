@@ -154,7 +154,7 @@ class _WideLayoutSettings extends StatelessWidget {
             ),
           ),
           SwitchListTile(
-            title: const Text('顶部多标签栏'),
+            title: const Text('顶部多标签页栏'),
             value: settings.showWideTabBar,
             onChanged: (value) => settings.showWideTabBar = value,
           ),

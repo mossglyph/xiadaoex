@@ -348,7 +348,7 @@ class _BlacklistViewState extends State<BlacklistView> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    // 标签行与顶栏同色：浅色红底白字，深色灰底浅字，
+    // 分类行与顶栏同色：浅色红底白字，深色灰底浅字，
     // 不在白色主体上另起一套颜色。
     final barColor =
         theme.appBarTheme.backgroundColor ?? theme.colorScheme.primary;
@@ -378,8 +378,8 @@ class _BlacklistViewState extends State<BlacklistView> {
 
     return Obx(
       () => Scaffold(
-        // 窄屏和独立路由：标题、分类标签、清空菜单都在红色顶栏里。
-        // 宽屏嵌入设置右侧时没有自己的顶栏，标签行以同色条带出现在主体顶部，
+        // 窄屏和独立路由：标题、分类切换、清空菜单都在红色顶栏里。
+        // 宽屏嵌入设置右侧时没有自己的顶栏，分类行以同色条带出现在主体顶部，
         // 三种打开方式的分类切换和清空入口都不会丢。
         appBar: widget.embedded
             ? null

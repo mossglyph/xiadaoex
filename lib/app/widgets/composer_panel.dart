@@ -36,7 +36,7 @@ import 'tag.dart';
 /// 颜文字插入回调，[offset] 为光标偏移量
 typedef ComposerInsertTextCallback = void Function(String text, [int? offset]);
 
-/// Telegram 风格右侧常驻/悬浮发串辅助面板的功能标签
+/// Telegram 风格右侧常驻/悬浮发串辅助面板的功能标签页
 enum ComposerPanelTab {
   emoticons,
   tools,
@@ -336,7 +336,7 @@ class _EmoticonPickerViewState extends State<EmoticonPickerView> {
   OverlayEntry? _asciiPreviewEntry;
   Timer? _asciiPreviewExitTimer;
 
-  /// 自定义标签内联添加/编辑状态
+  /// 自定义颜文字内联添加/编辑状态
   bool _editingCustom = false;
   EmoticonData? _editingTarget;
   final GlobalKey<FormState> _customFormKey = GlobalKey<FormState>();

@@ -21,7 +21,7 @@ class ValidatedRecords {
 ///
 /// 先看该项自己的 `<itemId>.json`，没有再看父项 JSON 里的
 /// [sectionKey] 段（例如黑名单三项都在 blacklist.json 里，
-/// 历史、标签、引用都在 history.json 里，订阅 ID 在
+/// 历史、标记、引用都在 history.json 里，订阅 ID 在
 /// settings.json 里）。[present] 为 false 表示包里没有这一段；
 /// [corrupt] 为 true 表示条目在但解不出来。
 class BackupJsonSection {
@@ -344,7 +344,7 @@ Map<String, dynamic>? validateCookieRecord(Map<String, dynamic> raw) {
 }
 
 // ---------------------------------------------------------------------------
-// 历史、标签、引用
+// 历史、标记、引用
 // 字段与网页端 isar_web 模型的 toMap 对齐，时间是毫秒整数。
 // ---------------------------------------------------------------------------
 
@@ -442,7 +442,7 @@ Map<String, dynamic>? validateReplyHistoryRecord(Map<String, dynamic> raw) {
   };
 }
 
-/// 标签定义记录，字段与 TagData 对齐。
+/// 标记定义记录，字段与 TagData 对齐。
 Map<String, dynamic>? validateTagRecord(Map<String, dynamic> raw) {
   final id = asInt(raw['id']);
   final name = asString(raw['name']);
@@ -571,7 +571,7 @@ String abnormalHistoryKey(
 /// 有串号的按 postId 去重；没有串号的按内容键去重，
 /// 命中的现有记录 id 记进 [convertEntries]，新加的异常记录
 /// 按顺序记在 [toAddAbnormalSourceIds]，落盘拿到新 id 后
-/// 再补 convertMap，供标签转换串号。
+/// 再补 convertMap，供标记转换串号。
 class HistoryMergePlan {
   final List<Map<String, dynamic>> toAddNormal;
   final List<Map<String, dynamic>> toAddAbnormal;
@@ -645,7 +645,7 @@ HistoryMergePlan planPostReplyHistoryMerge({
   );
 }
 
-/// 把标签里引用的串号转换成导入后的串号。
+/// 把标记里引用的串号转换成导入后的串号。
 ///
 /// 普通串号原样保留；发串 / 回串历史的异常串号靠
 /// [postConvertMap] / [replyConvertMap] 转换，转换不了
@@ -685,8 +685,8 @@ const String missingBackupItemReason = '备份包里没有这一项数据。';
 const String nativeOnlyBackupItemReason =
     '这一项只有原生格式数据，当前平台无法导入，请使用带 JSON 的备份包。';
 
-/// 标签段规范化：接受 `{tags: [...], taggedPosts: [...]}`，
-/// 也接受旧网页端只有已标记串记录表的形态（没有标签定义）。
+/// 标记段规范化：接受 `{tags: [...], taggedPosts: [...]}`，
+/// 也接受旧网页端只有已标记串记录表的形态（没有标记定义）。
 ({Object? tags, Object? taggedPosts}) normalizeTagsSection(Object? section) {
   if (section is Map) {
     final map = section.cast<String, dynamic>();

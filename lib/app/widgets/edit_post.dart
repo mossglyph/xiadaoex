@@ -1515,7 +1515,7 @@ class InlineThreadComposerController extends ChangeNotifier {
   bool isAttachDeviceInfo = true;
   bool isExpanded = false;
 
-  /// 当前右侧第 4 栏展开的标签；为 null 表示右侧常驻面板收起
+  /// 当前右侧第 4 栏展开的标签页；为 null 表示右侧常驻面板收起
   ComposerPanelTab? dockedPanelTab;
 
   /// 模式切换前若已主动将草稿写入缓存，卸载时跳过重复覆盖，避免旧实例覆盖新实例输入
@@ -2484,7 +2484,7 @@ class _EditPostState extends State<EditPost> {
   /// 手机底部抽屉模式下是否展示底部颜文字面板
   final RxBool _showMobileEmoticon = false.obs;
 
-  /// 宽屏双栏模式下右侧常驻面板当前标签（null = 收起）
+  /// 宽屏双栏模式下右侧常驻面板当前标签页（null = 收起）
   late final Rxn<ComposerPanelTab> _wideSideTab;
 
   EditPostCallback? _registeredCallback;

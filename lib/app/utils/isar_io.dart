@@ -240,7 +240,7 @@ class IsarBackupData extends BackupData {
   final Map<String, dynamic> Function()? _data;
 
   @override
-  String get title => '历史记录、标签及其他数据';
+  String get title => '历史记录、标记及其他数据';
 
   @override
   String get itemId => BackupItemId.history;
@@ -250,7 +250,7 @@ class IsarBackupData extends BackupData {
 
   IsarBackupData({Map<String, dynamic> Function()? data}) : _data = data;
 
-  /// 从 Isar 集合导出 JSON，标签定义从标签 Hive 盒取，
+  /// 从 Isar 集合导出 JSON，标记定义从标记 Hive 盒取，
   /// 字段与网页端 isar_web 模型 toMap 对齐。
   @override
   Future<Map<String, dynamic>> jsonData() async {
@@ -294,7 +294,7 @@ class IsarBackupData extends BackupData {
   @override
   Future<void> backup(String dir) async {
     await writeBackupJsonFile(dir, itemId, await jsonData());
-    // 要同时备份标签的 hive 数据
+    // 要同时备份标记的 hive 数据
     await TagBackupRestore.backupHiveTagData(dir);
     progress = 0.5;
 
@@ -454,7 +454,7 @@ class IsarRestoreOperator implements CommonRestoreOperator {
 
 /// 历史项来源：原生端优先旧 Isar 文件（预检先探结构计数），
 /// 探不通或没有时用 JSON 段；JSON 损坏且 Isar 可用时用 Isar。
-/// 历史、标签、引用共用的来源判断，。
+/// 历史、标记、引用共用的来源判断，。
 Future<
     ({
       ValidatedRecords? data,

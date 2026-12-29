@@ -26,7 +26,7 @@ class IsarBackupData extends BackupData {
   final Map<String, dynamic> Function()? _data;
 
   @override
-  String get title => '历史记录、标签及其他数据';
+  String get title => '历史记录、标记及其他数据';
 
   @override
   String get itemId => BackupItemId.history;
@@ -37,7 +37,7 @@ class IsarBackupData extends BackupData {
   IsarBackupData({Map<String, dynamic> Function()? data}) : _data = data;
 
   /// 从网页 Hive 盒导出 JSON，字段与原生端导出对齐，
-  /// 标签定义从标签盒取。
+  /// 标记定义从标记盒取。
   @override
   Future<Map<String, dynamic>> jsonData() async {
     if (_data != null) return _data();

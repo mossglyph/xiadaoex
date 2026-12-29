@@ -17,8 +17,8 @@ class PageViewTabBar extends StatefulWidget implements PreferredSizeWidget {
 
   final Color? indicatorColor;
 
-  /// 标签文字颜色。默认沿用顶栏上的白色；
-  /// 标签条不在顶栏里时传入与标签条底色配套的前景色。
+  /// 分类文字颜色。默认沿用顶栏上的白色；
+  /// 分类条不在顶栏里时传入与分类条底色配套的前景色。
   final Color? labelColor;
 
   final Color? unselectedLabelColor;

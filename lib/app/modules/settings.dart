@@ -185,7 +185,7 @@ class _SettingsEntry {
   /// 进入该条目详情前需要准备的状态，例如串字体设置的控制器。
   final VoidCallback? onEnter;
 
-  /// 详情自带顶栏（标题、标签、菜单都在里面），窄屏推入时不再套一层标题栏。
+  /// 详情自带顶栏（标题、分类切换、菜单都在里面），窄屏推入时不再套一层标题栏。
   final bool ownAppBar;
 
   const _SettingsEntry({

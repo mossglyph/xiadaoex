@@ -224,7 +224,7 @@ String? defaultEntryName(String itemId, String encoding) {
 ///
 /// Hive 旧名来自 hiveBackupName：盒名小写加 `_backup.hive`；
 /// Isar 旧名是数据库名 history 加 `_backup.isar`，一个文件含浏览、
-/// 发串、回串、标签和引用数据，所以对应多项。
+/// 发串、回串、标记和引用数据，所以对应多项。
 const Map<String, List<(String, String)>> _legacyFileItems = {
   'settings_backup.hive': [
     (BackupItemId.settings, BackupEncoding.hive),
@@ -854,7 +854,7 @@ Map<String, dynamic>? _validateForumValue(Object? raw) {
 
 /// 预检上下文：这次选中了哪些项、哪些项已确定不兼容。
 ///
-/// 标签依赖发串 / 回串历史转换串号，预检时靠它判断
+/// 标记依赖发串 / 回串历史转换串号，预检时靠它判断
 /// 异常串号引用要不要标跳过。没传上下文时按包里
 /// 有没有对应历史项来判断。
 class RestorePreflightContext {
