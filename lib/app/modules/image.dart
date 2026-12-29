@@ -811,9 +811,9 @@ class _ImageDialog extends StatelessWidget {
     required String label,
     required String toast,
   }) {
-    final textStyle = Theme.of(context).textTheme.titleMedium;
+    final textStyle = Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0);
     final bool selected = activeFitMode == mode;
-    return SimpleDialogOption(
+    return SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
       onPressed: () {
         selectFitMode(mode);
         showToast(toast);
@@ -831,32 +831,32 @@ class _ImageDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textStyle = Theme.of(context).textTheme.titleMedium;
+    final textStyle = Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0);
 
     return SimpleDialog(
       children: [
-        SimpleDialogOption(
+        SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
           onPressed: () {
             saveImage();
             Get.back();
           },
           child: Text('保存', style: textStyle),
         ),
-        SimpleDialogOption(
+        SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
           onPressed: () {
             paint();
             Get.back();
           },
           child: Text('涂鸦', style: textStyle),
         ),
-        SimpleDialogOption(
+        SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
           onPressed: () {
             rotate();
             Get.back();
           },
           child: Text('旋转', style: textStyle),
         ),
-        SimpleDialogOption(
+        SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
           onPressed: () {
             mirror();
             Get.back();

@@ -14,6 +14,7 @@ import '../utils/debug_log.dart';
 import '../utils/desktop_interaction.dart';
 import '../utils/desktop_io.dart';
 import '../utils/platform_file.dart';
+import '../utils/theme.dart';
 import '../utils/toast.dart';
 import 'anchored_popover.dart';
 import 'reference.dart';
@@ -118,7 +119,8 @@ class _ShortcutCheatSheetDialogState extends State<ShortcutCheatSheetDialog> {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
-    final accent = isDark ? Colors.red.shade300 : Colors.red.shade700;
+    final accent =
+        isDark ? AppTheme.accentColorDark : AppTheme.accentColorLight;
     final isMac = defaultTargetPlatform == TargetPlatform.macOS;
     final mod = isMac ? 'Cmd' : 'Ctrl';
     final screenWidth = MediaQuery.sizeOf(context).width;
@@ -164,13 +166,16 @@ class _ShortcutCheatSheetDialogState extends State<ShortcutCheatSheetDialog> {
     ];
 
     return Dialog(
+      // 速查表是两列表格，单独放宽到 560，不走普通弹窗的 360 上限。
+      constraints: const BoxConstraints(minWidth: 0.0, maxWidth: 560.0),
       insetPadding: EdgeInsets.symmetric(
         horizontal: screenWidth < 480.0 ? 16.0 : 24.0,
         vertical: 24.0,
       ),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.0)),
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppTheme.dialogRadius)),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 640.0, maxHeight: 680.0),
+        constraints: const BoxConstraints(maxWidth: 560.0, maxHeight: 680.0),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,

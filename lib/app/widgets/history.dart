@@ -281,7 +281,7 @@ class HistoryAppBarPopupMenuButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => PopupMenuButton(
         itemBuilder: (context) => [
-          PopupMenuItem(
+          PopupMenuItem(height: 40.0, 
             onTap: () => WidgetsBinding.instance.addPostFrameCallback(
               (timeStamp) async {
                 final range = await showDateRangePicker(
@@ -299,7 +299,7 @@ class HistoryAppBarPopupMenuButton extends StatelessWidget {
             ),
             child: const Text('日期'),
           ),
-          PopupMenuItem(
+          PopupMenuItem(height: 40.0, 
             onTap: () => postListDialog(SearchDialog(
               search: controller._getSearch(),
               onSearch: (search) => controller._setSearch(search),
@@ -307,7 +307,7 @@ class HistoryAppBarPopupMenuButton extends StatelessWidget {
             child: const Text('搜索'),
           ),
           if ((controller._getCount() ?? 0) > 0)
-            PopupMenuItem(
+            PopupMenuItem(height: 40.0, 
               onTap: () => postListDialog(ClearDialog(
                 text: '${controller.text()}记录',
                 onClear: controller._clear,

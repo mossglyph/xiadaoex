@@ -20,8 +20,18 @@ abstract class AppResponsive {
   /// 设置与二级列表页面的最大居中宽度
   static const double settingsMaxWidth = 760.0;
 
-  /// 弹窗默认最大宽度
-  static const double dialogMaxWidth = 520.0;
+  /// 普通弹窗的整体最大宽度。确认、输入和菜单弹窗都收在这一档，
+  /// 不再随宽屏窗口一路撑宽。
+  static const double dialogMaxWidth = 360.0;
+
+  /// 普通弹窗内容区的最大宽度，已经扣掉弹窗左右各 20 的内边距。
+  static const double dialogContentMaxWidth = 320.0;
+
+  /// 长文本弹窗的整体最大宽度，只给公告和版规这类需要连续阅读的内容。
+  static const double wideDialogMaxWidth = 440.0;
+
+  /// 长文本弹窗内容区的最大宽度，已经扣掉弹窗左右各 20 的内边距。
+  static const double wideDialogContentMaxWidth = 400.0;
 
   /// 宽屏单栏发串悬浮窗最大宽度
   static const double composerDialogMaxWidth = 640.0;

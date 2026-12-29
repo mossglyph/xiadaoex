@@ -1858,19 +1858,19 @@ class _SaveDraftDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        actionsPadding:
-            const EdgeInsets.only(left: 10.0, right: 10.0, bottom: 10.0),
+        contentPadding: const EdgeInsets.fromLTRB(20.0, 18.0, 20.0, 8.0),
+        buttonPadding: const EdgeInsets.symmetric(horizontal: 4.0),
         actionsAlignment: MainAxisAlignment.spaceBetween,
         content: ConstrainedBox(
-          constraints:
-              const BoxConstraints(maxWidth: AppResponsive.dialogMaxWidth),
+          constraints: const BoxConstraints(
+              maxWidth: AppResponsive.dialogContentMaxWidth),
           child: controller.isImagePainted
               ? const Text('保存草稿或图片？')
               : const Text('保存草稿？'),
         ),
         actions: [
           if (canPost)
-            TextButton(
+            OutlinedButton(
                 onPressed: () => Get.back<bool>(result: false),
                 child: const Text('返回')),
           TextButton(
@@ -1885,7 +1885,7 @@ class _SaveDraftDialog extends StatelessWidget {
               child: const Text('保存图片'),
             ),
           if (controller.hasText || controller.imageData != null)
-            TextButton(
+            ElevatedButton(
               onPressed: () async {
                 await PostDraftListService.to
                     .addDraft(PostDraftData.fromController(controller));
@@ -1986,10 +1986,15 @@ class _WideEditPostDialog extends StatelessWidget {
           );
 
     return Dialog(
+      // 发串弹窗按编辑区需要单独放宽，不走普通弹窗的 360 上限。
+      constraints: const BoxConstraints(
+          minWidth: 0.0,
+          maxWidth: AppResponsive.wideComposerDualPaneMaxWidth),
       insetPadding:
           const EdgeInsets.symmetric(horizontal: 24.0, vertical: 24.0),
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14.0)),
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppTheme.dialogRadius)),
       child: SizedBox(
         width: dialogWidth,
         height: dialogHeight,
@@ -2848,9 +2853,9 @@ class _PostListViewState extends State<PostListView>
       builder: (context) => StatefulBuilder(
         builder: (context, setState) => AlertDialog(
           title: const Text('选择字体'),
-          titlePadding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
-          contentPadding: const EdgeInsets.fromLTRB(12, 0, 20, 0),
-          actionsPadding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+          titlePadding: const EdgeInsets.fromLTRB(20.0, 18.0, 20.0, 0.0),
+          contentPadding: const EdgeInsets.fromLTRB(12.0, 8.0, 20.0, 0.0),
+          buttonPadding: const EdgeInsets.symmetric(horizontal: 4.0),
           content: SizedBox(
             width: 200,
             child: RadioGroup<bool>(
@@ -2879,7 +2884,7 @@ class _PostListViewState extends State<PostListView>
             ),
           ),
           actions: [
-            TextButton(
+            ElevatedButton(
               onPressed: () => Navigator.of(context).pop(true),
               child: const Text('确定'),
             ),

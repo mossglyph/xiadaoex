@@ -409,7 +409,15 @@ class _RestoreDialogState extends State<_RestoreDialog> {
             );
           }
 
-          return const AlertDialog(content: CircularProgressIndicator());
+          return const AlertDialog(
+            constraints: BoxConstraints(minWidth: 0.0, maxWidth: 160.0),
+            contentPadding: EdgeInsets.all(24.0),
+            content: SizedBox(
+              width: 48.0,
+              height: 48.0,
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          );
         },
       );
 }

@@ -451,13 +451,13 @@ class _Cookie extends StatelessWidget {
 
     return ListTile(
       onLongPress: () {
-        final textStyle = theme.textTheme.titleMedium;
+        final textStyle = theme.textTheme.titleMedium?.copyWith(fontSize: 15.0);
 
         Get.dialog(
           SimpleDialog(
             children: [
               if (cookie.userHash != user.browseCookie?.userHash)
-                SimpleDialogOption(
+                SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
                   onPressed: () {
                     user.browseCookie = cookie.copy();
                     Get.back();
@@ -466,7 +466,7 @@ class _Cookie extends StatelessWidget {
                 ),
               EditCookieNote(cookie),
               SetCookieColor(cookie),
-              SimpleDialogOption(
+              SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
                 onPressed: () async {
                   if (await _deleteCookie() ?? false) {
                     Get.back();

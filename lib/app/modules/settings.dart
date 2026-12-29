@@ -48,6 +48,7 @@ class _AppLicense extends StatelessWidget {
     subtitle: const Text('GNU Affero General Public License Version 3'),
     onTap: () async => Get.dialog(
       ConfirmCancelDialog(
+        wide: true,
         content: await DefaultAssetBundle.of(context).loadString('LICENSE'),
         onConfirm: () => Get.back(),
       ),
@@ -111,6 +112,7 @@ class _AppChangelog extends StatelessWidget {
       }
       Get.dialog(
         ConfirmCancelDialog(
+          wide: true,
           contentWidget: ChangelogMarkdown(changelog),
           onConfirm: () => Get.back(),
         ),

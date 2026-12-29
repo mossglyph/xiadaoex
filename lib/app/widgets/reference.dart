@@ -461,15 +461,15 @@ class _ReferenceCardState extends State<ReferenceCard> {
         }
         return ConstrainedBox(
           constraints: const BoxConstraints(
-            maxWidth: AppResponsive.composerDialogMaxWidth,
+            maxWidth: AppResponsive.wideDialogMaxWidth + 40.0,
           ),
           child: Card(
             margin:
                 const EdgeInsets.symmetric(horizontal: 20.0, vertical: 16.0),
-            elevation: 10.0,
+            elevation: 8.0,
             clipBehavior: Clip.antiAlias,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14.0),
+              borderRadius: BorderRadius.circular(AppTheme.dialogRadius),
               side: BorderSide(
                 color:
                     theme.dividerColor.withValues(alpha: isDark ? 0.45 : 0.3),

@@ -4,19 +4,30 @@ import 'package:flutter/services.dart';
 
 import '../data/services/settings.dart';
 import '../utils/extensions.dart';
+import '../utils/responsive.dart';
 
 abstract class AppTheme {
   static final Color primaryColorLight = Colors.red.shade300;
 
   static final Color primaryColorDark = Colors.grey.shade700;
 
+  /// 白天在白底上读得清的霞岛红。顶栏和实底按钮仍用浅一档的
+  /// primaryColorLight，文字按钮和弹窗标题用这一档，避免粉红字贴白底。
+  static final Color accentColorLight = Colors.red.shade700;
+
+  /// 夜间在深灰底上读得清的霞岛红，和开关、快捷键速查里用的红一致。
+  static final Color accentColorDark = Colors.red.shade300;
+
+  /// 弹窗圆角。应用里卡片和浮层多在 8 到 10 之间，弹窗取 10，
+  /// 不再用以前偏圆的 14。
+  static const double dialogRadius = 10.0;
+
+  /// 按钮圆角，和弹窗同属一套收角，不用胶囊形。
+  static const double buttonRadius = 8.0;
+
   static final Color colorDark = Colors.blueGrey.shade200;
 
   static const Color overlayBackgroundColor = Color(0x80303030);
-
-  static const Color buttonOverlayColorLight = Color(0x0a000000);
-
-  static const Color buttonOverlayColorDark = Color(0x0affffff);
 
   static const Color linkTextColor = Color(0xff0077dd);
 
@@ -178,6 +189,150 @@ abstract class AppTheme {
     floatingLabelStyle: TextStyle(color: AppTheme.colorDark),
   );
 
+  static const TextStyle _buttonTextStyle = TextStyle(
+    fontSize: 15.0,
+    fontWeight: FontWeight.w600,
+    letterSpacing: 0.0,
+  );
+
+  static final RoundedRectangleBorder _buttonShape = RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(buttonRadius),
+  );
+
+  /// 文字按钮只承担次要动作，颜色用读得清的那档霞岛红，
+  /// 按下和悬停的底色也从同一个颜色里出，不再借默认的灰。
+  static ButtonStyle _textButtonStyle({
+    required Color foreground,
+    required Color disabledForeground,
+  }) =>
+      ButtonStyle(
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.disabled)
+              ? disabledForeground
+              : foreground,
+        ),
+        overlayColor: _ButtonDefaultOverlay(foreground),
+        textStyle: ButtonStyleButton.allOrNull(_buttonTextStyle),
+        padding: ButtonStyleButton.allOrNull(
+          const EdgeInsets.symmetric(horizontal: 14.0, vertical: 10.0),
+        ),
+        minimumSize: ButtonStyleButton.allOrNull(const Size(64.0, 40.0)),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        shape: ButtonStyleButton.allOrNull(_buttonShape),
+      );
+
+  /// 实底按钮是弹窗和表单里的主动作。白天是顶栏同色的红底白字，
+  /// 夜间是顶栏同色的灰底浅字，高度和圆角与描边按钮完全一致。
+  static ButtonStyle _elevatedButtonStyle({
+    required Color background,
+    required Color foreground,
+    required Color disabledBackground,
+    required Color disabledForeground,
+  }) =>
+      ButtonStyle(
+        backgroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.disabled)
+              ? disabledBackground
+              : background,
+        ),
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.disabled)
+              ? disabledForeground
+              : foreground,
+        ),
+        overlayColor: _ButtonDefaultOverlay(foreground),
+        elevation: ButtonStyleButton.allOrNull(0.0),
+        shadowColor: ButtonStyleButton.allOrNull(Colors.transparent),
+        surfaceTintColor: ButtonStyleButton.allOrNull(Colors.transparent),
+        textStyle: ButtonStyleButton.allOrNull(_buttonTextStyle),
+        padding: ButtonStyleButton.allOrNull(
+          const EdgeInsets.symmetric(horizontal: 18.0, vertical: 10.0),
+        ),
+        minimumSize: ButtonStyleButton.allOrNull(const Size(72.0, 40.0)),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        shape: ButtonStyleButton.allOrNull(_buttonShape),
+      );
+
+  /// 描边按钮承担取消这类中性动作。边框和文字都走中性灰，
+  /// 这样一排按钮里只有主动作带霞岛的红或灰底，一眼能分清。
+  static ButtonStyle _outlinedButtonStyle({
+    required Color foreground,
+    required Color border,
+    required Color disabledForeground,
+    required Color disabledBorder,
+  }) =>
+      ButtonStyle(
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.disabled)
+              ? disabledForeground
+              : foreground,
+        ),
+        backgroundColor: ButtonStyleButton.allOrNull(Colors.transparent),
+        overlayColor: _ButtonDefaultOverlay(foreground),
+        side: WidgetStateProperty.resolveWith(
+          (states) => BorderSide(
+            color: states.contains(WidgetState.disabled)
+                ? disabledBorder
+                : border,
+          ),
+        ),
+        textStyle: ButtonStyleButton.allOrNull(_buttonTextStyle),
+        padding: ButtonStyleButton.allOrNull(
+          const EdgeInsets.symmetric(horizontal: 16.0, vertical: 10.0),
+        ),
+        minimumSize: ButtonStyleButton.allOrNull(const Size(72.0, 40.0)),
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        shape: ButtonStyleButton.allOrNull(_buttonShape),
+      );
+
+  /// 图标按钮统一热区和圆角。以前没有主题，各处都是默认的 48 热区，
+  /// 和 40 高的文字按钮摆在一起大小不一。
+  static final ButtonStyle _iconButtonStyle = ButtonStyle(
+    minimumSize: ButtonStyleButton.allOrNull(const Size(40.0, 40.0)),
+    padding: ButtonStyleButton.allOrNull(const EdgeInsets.all(8.0)),
+    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    shape: ButtonStyleButton.allOrNull(_buttonShape),
+  );
+
+  /// 所有弹窗共用这一份定义：整体宽度封顶、左右留白固定、
+  /// 标题和正文的字号行高统一。长文本弹窗在调用处单独放宽上限，
+  /// 其余确认、输入和菜单弹窗都收在普通档里。
+  static DialogThemeData _dialogTheme({
+    required Color background,
+    required Color border,
+    required Color titleColor,
+    required Color contentColor,
+  }) =>
+      DialogThemeData(
+        backgroundColor: background,
+        elevation: 8.0,
+        shadowColor: Colors.black.withValues(alpha: 0.18),
+        surfaceTintColor: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(dialogRadius),
+          side: BorderSide(color: border),
+        ),
+        clipBehavior: Clip.antiAlias,
+        insetPadding:
+            const EdgeInsets.symmetric(horizontal: 40.0, vertical: 24.0),
+        constraints: const BoxConstraints(
+          minWidth: 272.0,
+          maxWidth: AppResponsive.dialogMaxWidth,
+        ),
+        titleTextStyle: TextStyle(
+          color: titleColor,
+          fontSize: 17.0,
+          fontWeight: FontWeight.w700,
+          height: 1.3,
+        ),
+        contentTextStyle: TextStyle(
+          color: contentColor,
+          fontSize: 15.0,
+          height: 1.45,
+        ),
+        actionsPadding: const EdgeInsets.fromLTRB(16.0, 4.0, 16.0, 14.0),
+      );
+
   static final ThemeData theme = ThemeData(
     useMaterial3: false,
     brightness: Brightness.light,
@@ -201,18 +356,48 @@ abstract class AppTheme {
     progressIndicatorTheme:
         ProgressIndicatorThemeData(color: primaryColorLight),
     textButtonTheme: TextButtonThemeData(
-        style: ButtonStyle(
-            foregroundColor:
-                WidgetStateColor.resolveWith((states) => primaryColorLight),
-            overlayColor: _ButtonDefaultOverlay(buttonOverlayColorLight))),
+        style: _textButtonStyle(
+            foreground: accentColorLight,
+            disabledForeground: Colors.grey.shade400)),
     elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ButtonStyle(
-            backgroundColor: ButtonStyleButton.allOrNull(primaryColorLight))),
+        style: _elevatedButtonStyle(
+            background: primaryColorLight,
+            foreground: Colors.white,
+            disabledBackground: Colors.grey.shade200,
+            disabledForeground: Colors.grey.shade500)),
     outlinedButtonTheme: OutlinedButtonThemeData(
+        style: _outlinedButtonStyle(
+            foreground: Colors.grey.shade700,
+            border: Colors.grey.shade300,
+            disabledForeground: Colors.grey.shade400,
+            disabledBorder: Colors.grey.shade200)),
+    iconButtonTheme: IconButtonThemeData(style: _iconButtonStyle),
+    chipTheme: ChipThemeData(
+        backgroundColor: Colors.transparent,
+        selectedColor: primaryColorLight.withValues(alpha: 0.28),
+        disabledColor: Colors.grey.shade200,
+        labelStyle: const TextStyle(color: Colors.black87, fontSize: 14.0),
+        labelPadding: EdgeInsets.zero,
+        padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 4.0),
+        pressElevation: 0.0,
+        side: BorderSide(color: Colors.grey.shade300),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(buttonRadius))),
+    segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(
-            foregroundColor:
-                WidgetStateColor.resolveWith((states) => primaryColorLight),
-            overlayColor: _ButtonDefaultOverlay(buttonOverlayColorLight))),
+            foregroundColor: WidgetStateProperty.resolveWith((states) =>
+                states.contains(WidgetState.selected)
+                    ? accentColorLight
+                    : Colors.grey.shade700),
+            backgroundColor: WidgetStateProperty.resolveWith((states) =>
+                states.contains(WidgetState.selected)
+                    ? primaryColorLight.withValues(alpha: 0.28)
+                    : Colors.transparent),
+            side: ButtonStyleButton.allOrNull(
+                BorderSide(color: Colors.grey.shade300)),
+            shape: ButtonStyleButton.allOrNull(_buttonShape),
+            textStyle: ButtonStyleButton.allOrNull(
+                const TextStyle(fontSize: 14.0, fontWeight: FontWeight.w600)))),
     inputDecorationTheme: lightInputDecorationTheme,
     dropdownMenuTheme:
         DropdownMenuThemeData(inputDecorationTheme: lightInputDecorationTheme),
@@ -234,16 +419,23 @@ abstract class AppTheme {
         selectedLabelStyle:
             const TextStyle(fontSize: 16.0, fontWeight: FontWeight.bold),
         unselectedLabelStyle: const TextStyle(fontSize: 14.0)),
-    dialogTheme: DialogThemeData(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14.0)),
-      elevation: 10.0,
+    dialogTheme: _dialogTheme(
+      background: Colors.white,
+      border: const Color(0x1f000000),
+      titleColor: accentColorLight,
+      contentColor: Colors.black87,
     ),
     popupMenuTheme: PopupMenuThemeData(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
+      color: Colors.white,
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(buttonRadius),
+          side: const BorderSide(color: Color(0x1f000000))),
       elevation: 8.0,
+      menuPadding: const EdgeInsets.symmetric(vertical: 4.0),
+      textStyle: const TextStyle(color: Colors.black87, fontSize: 15.0),
     ),
     textTheme: textThemeLight,
-    tabBarTheme: const TabBarThemeData(indicatorColor: Colors.blue),
+    tabBarTheme: TabBarThemeData(indicatorColor: primaryColorLight),
   );
 
   static final ThemeData darkTheme = ThemeData(
@@ -268,19 +460,48 @@ abstract class AppTheme {
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(color: primaryColorDark),
     textButtonTheme: TextButtonThemeData(
-        style: ButtonStyle(
-            foregroundColor:
-                WidgetStateColor.resolveWith((states) => Colors.white),
-            overlayColor: _ButtonDefaultOverlay(buttonOverlayColorDark))),
+        style: _textButtonStyle(
+            foreground: accentColorDark,
+            disabledForeground: Colors.grey.shade600)),
     elevatedButtonTheme: ElevatedButtonThemeData(
-        style: ButtonStyle(
-            backgroundColor: ButtonStyleButton.allOrNull(primaryColorDark),
-            foregroundColor: ButtonStyleButton.allOrNull(colorDark))),
+        style: _elevatedButtonStyle(
+            background: primaryColorDark,
+            foreground: colorDark,
+            disabledBackground: Colors.grey.shade800,
+            disabledForeground: Colors.grey.shade600)),
     outlinedButtonTheme: OutlinedButtonThemeData(
+        style: _outlinedButtonStyle(
+            foreground: colorDark,
+            border: Colors.grey.shade600,
+            disabledForeground: Colors.grey.shade600,
+            disabledBorder: Colors.grey.shade800)),
+    iconButtonTheme: IconButtonThemeData(style: _iconButtonStyle),
+    chipTheme: ChipThemeData(
+        backgroundColor: Colors.transparent,
+        selectedColor: primaryColorLight.withValues(alpha: 0.28),
+        disabledColor: Colors.grey.shade800,
+        labelStyle: TextStyle(color: colorDark, fontSize: 14.0),
+        labelPadding: EdgeInsets.zero,
+        padding: const EdgeInsets.symmetric(horizontal: 10.0, vertical: 4.0),
+        pressElevation: 0.0,
+        side: BorderSide(color: Colors.grey.shade600),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(buttonRadius))),
+    segmentedButtonTheme: SegmentedButtonThemeData(
         style: ButtonStyle(
-            foregroundColor:
-                WidgetStateColor.resolveWith((states) => colorDark),
-            overlayColor: _ButtonDefaultOverlay(buttonOverlayColorDark))),
+            foregroundColor: WidgetStateProperty.resolveWith((states) =>
+                states.contains(WidgetState.selected)
+                    ? accentColorDark
+                    : colorDark),
+            backgroundColor: WidgetStateProperty.resolveWith((states) =>
+                states.contains(WidgetState.selected)
+                    ? primaryColorLight.withValues(alpha: 0.28)
+                    : Colors.transparent),
+            side: ButtonStyleButton.allOrNull(
+                BorderSide(color: Colors.grey.shade600)),
+            shape: ButtonStyleButton.allOrNull(_buttonShape),
+            textStyle: ButtonStyleButton.allOrNull(
+                const TextStyle(fontSize: 14.0, fontWeight: FontWeight.w600)))),
     inputDecorationTheme: darkInputDecorationTheme,
     dropdownMenuTheme:
         DropdownMenuThemeData(inputDecorationTheme: darkInputDecorationTheme),
@@ -302,13 +523,20 @@ abstract class AppTheme {
         selectedLabelStyle:
             const TextStyle(fontSize: 16.0, fontWeight: FontWeight.bold),
         unselectedLabelStyle: const TextStyle(fontSize: 14.0)),
-    dialogTheme: DialogThemeData(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14.0)),
-      elevation: 10.0,
+    dialogTheme: _dialogTheme(
+      background: const Color(0xff303030),
+      border: const Color(0x1fffffff),
+      titleColor: colorDark,
+      contentColor: colorDark,
     ),
     popupMenuTheme: PopupMenuThemeData(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.0)),
+      color: const Color(0xff303030),
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(buttonRadius),
+          side: const BorderSide(color: Color(0x1fffffff))),
       elevation: 8.0,
+      menuPadding: const EdgeInsets.symmetric(vertical: 4.0),
+      textStyle: TextStyle(color: colorDark, fontSize: 15.0),
     ),
     textTheme: textThemeDark,
     tabBarTheme: const TabBarThemeData(indicatorColor: Colors.white),

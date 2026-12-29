@@ -125,7 +125,7 @@ class TelegramPopoverSurface extends StatelessWidget {
   const TelegramPopoverSurface({
     super.key,
     required this.child,
-    this.borderRadius = 12.0,
+    this.borderRadius = 10.0,
   });
 
   @override

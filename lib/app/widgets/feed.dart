@@ -153,7 +153,7 @@ class _FeedDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final client = XdnmbClientService.to.client;
-    final textStyle = Theme.of(context).textTheme.titleMedium;
+    final textStyle = Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0);
 
     return SimpleDialog(
       title: Text(post.toPostNumber()),
@@ -161,7 +161,7 @@ class _FeedDialog extends StatelessWidget {
         Report(post.id),
         SharePost(mainPostId: post.id),
         AddOrReplacePostTag(post: post),
-        SimpleDialogOption(
+        SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
           onPressed: () async {
             postListBack();
 
@@ -179,7 +179,7 @@ class _FeedDialog extends StatelessWidget {
         ),
         CopyPostReference(post.id),
         CopyPostContent(post),
-        SimpleDialogOption(
+        SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
           onPressed: () async {
             postListBack();
 

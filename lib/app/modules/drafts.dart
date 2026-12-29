@@ -21,7 +21,7 @@ class _PopupMenuButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => PopupMenuButton(
         itemBuilder: (context) => [
-          PopupMenuItem(
+          PopupMenuItem(height: 40.0, 
             onTap: () => WidgetsBinding.instance.addPostFrameCallback(
               (timeStamp) => Get.dialog(
                 ConfirmCancelDialog(

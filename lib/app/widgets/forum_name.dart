@@ -280,13 +280,13 @@ class _SelectForumState extends State<SelectForum> {
       {required double leftPadding}) {
     return SimpleDialogOption(
       padding:
-          EdgeInsets.only(left: leftPadding, right: 24.0, top: 10.0, bottom: 10.0),
+          EdgeInsets.only(left: leftPadding, right: 20.0, top: 10.0, bottom: 10.0),
       onPressed: () => widget.onSelect(forum),
       child: ForumName(
         forumId: forum.id,
         isTimeline: forum.isTimeline,
         isDeprecated: forum.isDeprecated,
-        textStyle: theme.textTheme.bodyLarge,
+        textStyle: theme.textTheme.bodyLarge?.copyWith(fontSize: 15.0),
         maxLines: 1,
       ),
     );

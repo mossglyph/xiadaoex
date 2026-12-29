@@ -475,7 +475,7 @@ class _EmoticonPickerViewState extends State<EmoticonPickerView> {
                     maxHeight: previewRect.height,
                   ),
                   child: TelegramPopoverSurface(
-                    borderRadius: 12.0,
+                    borderRadius: 10.0,
                     child: Padding(
                       padding: const EdgeInsets.all(12.0),
                       child: Column(
