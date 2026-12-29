@@ -613,9 +613,6 @@ class ForumTreeEditorState extends State<ForumTreeEditor> {
       if (widget.forums[leaf.key] case final f? when f.isHidden) f,
   ];
 
-  int get _favoriteCount =>
-      _tree.favorites.where(widget.forums.containsKey).length;
-
   GlobalKey _rowKey(String nodeId) =>
       _rowKeys.putIfAbsent(nodeId, () => GlobalKey());
 
@@ -1273,7 +1270,7 @@ class ForumTreeEditorState extends State<ForumTreeEditor> {
                 const SizedBox(width: 8.0),
                 Expanded(
                   child: Text(
-                    '收藏 ($_favoriteCount)',
+                    '收藏',
                     style: theme.textTheme.titleMedium?.copyWith(
                       color: groupColor,
                       fontWeight: FontWeight.bold,

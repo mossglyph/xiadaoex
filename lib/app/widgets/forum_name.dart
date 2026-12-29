@@ -334,7 +334,7 @@ class _SelectForumState extends State<SelectForum> {
                           const SizedBox(width: 6.0),
                           Expanded(
                             child: Text(
-                              '收藏 (${forums.length})',
+                              '收藏',
                               style: (theme.textTheme.titleSmall ??
                                       const TextStyle(fontSize: 14.0))
                                   .copyWith(fontWeight: FontWeight.bold),

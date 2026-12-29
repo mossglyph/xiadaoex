@@ -252,7 +252,6 @@ void main() {
 
       expect(items[0], isA<ForumSidebarFavoritesHeader>());
       final header = items[0] as ForumSidebarFavoritesHeader;
-      expect(header.count, 1);
       expect(header.expanded, isTrue);
       // 隐藏的收藏版块照样出现在收藏节点下。
       final favoriteTile = items[1] as ForumSidebarForumTile;
@@ -269,7 +268,7 @@ void main() {
       expect(rootTile.indent, isFalse);
       expect(items.length, 5);
 
-      // 收起收藏节点后子项不出现，数量不变。
+      // 收起收藏节点后子项不出现。
       tree.favoritesExpanded = false;
       final collapsed = ForumListService.buildSidebarItemsFromTree(
         tree: tree,
@@ -308,24 +307,25 @@ void main() {
 
   group('editor widgets', () {
     testWidgets('star toggles favorite including hidden forums and '
-        'count includes hidden', (tester) async {
+        'header shows no count', (tester) async {
       final harness = _Harness();
       await tester.pumpWidget(harness.app());
       await tester.pumpAndSettle();
 
-      // 收藏里有一个隐藏版块，数量照算。
-      expect(find.text('收藏 (1)'), findsOneWidget);
+      // 收藏里有一个隐藏版块，标题只显示收藏、不带条数。
+      expect(find.text('收藏'), findsOneWidget);
+      expect(find.textContaining(RegExp(r'收藏 \(\d+\)')), findsNothing);
       expect(find.text('隐藏版块 (1)'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('star-1-false')));
       await tester.pumpAndSettle();
-      expect(find.text('收藏 (2)'), findsOneWidget);
+      expect(find.text('收藏'), findsOneWidget);
       expect(harness.tree.isFavorite(const ForumKey(1, false)), isTrue);
 
       // 隐藏区里点星取消收藏。
       await tester.tap(find.byKey(const ValueKey('star-2-false')));
       await tester.pumpAndSettle();
-      expect(find.text('收藏 (1)'), findsOneWidget);
+      expect(find.text('收藏'), findsOneWidget);
       expect(harness.tree.isFavorite(const ForumKey(2, false)), isFalse);
     });
 
@@ -417,7 +417,7 @@ void main() {
       expect(harness.forums[const ForumKey(2, false)]!.isHidden, isTrue);
       // 删组不动收藏。
       expect(harness.tree.isFavorite(const ForumKey(2, false)), isTrue);
-      expect(find.text('收藏 (1)'), findsOneWidget);
+      expect(find.text('收藏'), findsOneWidget);
     });
 
     testWidgets('restore dialog confirm is disabled during countdown', (
@@ -539,7 +539,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('fav-star-2-false')));
       await tester.pumpAndSettle();
       expect(harness.tree.favorites, isEmpty);
-      expect(find.text('收藏 (0)'), findsOneWidget);
+      expect(find.text('收藏'), findsOneWidget);
       expect(richText('乙'), findsOneWidget);
     });
 
@@ -584,7 +584,7 @@ void main() {
       Finder headerMaterial(Finder title) => find
           .ancestor(of: title, matching: find.byType(Material))
           .first;
-      final favorites = headerMaterial(find.text('收藏 (1)'));
+      final favorites = headerMaterial(find.text('收藏'));
       final group = headerMaterial(richText('综合 (1)'));
       final hidden = headerMaterial(find.text('隐藏版块 (1)'));
 
@@ -599,7 +599,7 @@ void main() {
       expect(heights, hasLength(1));
 
       final favoritesColor =
-          tester.widget<Text>(find.text('收藏 (1)')).style!.color;
+          tester.widget<Text>(find.text('收藏')).style!.color;
       final hiddenColor =
           tester.widget<Text>(find.text('隐藏版块 (1)')).style!.color;
       final groupColor =

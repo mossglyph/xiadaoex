@@ -261,10 +261,7 @@ class ForumList extends StatelessWidget {
 
               final item = items[index];
               switch (item) {
-                case ForumSidebarFavoritesHeader(
-                    :final count,
-                    :final expanded
-                  ):
+                case ForumSidebarFavoritesHeader(:final expanded):
                   final starColor = theme.brightness == Brightness.dark
                       ? Colors.amber.shade400
                       : Colors.amber.shade800;
@@ -285,7 +282,7 @@ class ForumList extends StatelessWidget {
                             const SizedBox(width: 8.0),
                             Expanded(
                               child: Text(
-                                '收藏 ($count)',
+                                '收藏',
                                 style:
                                     (theme.textTheme.titleSmall ??
                                             const TextStyle(fontSize: 14.0))
