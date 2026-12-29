@@ -183,11 +183,15 @@ class _SettingsEntry {
   /// 进入该条目详情前需要准备的状态，例如串字体设置的控制器。
   final VoidCallback? onEnter;
 
+  /// 详情自带顶栏（标题、标签、菜单都在里面），窄屏推入时不再套一层标题栏。
+  final bool ownAppBar;
+
   const _SettingsEntry({
     required this.title,
     required this.icon,
     required this.builder,
     this.onEnter,
+    this.ownAppBar = false,
   });
 }
 
@@ -249,6 +253,7 @@ const List<_SettingsGroup> _settingsGroups = [
         title: '黑名单',
         icon: Icons.block_outlined,
         builder: _buildBlacklist,
+        ownAppBar: true,
       ),
     ],
   ),
@@ -297,7 +302,7 @@ Widget _buildBasicSettings(BuildContext context) =>
     const BasicSettingsView(embedded: true);
 Widget _buildCookie(BuildContext context) => const CookieView(embedded: true);
 Widget _buildBlacklist(BuildContext context) =>
-    const BlacklistView(embedded: true);
+    BlacklistView(embedded: AppResponsive.isWide(context));
 Widget _buildNetworkSettings(BuildContext context) =>
     const NetworkSettingsView(embedded: true);
 Widget _buildAdvancedSettings(BuildContext context) =>
@@ -335,7 +340,8 @@ class _SettingsViewState extends State<SettingsView> {
       Navigator.of(context).push(
         MaterialPageRoute<void>(
           builder: (context) => Scaffold(
-            appBar: AppBar(title: Text(entry.title)),
+            appBar:
+                entry.ownAppBar ? null : AppBar(title: Text(entry.title)),
             body: entry.builder(context),
           ),
         ),
