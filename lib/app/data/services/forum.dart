@@ -680,8 +680,9 @@ class ForumListService extends GetxService {
   }
 
   /// 新建分组，插到最上方，返回新分组。
-  Future<ForumTreeGroup> addGroup() async {
-    final group = _tree.addGroup('新分组');
+  /// 调用方先拿到用户确认的名称再调用，没确认就不添加。
+  Future<ForumTreeGroup> addGroup(String name) async {
+    final group = _tree.addGroup(name);
     await _commitTree();
     return group;
   }

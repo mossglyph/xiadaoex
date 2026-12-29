@@ -268,11 +268,9 @@ class ForumList extends StatelessWidget {
                   final starColor = theme.brightness == Brightness.dark
                       ? Colors.amber.shade400
                       : Colors.amber.shade800;
+                  // 与分组标题同一套背景和字色，只多一颗星作为标记。
                   return Material(
-                    color: theme.colorScheme.primary.withValues(
-                        alpha: theme.brightness == Brightness.dark
-                            ? 0.30
-                            : 0.16),
+                    color: theme.dividerColor.withValues(alpha: 0.05),
                     child: InkWell(
                       key: const ValueKey<String>('sidebarFavorites'),
                       onTap: () => forums.toggleFavoritesExpanded(),
@@ -293,7 +291,7 @@ class ForumList extends StatelessWidget {
                                             const TextStyle(fontSize: 14.0))
                                         .copyWith(
                                   color:
-                                      theme.colorScheme.onSurface,
+                                      groupColor,
                                   fontWeight: FontWeight.bold,
                                 ),
                                 maxLines: 1,
@@ -307,7 +305,7 @@ class ForumList extends StatelessWidget {
                               child: Icon(
                                 Icons.expand_more,
                                 size: 20.0,
-                                color: theme.colorScheme.onSurface,
+                                color: groupColor,
                               ),
                             ),
                           ],

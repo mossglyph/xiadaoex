@@ -265,6 +265,56 @@ class _ForumEditDialogState extends State<ForumEditDialog> {
   }
 }
 
+/// 新建分组弹窗：先填名称，点确认才返回名称由调用方添加，
+/// 取消或点弹窗外返回 null，不添加任何分组。
+class NewGroupDialog extends StatefulWidget {
+  const NewGroupDialog({super.key});
+
+  @override
+  State<NewGroupDialog> createState() => _NewGroupDialogState();
+}
+
+class _NewGroupDialogState extends State<NewGroupDialog> {
+  final TextEditingController _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _confirm() {
+    final name = _controller.text.trim();
+    if (name.isEmpty) return;
+    Navigator.of(context).pop(name);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      content: TextField(
+        key: const ValueKey<String>('new-group-name-field'),
+        controller: _controller,
+        autofocus: true,
+        decoration: const InputDecoration(labelText: '分组名称'),
+        onChanged: (_) => setState(() {}),
+        onSubmitted: (_) => _confirm(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('取消'),
+        ),
+        ElevatedButton(
+          key: const ValueKey<String>('new-group-confirm'),
+          onPressed: _controller.text.trim().isEmpty ? null : _confirm,
+          child: const Text('添加'),
+        ),
+      ],
+    );
+  }
+}
+
 /// 分组编辑弹窗：分组名称、从隐藏版块添加、删除分组。
 /// 删除确认在同一弹窗内切换，取消回到编辑。
 class GroupEditDialog extends StatefulWidget {
@@ -546,13 +596,8 @@ class ForumTreeEditorState extends State<ForumTreeEditor> {
     super.dispose();
   }
 
-  /// 打开某个分组的编辑弹窗（新建分组后直接改名用）。
-  Future<void> openGroupEditor(
-    String groupId, {
-    bool selectAllName = false,
-  }) async {
-    final group = _tree.groupById(groupId);
-    if (group == null || !mounted) return;
+  /// 滚回列表顶部（新建分组插在最上方，添加后让它露出来）。
+  Future<void> scrollToTop() async {
     if (_scrollController.hasClients) {
       await _scrollController.animateTo(
         0.0,
@@ -560,8 +605,6 @@ class ForumTreeEditorState extends State<ForumTreeEditor> {
         curve: Curves.easeOut,
       );
     }
-    if (!mounted) return;
-    await _showGroupEditor(group, selectAllName: selectAllName);
   }
 
   Future<void> _showGroupEditor(
@@ -1161,52 +1204,55 @@ class ForumTreeEditorState extends State<ForumTreeEditor> {
   }
 
   /// 收藏节点：固定最上方，和分组一样点按展开/收起，
-  /// 不可拖动换位、不可改名删除。
+  /// 不可拖动换位、不可改名删除。标题的背景、字色、内边距和
+  /// 高度都与分组标题一致，只多一颗星作为标记。
   Widget _favoritesRow() {
     final theme = Theme.of(context);
+    final groupColor = forumGroupHeaderColor(context);
     final starColor = theme.brightness == Brightness.dark
         ? Colors.amber.shade400
         : Colors.amber.shade800;
     return Material(
-      color: theme.colorScheme.primary.withValues(
-        alpha: theme.brightness == Brightness.dark ? 0.30 : 0.16,
-      ),
+      color: theme.dividerColor.withValues(alpha: 0.06),
       child: InkWell(
         key: const ValueKey<String>('favorites-row'),
         onTap: () => widget.onToggleFavorites(),
         child: Padding(
           padding: const EdgeInsets.only(
             left: 12.0,
-            right: 16.0,
-            top: 10.0,
-            bottom: 10.0,
+            right: 8.0,
+            top: 4.0,
+            bottom: 4.0,
           ),
-          child: Row(
-            children: [
-              AnimatedRotation(
-                turns: _tree.favoritesExpanded ? 0.0 : -0.25,
-                duration: const Duration(milliseconds: 160),
-                child: Icon(
-                  Icons.expand_more,
-                  size: 20.0,
-                  color: theme.colorScheme.onSurface,
-                ),
-              ),
-              const SizedBox(width: 6.0),
-              Icon(Icons.star, size: 18.0, color: starColor),
-              const SizedBox(width: 8.0),
-              Expanded(
-                child: Text(
-                  '收藏 ($_favoriteCount)',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    color: theme.colorScheme.onSurface,
-                    fontWeight: FontWeight.bold,
+          child: SizedBox(
+            height: 40.0,
+            child: Row(
+              children: [
+                AnimatedRotation(
+                  turns: _tree.favoritesExpanded ? 0.0 : -0.25,
+                  duration: const Duration(milliseconds: 160),
+                  child: Icon(
+                    Icons.expand_more,
+                    size: 20.0,
+                    color: groupColor,
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                 ),
-              ),
-            ],
+                const SizedBox(width: 6.0),
+                Icon(Icons.star, size: 18.0, color: starColor),
+                const SizedBox(width: 8.0),
+                Expanded(
+                  child: Text(
+                    '收藏 ($_favoriteCount)',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: groupColor,
+                      fontWeight: FontWeight.bold,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -1215,30 +1261,40 @@ class ForumTreeEditorState extends State<ForumTreeEditor> {
 
   Widget _hiddenHeader() {
     final theme = Theme.of(context);
+    final groupColor = forumGroupHeaderColor(context);
     final hiddenCount = _hiddenForums.length;
-    final header = Padding(
-      padding: const EdgeInsets.only(
-        left: 16.0,
-        right: 8.0,
-        top: 14.0,
-        bottom: 6.0,
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              '隐藏版块 ($hiddenCount)',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
+    // 与收藏和分组标题同一套背景、字色、内边距和高度。
+    final header = Material(
+      color: theme.dividerColor.withValues(alpha: 0.06),
+      child: Padding(
+        padding: const EdgeInsets.only(
+          left: 12.0,
+          right: 8.0,
+          top: 4.0,
+          bottom: 4.0,
+        ),
+        child: SizedBox(
+          height: 40.0,
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '隐藏版块 ($hiddenCount)',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: groupColor,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ),
-            ),
+              TextButton(
+                key: const ValueKey<String>('show-all-hidden'),
+                style: TextButton.styleFrom(foregroundColor: groupColor),
+                onPressed: hiddenCount == 0 ? null : widget.onShowAllHidden,
+                child: const Text('全部显示'),
+              ),
+            ],
           ),
-          TextButton(
-            key: const ValueKey<String>('show-all-hidden'),
-            onPressed: hiddenCount == 0 ? null : widget.onShowAllHidden,
-            child: const Text('全部显示'),
-          ),
-        ],
+        ),
       ),
     );
     // 拖到隐藏区标题上即隐藏（保留原所属分组）。
@@ -1314,7 +1370,6 @@ class ForumTreeEditorState extends State<ForumTreeEditor> {
       }
     }
 
-    children.add(const Divider(height: 16.0, thickness: 1.0));
     children.add(_hiddenHeader());
     for (final leaf in _tree.leaves) {
       final forum = widget.forums[leaf.key];
@@ -1347,41 +1402,53 @@ class ReorderForumsView extends StatelessWidget {
     // 没读完时先转圈，数据到了自动刷新，不崩也不白屏。
     return Obx(() {
       final ready = forums.isReady.value;
+      final theme = Theme.of(context);
+      // 顶栏三个操作都是图标按钮，颜色跟标题和返回箭头一致，
+      // 图标各不相同，区别写在悬停提示里。
+      final actionColor =
+          theme.appBarTheme.foregroundColor ?? theme.colorScheme.onPrimary;
+      void showRestoreDefault() {
+        showDialog<void>(
+          context: context,
+          builder: (context) =>
+              RestoreDefaultDialog(onConfirm: forums.restoreDefault),
+        );
+      }
+
       return Scaffold(
         appBar: AppBar(
           title: const Text('显示版块'),
           actions: [
-            TextButton(
+            IconButton(
               key: const ValueKey<String>('restore-default'),
-              style: TextButton.styleFrom(foregroundColor: Colors.white),
-              onPressed: ready
-                  ? () => showDialog<void>(
-                      context: context,
-                      builder: (context) => RestoreDefaultDialog(
-                        onConfirm: forums.restoreDefault,
-                      ),
-                    )
-                  : null,
-              child: const Text('恢复默认'),
-            ),
-            TextButton(
-              key: const ValueKey<String>('add-group'),
-              style: TextButton.styleFrom(foregroundColor: Colors.white),
-              onPressed: ready
-                  ? () async {
-                      final group = await forums.addGroup();
-                      await _editorKey.currentState?.openGroupEditor(
-                        group.id,
-                        selectAllName: true,
-                      );
-                    }
-                  : null,
-              child: const Text('＋ 分组'),
+              tooltip: '恢复默认',
+              color: actionColor,
+              onPressed: ready ? showRestoreDefault : null,
+              icon: const Icon(Icons.settings_backup_restore),
             ),
             IconButton(
+              key: const ValueKey<String>('add-group'),
+              tooltip: '新建分组',
+              color: actionColor,
+              onPressed: ready
+                  ? () async {
+                      final name = await showDialog<String>(
+                        context: context,
+                        builder: (context) => const NewGroupDialog(),
+                      );
+                      if (name == null) return;
+                      await forums.addGroup(name);
+                      await _editorKey.currentState?.scrollToTop();
+                    }
+                  : null,
+              icon: const Icon(Icons.create_new_folder),
+            ),
+            IconButton(
+              key: const ValueKey<String>('add-forum'),
               tooltip: '按ID添加隐藏版块',
+              color: actionColor,
               onPressed: ready ? () => Get.dialog(_AddForum()) : null,
-              icon: const Icon(Icons.add),
+              icon: const Icon(Icons.library_add),
             ),
           ],
         ),

@@ -185,23 +185,9 @@ class _ExpandedReferenceState extends State<ExpandedReference> {
         const TextStyle(color: Color(0xff789922)),
       );
 
-  /// 未展开的引用行：可点展开下一批，或到上限后的普通引用行
+  /// 未展开的引用行：点串号展开下一批，或到上限后的普通引用行
   Widget _buildReferenceLine({required bool expandable}) {
-    final line = Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(widget.postId.toPostReference(), style: _referenceStyle),
-        if (expandable) ...[
-          const SizedBox(width: 8.0),
-          Text(
-            '展开下 $referenceExpandBatch 层',
-            style: (widget.textStyle ?? AppTheme.postContentTextStyle).merge(
-              const TextStyle(color: AppTheme.headerColor),
-            ),
-          ),
-        ],
-      ],
-    );
+    final line = Text(widget.postId.toPostReference(), style: _referenceStyle);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2.0),
       child: MouseRegion(
