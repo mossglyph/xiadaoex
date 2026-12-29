@@ -9,6 +9,7 @@ import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:xdnmb_api/xdnmb_api.dart';
 
 import '../../utils/backup.dart';
+import '../../utils/history_web.dart';
 import '../../utils/isar_web.dart';
 import '../../utils/post.dart';
 import '../models/controller.dart';
@@ -312,15 +313,300 @@ class TagService extends GetxService {
   }
 }
 
+
 abstract class TagBackupRestore {
   static Future<void> backupHiveTagData(String dir) async {}
 }
 
+class _TagBackupRecords {
+  final List<Map<String, dynamic>> tags;
+  final List<Map<String, dynamic>> taggedPosts;
+  final int skipped;
+
+  const _TagBackupRecords({
+    required this.tags,
+    required this.taggedPosts,
+    required this.skipped,
+  });
+
+  Map<String, dynamic> toJson() => {'tags': tags, 'taggedPosts': taggedPosts};
+}
+
+_TagBackupRecords? _validateTagBackup(Object? section) {
+  final normalized = normalizeTagsSection(section);
+  var skipped = 0;
+  var tags = const ValidatedRecords([], 0);
+  if (normalized.tags != null) {
+    final validated = validateRecordSection(normalized.tags, validateTagRecord);
+    if (validated == null) return null;
+    tags = validated;
+    skipped += tags.skipped;
+  }
+  var taggedPosts = const ValidatedRecords([], 0);
+  if (normalized.taggedPosts != null) {
+    final validated =
+        validateRecordSection(normalized.taggedPosts, validateTaggedPostRecord);
+    if (validated == null) return null;
+    taggedPosts = validated;
+    skipped += taggedPosts.skipped;
+  }
+  return _TagBackupRecords(
+    tags: tags.records,
+    taggedPosts: taggedPosts.records,
+    skipped: skipped,
+  );
+}
+
 class TagRestoreData extends RestoreData {
+  final RestoreFixture? _fixture;
+
   @override
   String get title => '标签';
 
-  TagRestoreData();
+  @override
+  String get itemId => BackupItemId.tags;
+
+  TagRestoreData({RestoreFixture? fixture}) : _fixture = fixture;
+
+  ({_TagBackupRecords? data, String? error}) _source(BackupPackage pkg) {
+    final section = backupJsonSection(pkg,
+        itemId: itemId,
+        parentItemId: BackupItemId.history,
+        sectionKey: BackupItemId.tags);
+    if (section.present && !section.corrupt) {
+      final data = _validateTagBackup(section.section);
+      if (data != null) return (data: data, error: null);
+      return (data: null, error: corruptBackupItemReason);
+    }
+    if (section.corrupt) {
+      return (data: null, error: corruptBackupItemReason);
+    }
+    final hasNative = pkg.entryBytes(itemId, BackupEncoding.isar) != null ||
+        pkg.entryBytes(BackupItemId.history, BackupEncoding.isar) != null ||
+        pkg.entryBytes(itemId, BackupEncoding.hive) != null;
+    return (
+      data: null,
+      error: hasNative ? nativeOnlyBackupItemReason : missingBackupItemReason
+    );
+  }
+
+  int _dependencySkipped(
+      BackupPackage pkg, RestorePreflightContext? context, _TagBackupRecords data) {
+    bool historyAvailable(String historyItemId) {
+      if (context != null) {
+        return context.isSelected(historyItemId) &&
+            !context.isIncompatible(historyItemId);
+      }
+      return pkg.hasItem(historyItemId) &&
+          !pkg.isIncompatible(historyItemId);
+    }
+
+    final postAvailable = historyAvailable(BackupItemId.postHistory);
+    final replyAvailable = historyAvailable(BackupItemId.replyHistory);
+    if (postAvailable && replyAvailable) return 0;
+    var skipped = 0;
+    bool unconvertible(int postId) {
+      final kind = taggedPostIdKind(postId);
+      return (kind == 1 && !postAvailable) ||
+          (kind == 2 && !replyAvailable) ||
+          kind > 2;
+    }
+
+    for (final post in data.taggedPosts) {
+      if (unconvertible(post['id'] as int)) skipped++;
+    }
+    for (final tag in data.tags) {
+      for (final postId in (tag['pinnedPosts'] as List).cast<int>()) {
+        if (unconvertible(postId)) skipped++;
+      }
+    }
+    return skipped;
+  }
+
+  @override
+  Future<RestorePreflight> preflight(BackupPackage pkg,
+      {RestorePreflightContext? context}) async {
+    final reason = pkg.incompatibilityReason(itemId) ??
+        pkg.incompatibilityReason(BackupItemId.history);
+    if (reason != null) {
+      return RestorePreflight(
+          itemId: itemId, title: title, incompatibleReason: reason);
+    }
+    final source = _source(pkg);
+    if (source.data == null) {
+      return RestorePreflight(
+          itemId: itemId, title: title, incompatibleReason: source.error);
+    }
+    final dependencySkipped = _dependencySkipped(pkg, context, source.data!);
+    return RestorePreflight(
+      itemId: itemId,
+      title: title,
+      importableCount:
+          source.data!.tags.length + source.data!.taggedPosts.length,
+      skippedCount: source.data!.skipped + dependencySkipped,
+      note: dependencySkipped > 0
+          ? '发串或回串历史没选或不兼容，相关标签引用会跳过。'
+          : null,
+    );
+  }
+
+  @override
+  Future<RestoreOutcome> applyPackage(BackupPackage pkg,
+      {RestorePreflightContext? context}) async {
+    final source = _source(pkg);
+    if (source.data == null) {
+      return RestoreOutcome(itemId: itemId, failureReason: source.error);
+    }
+    final data = source.data!;
+    if (_fixture != null) return _fixture.apply(data.toJson());
+
+    final tagService = TagService.to;
+    final tagIdConvertMap = <int, int>{};
+    var skipped = data.skipped;
+    var imported = 0;
+
+    int? convertPostId(int postId) => convertTaggedPostId(
+          postId,
+          postConvertMap: PostHistoryRestoreData.convertMap,
+          replyConvertMap: ReplyHistoryRestoreData.convertMap,
+        );
+
+    // 合并标签定义：同名覆盖颜色并合并置顶，新名新建。
+    for (final record in data.tags) {
+      final pinned = <int>[];
+      for (final postId in (record['pinnedPosts'] as List).cast<int>()) {
+        final newId = convertPostId(postId);
+        if (newId == null) {
+          skipped++;
+        } else if (!pinned.contains(newId)) {
+          pinned.add(newId);
+        }
+      }
+      final existing = tagService.getTagDataFromName(record['name'] as String);
+      if (existing != null) {
+        final mergedPinned = List<int>.of(existing.pinnedPosts);
+        for (final postId in pinned) {
+          if (!mergedPinned.contains(postId)) mergedPinned.add(postId);
+        }
+        await tagService._tagsBox.put(
+          existing.id,
+          TagData(
+            id: existing.id,
+            name: existing.name,
+            backgroundColorValue: record['backgroundColorValue'] as int? ??
+                existing.backgroundColorValue,
+            textColorValue: record['textColorValue'] as int? ??
+                existing.textColorValue,
+            pinnedPosts: mergedPinned,
+          ),
+        );
+        tagIdConvertMap[record['id'] as int] = existing.id;
+      } else {
+        final newId = tagService._nextTagId++;
+        await tagService._tagsBox.put(
+          newId,
+          TagData(
+            id: newId,
+            name: record['name'] as String,
+            backgroundColorValue: record['backgroundColorValue'] as int?,
+            textColorValue: record['textColorValue'] as int?,
+            pinnedPosts: pinned,
+          ),
+        );
+        tagService._tagsMap[record['name'] as String] = newId;
+        tagIdConvertMap[record['id'] as int] = newId;
+      }
+      imported++;
+    }
+
+    final updates = <String, Map<String, dynamic>>{};
+    for (final record in data.taggedPosts) {
+      final newId = convertPostId(record['id'] as int);
+      if (newId == null) {
+        skipped++;
+        continue;
+      }
+      final newTags = <int>[];
+      for (final tagId in (record['tags'] as List).cast<int>()) {
+        final converted = tagIdConvertMap[tagId];
+        if (converted != null && !newTags.contains(converted)) {
+          newTags.add(converted);
+        }
+      }
+      if (newTags.isEmpty) {
+        skipped++;
+        continue;
+      }
+      final post = TaggedPost.fromMap({...record, 'id': newId, 'tags': newTags});
+      final key = _keyOf(newId);
+      final raw = updates[key] ?? webTaggedPostsBox.get(key);
+      if (raw != null) {
+        final stored = TaggedPost.fromMap(raw);
+        stored.updateTags(post);
+        updates[key] = stored.removeImage().toMap();
+      } else {
+        updates[key] = post.removeImage().toMap();
+      }
+      TagService._taggedPostIdSet.add(newId);
+      imported++;
+    }
+    await webTaggedPostsBox.putAll(updates);
+    progress = 1.0;
+    return RestoreOutcome(
+        itemId: itemId, importedCount: imported, skippedCount: skipped);
+  }
+
+  @override
+  Future<Object?> snapshot() async {
+    if (_fixture != null) return _fixture.snapshot?.call();
+    final tagService = TagService.to;
+    return (
+      tags: {
+        for (final e in tagService._tagsBox.toMap().entries)
+          e.key: TagData(
+            id: e.value.id,
+            name: e.value.name,
+            backgroundColorValue: e.value.backgroundColorValue,
+            textColorValue: e.value.textColorValue,
+            pinnedPosts: List<int>.of(e.value.pinnedPosts),
+          ),
+      },
+      nextTagId: tagService._nextTagId,
+      taggedPosts: {
+        for (final e in webTaggedPostsBox.toMap().entries)
+          e.key: Map<String, dynamic>.of(e.value.cast<String, dynamic>()),
+      },
+    );
+  }
+
+  @override
+  Future<void> rollback(Object? snapshot) async {
+    if (_fixture != null) {
+      await _fixture.rollback?.call(snapshot);
+      return;
+    }
+    if (snapshot
+        is ({
+          Map<dynamic, TagData> tags,
+          int nextTagId,
+          Map<dynamic, Map> taggedPosts
+        })) {
+      final tagService = TagService.to;
+      await tagService._tagsBox.clear();
+      await tagService._tagsBox.putAll(snapshot.tags);
+      tagService._nextTagId = snapshot.nextTagId;
+      tagService._tagsMap
+        ..clear()
+        ..addEntries(snapshot.tags.values
+            .map((tag) => MapEntry(tag.name, tag.id)));
+      await webTaggedPostsBox.clear();
+      await webTaggedPostsBox.putAll(snapshot.taggedPosts);
+      TagService._taggedPostIdSet
+        ..clear()
+        ..addAll(snapshot.taggedPosts.values
+            .map((raw) => raw['id'] as int));
+    }
+  }
 
   @override
   Future<bool> canRestore(String dir) async => false;

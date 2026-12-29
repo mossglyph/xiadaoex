@@ -1,3 +1,6 @@
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:archive/archive_io.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart';
@@ -22,9 +25,17 @@ Future<String> runNativeBackupData(
       await list[i].backup(directory.path);
     }
 
+    final manifest = buildBackupManifest(backupManifestItems(list));
+    await File(
+      join(directory.path, backupManifestEntryName),
+    ).writeAsString(jsonEncode(manifest.toJson()));
+
     final encoder = ZipFileEncoder();
-    await encoder.zipDirectory(directory,
-        filename: filename, followLinks: false);
+    await encoder.zipDirectory(
+      directory,
+      filename: filename,
+      followLinks: false,
+    );
   } finally {
     BackupData.isBackup = true;
     await directory.delete(recursive: true);
@@ -38,4 +49,12 @@ Future<ExtractedBackupDir> unzipNativeBackupFile(String backupFile) async {
   final directory = await getBackupTempDirectory();
   await extractFileToDisk(backupFile, directory.path);
   return ExtractedBackupDir(directory.path, () => directory.deleteIfExist());
+}
+
+Future<void> writeBackupJsonFile(
+  String dir,
+  String itemId,
+  Map<String, dynamic> data,
+) async {
+  await File(join(dir, '$itemId.json')).writeAsString(jsonEncode(data));
 }

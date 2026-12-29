@@ -34,6 +34,8 @@ Future<void> deleteHiveBackupFile(String name) async {}
 
 Future<void> deleteHiveBackupLockFile(String name) async {}
 
+Future<void> deleteHiveBackupLockFileInDir(String dir, String name) async {}
+
 Future<WebHiveBackupFile> copyHiveFileToBackupDir(String dir, String name) =>
     hiveFile(name).copy(hiveBackupFilePathInDir(dir, name));
 

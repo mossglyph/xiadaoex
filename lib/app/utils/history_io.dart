@@ -347,7 +347,10 @@ abstract class ReplyHistory {
   }
 }
 
+
 class BrowseDataHistoryRestoreData extends RestoreData {
+  final RestoreFixture? _fixture;
+
   static const int _stepNum = 1000;
 
   static IsarCollection<BrowseHistory> get _browseData =>
@@ -360,9 +363,94 @@ class BrowseDataHistoryRestoreData extends RestoreData {
   String get subTitle => '会覆盖和合并现有的浏览历史记录';
 
   @override
+  String get itemId => BackupItemId.browseHistory;
+
+  @override
   CommonRestoreOperator? get commonOperator => const IsarRestoreOperator();
 
-  BrowseDataHistoryRestoreData();
+  BrowseDataHistoryRestoreData({RestoreFixture? fixture})
+      : _fixture = fixture;
+
+  @override
+  Future<RestorePreflight> preflight(BackupPackage pkg,
+      {RestorePreflightContext? context}) async {
+    final reason = pkg.incompatibilityReason(itemId) ??
+        pkg.incompatibilityReason(BackupItemId.history);
+    if (reason != null) {
+      return RestorePreflight(
+          itemId: itemId, title: title, incompatibleReason: reason);
+    }
+    return historyPreflightForItem(
+        itemId,
+        title,
+        await historySourceForItem(
+            pkg, itemId, validateBrowseHistoryRecord));
+  }
+
+  @override
+  Future<RestoreOutcome> applyPackage(BackupPackage pkg,
+      {RestorePreflightContext? context}) async {
+    final source =
+        await historySourceForItem(pkg, itemId, validateBrowseHistoryRecord);
+    if (source.error != null) {
+      return RestoreOutcome(itemId: itemId, failureReason: source.error);
+    }
+    if (source.data != null) {
+      final data = source.data!;
+      if (_fixture != null) return _fixture.apply(data.records);
+      await IsarRestoreOperator.openIsar();
+      final existing = {
+        for (final history
+            in await BrowseDataHistory._browseData.where().findAll())
+          history.id: history.browseTime.millisecondsSinceEpoch,
+      };
+      final plan = planBrowseHistoryMerge(existing, data.records);
+      await isar.writeTxn(() => BrowseDataHistory._browseData.putAll([
+            for (final record in plan.toPut)
+              browseHistoryFromRecord(record),
+          ]));
+      progress = 1.0;
+      return RestoreOutcome(
+        itemId: itemId,
+        importedCount: plan.toPut.length,
+        skippedCount: data.skipped + plan.skipped,
+      );
+    }
+    await applyIsarHistoryItem(pkg, restore);
+    return RestoreOutcome(
+        itemId: itemId, importedCount: source.isarCounts?[itemId] ?? 0);
+  }
+
+  @override
+  Future<Object?> snapshot() async {
+    if (_fixture != null) return _fixture.snapshot?.call();
+    await IsarRestoreOperator.openIsar();
+    return [
+      for (final history
+          in await BrowseDataHistory._browseData.where().findAll())
+        browseHistoryToRecord(history),
+    ];
+  }
+
+  @override
+  Future<void> rollback(Object? snapshot) async {
+    if (_fixture != null) {
+      await _fixture.rollback?.call(snapshot);
+      return;
+    }
+    if (snapshot is List<Map<String, dynamic>>) {
+      await IsarRestoreOperator.openIsar();
+      final keepIds = {for (final record in snapshot) record['id'] as int};
+      final currentIds =
+          await BrowseDataHistory._browseData.where().idProperty().findAll();
+      await isar.writeTxn(() async {
+        await BrowseDataHistory._browseData
+            .deleteAll(currentIds.where((id) => !keepIds.contains(id)).toList());
+        await BrowseDataHistory._browseData.putAll(
+            [for (final record in snapshot) browseHistoryFromRecord(record)]);
+      });
+    }
+  }
 
   @override
   Future<bool> canRestore(String dir) =>
@@ -497,6 +585,8 @@ class _ReplyKey extends _PostKey {
 
 /// 需要在 [TagBackupRestore] 前面
 class PostHistoryRestoreData extends RestoreData {
+  final RestoreFixture? _fixture;
+
   static final HashMap<int, int> convertMap = HashMap();
 
   static const int _stepNum = 1000;
@@ -508,9 +598,106 @@ class PostHistoryRestoreData extends RestoreData {
   String get title => '发表的主串记录';
 
   @override
+  String get itemId => BackupItemId.postHistory;
+
+  @override
   CommonRestoreOperator? get commonOperator => const IsarRestoreOperator();
 
-  PostHistoryRestoreData();
+  PostHistoryRestoreData({RestoreFixture? fixture}) : _fixture = fixture;
+
+  @override
+  Future<RestorePreflight> preflight(BackupPackage pkg,
+      {RestorePreflightContext? context}) async {
+    final reason = pkg.incompatibilityReason(itemId) ??
+        pkg.incompatibilityReason(BackupItemId.history);
+    if (reason != null) {
+      return RestorePreflight(
+          itemId: itemId, title: title, incompatibleReason: reason);
+    }
+    return historyPreflightForItem(itemId, title,
+        await historySourceForItem(pkg, itemId, validatePostHistoryRecord));
+  }
+
+  @override
+  Future<RestoreOutcome> applyPackage(BackupPackage pkg,
+      {RestorePreflightContext? context}) async {
+    final source =
+        await historySourceForItem(pkg, itemId, validatePostHistoryRecord);
+    if (source.error != null) {
+      return RestoreOutcome(itemId: itemId, failureReason: source.error);
+    }
+    convertMap.clear();
+    if (source.data != null) {
+      final data = source.data!;
+      if (_fixture != null) return _fixture.apply(data.records);
+      await IsarRestoreOperator.openIsar();
+      final normalIds = <int>{};
+      final abnormalKeys = <String, int>{};
+      for (final post in await PostHistory._postData.where().findAll()) {
+        if (post.postId != null) {
+          normalIds.add(post.postId!);
+        } else {
+          abnormalKeys[abnormalHistoryKey(postDataToRecord(post),
+              isReply: false)] = post.id;
+        }
+      }
+      final plan = planPostReplyHistoryMerge(
+        existingNormalPostIds: normalIds,
+        existingAbnormalKeys: abnormalKeys,
+        incoming: data.records,
+        isReply: false,
+      );
+      final ids = await isar.writeTxn(() async {
+        await PostHistory._postData.putAll([
+          for (final record in plan.toAddNormal) postDataFromRecord(record),
+        ]);
+        return PostHistory._postData.putAll([
+          for (final record in plan.toAddAbnormal) postDataFromRecord(record),
+        ]);
+      });
+      convertMap.addAll(plan.convertEntries);
+      for (var i = 0; i < plan.toAddAbnormalSourceIds.length; i++) {
+        convertMap[plan.toAddAbnormalSourceIds[i]] = ids[i];
+      }
+      plan.duplicateAbnormalSourceIds.forEach((duplicate, first) {
+        final newId = convertMap[first];
+        if (newId != null) convertMap[duplicate] = newId;
+      });
+      progress = 1.0;
+      return RestoreOutcome(
+        itemId: itemId,
+        importedCount: plan.toAddCount,
+        skippedCount: data.skipped + plan.skipped,
+      );
+    }
+    await applyIsarHistoryItem(pkg, restore);
+    return RestoreOutcome(
+        itemId: itemId, importedCount: source.isarCounts?[itemId] ?? 0);
+  }
+
+  @override
+  Future<Object?> snapshot() async {
+    if (_fixture != null) return _fixture.snapshot?.call();
+    await IsarRestoreOperator.openIsar();
+    return HashSet.of(
+        await PostHistory._postData.where().idProperty().findAll());
+  }
+
+  @override
+  Future<void> rollback(Object? snapshot) async {
+    if (_fixture != null) {
+      await _fixture.rollback?.call(snapshot);
+      return;
+    }
+    if (snapshot is Set<int>) {
+      await IsarRestoreOperator.openIsar();
+      final currentIds =
+          await PostHistory._postData.where().idProperty().findAll();
+      await isar.writeTxn(() => PostHistory._postData
+          .deleteAll(currentIds.where((id) => !snapshot.contains(id)).toList()));
+      convertMap.clear();
+    }
+  }
 
   @override
   Future<bool> canRestore(String dir) =>
@@ -518,6 +705,7 @@ class PostHistoryRestoreData extends RestoreData {
 
   @override
   Future<void> restore(String dir) async {
+    convertMap.clear();
     await IsarRestoreOperator.openIsar();
     int count = await PostHistory._postData.count();
     int n = (count / _stepNum).ceil();
@@ -590,6 +778,8 @@ class PostHistoryRestoreData extends RestoreData {
 
 /// 需要在 [TagBackupRestore] 前面
 class ReplyHistoryRestoreData extends RestoreData {
+  final RestoreFixture? _fixture;
+
   static final HashMap<int, int> convertMap = HashMap();
 
   static const int _stepNum = 1000;
@@ -601,9 +791,107 @@ class ReplyHistoryRestoreData extends RestoreData {
   String get title => '回串记录';
 
   @override
+  String get itemId => BackupItemId.replyHistory;
+
+  @override
   CommonRestoreOperator? get commonOperator => const IsarRestoreOperator();
 
-  ReplyHistoryRestoreData();
+  ReplyHistoryRestoreData({RestoreFixture? fixture}) : _fixture = fixture;
+
+  @override
+  Future<RestorePreflight> preflight(BackupPackage pkg,
+      {RestorePreflightContext? context}) async {
+    final reason = pkg.incompatibilityReason(itemId) ??
+        pkg.incompatibilityReason(BackupItemId.history);
+    if (reason != null) {
+      return RestorePreflight(
+          itemId: itemId, title: title, incompatibleReason: reason);
+    }
+    return historyPreflightForItem(itemId, title,
+        await historySourceForItem(pkg, itemId, validateReplyHistoryRecord));
+  }
+
+  @override
+  Future<RestoreOutcome> applyPackage(BackupPackage pkg,
+      {RestorePreflightContext? context}) async {
+    final source =
+        await historySourceForItem(pkg, itemId, validateReplyHistoryRecord);
+    if (source.error != null) {
+      return RestoreOutcome(itemId: itemId, failureReason: source.error);
+    }
+    convertMap.clear();
+    if (source.data != null) {
+      final data = source.data!;
+      if (_fixture != null) return _fixture.apply(data.records);
+      await IsarRestoreOperator.openIsar();
+      final normalIds = <int>{};
+      final abnormalKeys = <String, int>{};
+      for (final reply in await ReplyHistory._replyData.where().findAll()) {
+        if (reply.postId != null) {
+          normalIds.add(reply.postId!);
+        } else {
+          abnormalKeys[abnormalHistoryKey(replyDataToRecord(reply),
+              isReply: true)] = reply.id;
+        }
+      }
+      final plan = planPostReplyHistoryMerge(
+        existingNormalPostIds: normalIds,
+        existingAbnormalKeys: abnormalKeys,
+        incoming: data.records,
+        isReply: true,
+      );
+      final ids = await isar.writeTxn(() async {
+        await ReplyHistory._replyData.putAll([
+          for (final record in plan.toAddNormal) replyDataFromRecord(record),
+        ]);
+        return ReplyHistory._replyData.putAll([
+          for (final record in plan.toAddAbnormal)
+            replyDataFromRecord(record),
+        ]);
+      });
+      convertMap.addAll(plan.convertEntries);
+      for (var i = 0; i < plan.toAddAbnormalSourceIds.length; i++) {
+        convertMap[plan.toAddAbnormalSourceIds[i]] = ids[i];
+      }
+      plan.duplicateAbnormalSourceIds.forEach((duplicate, first) {
+        final newId = convertMap[first];
+        if (newId != null) convertMap[duplicate] = newId;
+      });
+      progress = 1.0;
+      return RestoreOutcome(
+        itemId: itemId,
+        importedCount: plan.toAddCount,
+        skippedCount: data.skipped + plan.skipped,
+      );
+    }
+    await applyIsarHistoryItem(pkg, restore);
+    return RestoreOutcome(
+        itemId: itemId, importedCount: source.isarCounts?[itemId] ?? 0);
+  }
+
+  @override
+  Future<Object?> snapshot() async {
+    if (_fixture != null) return _fixture.snapshot?.call();
+    await IsarRestoreOperator.openIsar();
+    return HashSet.of(
+        await ReplyHistory._replyData.where().idProperty().findAll());
+  }
+
+  @override
+  Future<void> rollback(Object? snapshot) async {
+    if (_fixture != null) {
+      await _fixture.rollback?.call(snapshot);
+      return;
+    }
+    if (snapshot is Set<int>) {
+      await IsarRestoreOperator.openIsar();
+      final currentIds =
+          await ReplyHistory._replyData.where().idProperty().findAll();
+      await isar.writeTxn(() => ReplyHistory._replyData
+          .deleteAll(currentIds.where((id) => !snapshot.contains(id)).toList()));
+      convertMap.clear();
+    }
+  }
 
   @override
   Future<bool> canRestore(String dir) =>
@@ -611,6 +899,7 @@ class ReplyHistoryRestoreData extends RestoreData {
 
   @override
   Future<void> restore(String dir) async {
+    convertMap.clear();
     await IsarRestoreOperator.openIsar();
     int count = await ReplyHistory._replyData.count();
     int n = (count / _stepNum).ceil();
@@ -680,3 +969,5 @@ class ReplyHistoryRestoreData extends RestoreData {
     }
   }
 }
+
+

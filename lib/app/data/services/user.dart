@@ -389,14 +389,51 @@ class UserService extends GetxService {
   }
 }
 
+
+/// 饼干记录只留备注、颜色和已删除标记，不带 userHash 等凭据本体。
+Map<String, dynamic> _cookieToRecord(CookieData cookie,
+        {required bool deleted}) =>
+    {
+      'name': cookie.name,
+      'note': cookie.note,
+      'colorValue': cookie.colorValue,
+      'isDeprecated': cookie.isDeprecated,
+      'deleted': deleted,
+    };
+
 class CookiesBackupData extends BackupData {
+  final List<Map<String, dynamic>> Function()? _records;
+
   @override
   String get title => '饼干备注和颜色';
 
-  CookiesBackupData();
+  @override
+  String get itemId => BackupItemId.cookies;
+
+  @override
+  List<String> get encodings => backupEncodings();
+
+  CookiesBackupData({List<Map<String, dynamic>> Function()? records})
+      : _records = records;
+
+  @override
+  Future<Map<String, dynamic>> jsonData() async => {
+        'records': _records?.call() ??
+            [
+              for (final cookie in UserService.to._cookiesBox.values)
+                _cookieToRecord(cookie, deleted: false),
+              for (final cookie in UserService.to._deletedCookiesBox.values)
+                _cookieToRecord(cookie, deleted: true),
+            ],
+      };
 
   @override
   Future<void> backup(String dir) async {
+    await writeBackupJsonFile(dir, itemId, await jsonData());
+    if (kIsWeb) {
+      progress = 1.0;
+      return;
+    }
     final user = UserService.to;
 
     await deleteHiveBackupFile(HiveBoxName.cookies);
@@ -439,11 +476,216 @@ class CookiesBackupData extends BackupData {
 }
 
 class CookiesRestoreData extends RestoreData {
+  final RestoreFixture? _fixture;
+
   @override
   String get title => '饼干备注和颜色';
 
   @override
   String get subTitle => '会覆盖现有饼干的备注和颜色';
+
+  @override
+  String get itemId => BackupItemId.cookies;
+
+  CookiesRestoreData({RestoreFixture? fixture}) : _fixture = fixture;
+
+  Future<({ValidatedRecords? data, String? error, String? note})> _source(
+      BackupPackage pkg) async {
+    final section = backupJsonSection(pkg, itemId: itemId);
+    String? note;
+    if (section.present && !section.corrupt) {
+      final data = validateRecordSection(section.section, validateCookieRecord);
+      if (data != null) return (data: data, error: null, note: null);
+      return (data: null, error: corruptBackupItemReason, note: null);
+    }
+    if (section.corrupt) {
+      note = 'JSON 数据损坏，已改用原生格式数据。';
+    }
+    if (pkg.entryBytes(itemId, BackupEncoding.hive) == null) {
+      return (
+        data: null,
+        error:
+            section.corrupt ? corruptBackupItemReason : missingBackupItemReason,
+        note: null
+      );
+    }
+    if (kIsWeb) {
+      return (data: null, error: nativeOnlyBackupItemReason, note: null);
+    }
+    final dir = pkg.extractedDir;
+    if (dir == null) {
+      return (data: null, error: '备份包还没有解压，无法读取原生格式数据。', note: null);
+    }
+    try {
+      return (data: await _readHiveCookies(dir), error: null, note: note);
+    } catch (_) {
+      return (data: null, error: corruptBackupItemReason, note: null);
+    }
+  }
+
+  /// 读旧 Hive 饼干记录；凭据本体不进记录，最后发串时间
+  /// 只在旧格式路径内部保留合并语义。
+  Future<ValidatedRecords> _readHiveCookies(String dir) async {
+    final records = <Map<String, dynamic>>[];
+    Future<void> readBox(String boxName, bool deleted) async {
+      if (!await hiveBackupFileInDir(dir, boxName).exists()) return;
+      final box =
+          await Hive.openBox<CookieData>(hiveBackupName(boxName), path: dir);
+      try {
+        for (final cookie in box.values) {
+          records.add({
+            ..._cookieToRecord(cookie, deleted: deleted),
+            'lastPostTime': cookie.lastPostTime?.millisecondsSinceEpoch,
+          });
+        }
+      } finally {
+        await box.close();
+        await deleteHiveBackupLockFileInDir(dir, boxName);
+      }
+    }
+
+    await readBox(HiveBoxName.deletedCookies, true);
+    await readBox(HiveBoxName.cookies, false);
+    final validated = validateRecordSection(records, validateCookieRecord)!;
+    // 把旧格式的最后发串时间带回记录，JSON 路径没有这一项。
+    final lastPostTimes = {
+      for (final record in records)
+        record['name'] as String: record['lastPostTime'],
+    };
+    for (final record in validated.records) {
+      record['lastPostTime'] = lastPostTimes[record['name']];
+    }
+    return validated;
+  }
+
+  @override
+  Future<RestorePreflight> preflight(BackupPackage pkg,
+      {RestorePreflightContext? context}) async {
+    final reason = pkg.incompatibilityReason(itemId);
+    if (reason != null) {
+      return RestorePreflight(
+          itemId: itemId, title: title, incompatibleReason: reason);
+    }
+    final source = await _source(pkg);
+    return RestorePreflight(
+      itemId: itemId,
+      title: title,
+      importableCount: source.data?.records.length ?? 0,
+      skippedCount: source.data?.skipped ?? 0,
+      incompatibleReason: source.error,
+      note: source.note,
+    );
+  }
+
+  Future<RestoreOutcome> _apply(ValidatedRecords data) async {
+    if (_fixture != null) return _fixture.apply(data.records);
+    final user = UserService.to;
+    final cookiesByName = {
+      for (final cookie in user._cookiesBox.values) cookie.name: cookie,
+    };
+    final deletedByName = {
+      for (final cookie in user._deletedCookiesBox.values) cookie.name: cookie,
+    };
+    final addToDeleted = <String, CookieData>{};
+    var imported = 0;
+
+    for (final record in data.records) {
+      final name = record['name'] as String;
+      final note = record['note'] as String?;
+      final colorValue = record['colorValue'] as int;
+      final existing = cookiesByName[name] ?? deletedByName[name];
+      if (existing != null) {
+        var isChanged = false;
+        if ((note?.isNotEmpty ?? false) && note != existing.note) {
+          existing.note = note;
+          isChanged = true;
+        }
+        if (colorValue != CookieData.defaultColor &&
+            existing.colorValue != colorValue) {
+          existing.colorValue = colorValue;
+          isChanged = true;
+        }
+        final lastPostTime = asEpochMillis(record['lastPostTime']);
+        if (lastPostTime != null) {
+          final time =
+              DateTime.fromMillisecondsSinceEpoch(lastPostTime, isUtc: true);
+          if (existing.lastPostTime == null ||
+              existing.lastPostTime!.isBefore(time)) {
+            existing.lastPostTime = time;
+            isChanged = true;
+          }
+        }
+        if (isChanged) await existing.save();
+      } else {
+        // 名字对不上现有饼干，进已删除饼干列表，只留备注和颜色。
+        addToDeleted[name] = CookieData(
+          name: name,
+          userHash: '',
+          isDeprecated: record['isDeprecated'] as bool? ?? false,
+          note: note,
+          colorValue: colorValue,
+        );
+      }
+      imported++;
+    }
+
+    if (addToDeleted.isNotEmpty) {
+      await user._deletedCookiesBox.putAll(addToDeleted);
+    }
+    user._updateCookieMap();
+    progress = 1.0;
+    return RestoreOutcome(
+      itemId: itemId,
+      importedCount: imported,
+      skippedCount: data.skipped,
+    );
+  }
+
+  @override
+  Future<RestoreOutcome> applyPackage(BackupPackage pkg,
+      {RestorePreflightContext? context}) async {
+    final source = await _source(pkg);
+    if (source.data == null) {
+      return RestoreOutcome(itemId: itemId, failureReason: source.error);
+    }
+    return _apply(source.data!);
+  }
+
+  @override
+  Future<Object?> snapshot() async {
+    if (_fixture != null) return _fixture.snapshot?.call();
+    final user = UserService.to;
+    return (
+      cookies: {
+        for (final e in user._cookiesBox.toMap().entries)
+          e.key: e.value.copy(),
+      },
+      deletedCookies: {
+        for (final e in user._deletedCookiesBox.toMap().entries)
+          e.key: e.value.copy(),
+      },
+    );
+  }
+
+  @override
+  Future<void> rollback(Object? snapshot) async {
+    if (_fixture != null) {
+      await _fixture.rollback?.call(snapshot);
+      return;
+    }
+    if (snapshot
+        is ({
+          Map<dynamic, CookieData> cookies,
+          Map<dynamic, CookieData> deletedCookies
+        })) {
+      final user = UserService.to;
+      await user._cookiesBox.clear();
+      await user._cookiesBox.putAll(snapshot.cookies);
+      await user._deletedCookiesBox.clear();
+      await user._deletedCookiesBox.putAll(snapshot.deletedCookies);
+      user._updateCookieMap();
+    }
+  }
 
   @override
   Future<bool> canRestore(String dir) async =>
@@ -452,103 +694,7 @@ class CookiesRestoreData extends RestoreData {
 
   @override
   Future<void> restore(String dir) async {
-    final user = UserService.to;
-    final addToDeleted = HashMap<String, CookieData>();
-
-    final deletedCookiesFile =
-        hiveBackupFileInDir(dir, HiveBoxName.deletedCookies);
-    if (await deletedCookiesFile.exists()) {
-      await deleteHiveBackupFile(HiveBoxName.deletedCookies);
-      await deleteHiveBackupLockFile(HiveBoxName.deletedCookies);
-      final file = await deletedCookiesFile
-          .copy(hiveBackupFilePath(HiveBoxName.deletedCookies));
-      final box = await Hive.openBox<CookieData>(
-          hiveBackupName(HiveBoxName.deletedCookies));
-
-      for (final cookie in user._deletedCookiesBox.values) {
-        final backupCookie = box.get(cookie.name);
-        if (backupCookie != null) {
-          // 备份饼干存在于现有饼干里时
-          bool isChanged = false;
-          if ((backupCookie.note?.isNotEmpty ?? false) &&
-              backupCookie.note != cookie.note) {
-            cookie.note = backupCookie.note;
-            isChanged = true;
-          }
-          if (backupCookie.colorValue != CookieData.defaultColor &&
-              cookie.colorValue != backupCookie.colorValue) {
-            cookie.colorValue = backupCookie.colorValue;
-            isChanged = true;
-          }
-
-          if (isChanged) {
-            await cookie.save();
-          }
-          await backupCookie.delete();
-        }
-      }
-
-      addToDeleted.addEntries(
-          box.values.map((cookie) => MapEntry(cookie.name, cookie.deleted())));
-      await box.close();
-      await file.delete();
-      await deleteHiveBackupLockFile(HiveBoxName.deletedCookies);
-
-      progress = 1.0 / 3.0;
-    }
-
-    final cookiesFile = hiveBackupFileInDir(dir, HiveBoxName.cookies);
-    if (await cookiesFile.exists()) {
-      await deleteHiveBackupFile(HiveBoxName.cookies);
-      await deleteHiveBackupLockFile(HiveBoxName.cookies);
-      final file =
-          await cookiesFile.copy(hiveBackupFilePath(HiveBoxName.cookies));
-      final box =
-          await Hive.openBox<CookieData>(hiveBackupName(HiveBoxName.cookies));
-
-      for (final cookie in user._cookiesBox.values) {
-        final backupCookie = box.get(cookie.name);
-        if (backupCookie != null) {
-          // 备份饼干存在于现有饼干里时
-          bool isChanged = false;
-          if ((backupCookie.note?.isNotEmpty ?? false) &&
-              backupCookie.note != cookie.note) {
-            cookie.note = backupCookie.note;
-            isChanged = true;
-          }
-          if (backupCookie.lastPostTime != null) {
-            if (cookie.lastPostTime == null ||
-                cookie.lastPostTime!.isBefore(backupCookie.lastPostTime!)) {
-              cookie.lastPostTime = backupCookie.lastPostTime;
-              isChanged = true;
-            }
-          }
-          if (backupCookie.colorValue != CookieData.defaultColor &&
-              cookie.colorValue != backupCookie.colorValue) {
-            cookie.colorValue = backupCookie.colorValue;
-            isChanged = true;
-          }
-
-          if (isChanged) {
-            await cookie.save();
-          }
-          await backupCookie.delete();
-        }
-      }
-
-      addToDeleted.addEntries(
-          box.values.map((cookie) => MapEntry(cookie.name, cookie.deleted())));
-      await box.close();
-      await file.delete();
-      await deleteHiveBackupLockFile(HiveBoxName.cookies);
-
-      progress = 2.0 / 3.0;
-    }
-
-    if (addToDeleted.isNotEmpty) {
-      await user._deletedCookiesBox.putAll(addToDeleted);
-    }
-
-    progress = 1.0;
+    final data = await _readHiveCookies(dir);
+    await _apply(data);
   }
 }

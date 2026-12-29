@@ -57,6 +57,17 @@ class PostDraftData extends HiveObject {
         isWatermark: isWatermark,
       );
 
+  /// 备份用的副本：不带图片和水印标记。只有图片、没有文字的
+  /// 草稿剥掉图片后是空的，返回 null，备份时跳过。
+  PostDraftData? copyWithoutImage() {
+    if ((title?.isEmpty ?? true) &&
+        (name?.isEmpty ?? true) &&
+        (content?.isEmpty ?? true)) {
+      return null;
+    }
+    return PostDraftData(title: title, name: name, content: content);
+  }
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||

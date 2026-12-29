@@ -1,15 +1,10 @@
-import 'dart:convert';
-
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:hive_ce_flutter/hive_flutter.dart';
 import 'package:loader_overlay/loader_overlay.dart';
 import 'package:permission_handler/permission_handler.dart';
-
-import '../data/models/hive.dart';
 
 import '../data/services/blacklist.dart';
 import '../data/services/draft.dart';
@@ -19,8 +14,8 @@ import '../data/services/image.dart';
 import '../data/services/settings.dart';
 import '../data/services/tag.dart';
 import '../data/services/user.dart';
-import '../utils/file_picker_os.dart';
 import '../utils/backup.dart';
+import '../utils/file_picker_os.dart';
 import '../utils/history.dart';
 import '../utils/isar.dart';
 import '../utils/platform_file.dart';
@@ -51,26 +46,96 @@ Future<bool> _requestStoragePermission() async {
   return ImageService.to.hasStoragePermission;
 }
 
-void _showDialog(String text) => WidgetsBinding.instance
-    .addPostFrameCallback((timeStamp) => Get.dialog(ConfirmCancelDialog(
-          contentWidget: Text(text, style: AppTheme.boldRed),
+void _showDialog(String text) => WidgetsBinding.instance.addPostFrameCallback(
+  (timeStamp) => Get.dialog(
+    ConfirmCancelDialog(
+      contentWidget: Text(text, style: AppTheme.boldRed),
+      onConfirm: Get.back,
+    ),
+  ),
+);
+
+void _showResultDialog(String text) =>
+    WidgetsBinding.instance.addPostFrameCallback(
+      (timeStamp) => Get.dialog(
+        ConfirmCancelDialog(
+          title: '恢复结果',
+          contentWidget: Text(text),
           onConfirm: Get.back,
-        )));
+        ),
+      ),
+    );
+
+/// 失败原因只显示简短中文说明，异常原文不给用户看。
+String _friendlyReason(String? reason, String fallback) {
+  if (reason == null || reason.isEmpty || reason.length > 90) {
+    return fallback;
+  }
+  if (reason.contains('\n') || !RegExp(r'[\u4e00-\u9fff]').hasMatch(reason)) {
+    return fallback;
+  }
+  return reason;
+}
+
+void _showProgress(
+  OverlayExtensionHelper overlay,
+  RxInt num,
+  List<BackupRestoreBase> items,
+  String verb,
+) {
+  overlay.show(
+    widgetBuilder: (_) => Center(
+      child: Obx(
+        () => num.value < items.length
+            ? Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ValueListenableBuilder(
+                    valueListenable: items[num.value].progressListenable,
+                    builder: (context, value, child) => Text(
+                      '正在$verb ${items[num.value].title} ：'
+                      '${(value * 100.0).toInt()}%',
+                      style: AppTheme.boldRed,
+                    ),
+                  ),
+                  const SizedBox(height: 5.0),
+                  CircularProgressIndicator(value: num.value / items.length),
+                ],
+              )
+            : const SizedBox.shrink(),
+      ),
+    ),
+  );
+}
 
 class _Selection<T> {
   final T value;
 
   final RxBool _isSelected;
 
-  bool isVisible = true;
-
   bool get isSelected => _isSelected.value;
 
   set isSelected(bool isSelected) => _isSelected.value = isSelected;
 
   _Selection(this.value, [bool isSelected = true])
-      : _isSelected = isSelected.obs;
+    : _isSelected = isSelected.obs;
 }
+
+Widget _selectionTile<T extends BackupRestoreBase>(_Selection<T> selection) =>
+    Obx(
+      () => TightCheckboxListTile(
+        title: Text(selection.value.title),
+        subtitle: selection.value.subTitle != null
+            ? Text(selection.value.subTitle!)
+            : null,
+        value: selection.isSelected,
+        onChanged: (value) {
+          if (value != null) {
+            selection.isSelected = value;
+          }
+        },
+      ),
+    );
 
 class _BackupDialog extends StatefulWidget {
   // ignore: unused_element
@@ -84,6 +149,7 @@ class _BackupDialogState extends State<_BackupDialog> {
   final List<_Selection<BackupData>> _backups = [
     SettingsBackupData(),
     BlacklistBackupData(),
+    PostDraftListBackupData(),
     EmoticonListBackupData(),
     ForumListBackupData(),
     CookiesBackupData(),
@@ -92,120 +158,75 @@ class _BackupDialogState extends State<_BackupDialog> {
 
   @override
   Widget build(BuildContext context) => LoaderOverlay(
-        child: ConfirmCancelDialog(
-          title: '备份',
-          contentWidget: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: _backups
-                .map(
-                  (backup) => Obx(
-                    () => TightCheckboxListTile(
-                      title: Text(backup.value.title),
-                      subtitle: backup.value.subTitle != null
-                          ? Text(backup.value.subTitle!)
-                          : null,
-                      value: backup.isSelected,
-                      onChanged: (value) {
-                        if (value != null) {
-                          backup.isSelected = value;
-                        }
-                      },
-                    ),
-                  ),
-                )
-                .toList(),
-          ),
-          confirmText: '备份',
-          onConfirm: () async {
-            final backups = _backups
-                .where((backup) => backup.isSelected)
-                .map((backup) => backup.value)
-                .toList();
-            if (backups.isEmpty) {
-              Get.back();
-              return;
+    child: ConfirmCancelDialog(
+      title: '备份',
+      contentWidget: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: _backups.map(_selectionTile).toList(),
+      ),
+      confirmText: '备份',
+      onConfirm: () async {
+        final backups = _backups
+            .where((backup) => backup.isSelected)
+            .map((backup) => backup.value)
+            .toList();
+        if (backups.isEmpty) {
+          Get.back();
+          return;
+        }
+        final overlay = context.loaderOverlay;
+        final num = 0.obs;
+
+        try {
+          if (kIsWeb) {
+            _showProgress(overlay, num, backups, '备份');
+            final bytes = await encodeJsonBackupPackage(
+              backups,
+              (value) => num.value = value,
+            );
+            final fname = 'xdnmb_backup_${filenameFromTime()}.zip';
+            await triggerBrowserDownload(
+              Uint8List.fromList(bytes),
+              fname,
+              mimeType: 'application/zip',
+            );
+            showToast('已开始下载备份：$fname');
+            return;
+          }
+          showToast('请选择备份文件的保存位置');
+          // autocorrect: false
+          final path = await getDirectoryPathOsFirst(dialogTitle: 'X岛');
+          // autocorrect: true
+          if (path != null) {
+            if (GetPlatform.isAndroid && path == '/') {
+              throw '获取备份保存文件夹失败';
+            } else {
+              _showProgress(overlay, num, backups, '备份');
+
+              final file = await BackupData.backupData(
+                path,
+                backups,
+                (value) => num.value = value,
+              );
+              _showDialog('备份成功，请重启应用。文件：$file');
             }
-            final overlay = context.loaderOverlay;
-            final num = 0.obs;
+          } else {
+            debugPrint('用户放弃或者获取备份保存文件夹失败');
+          }
+        } catch (e) {
+          debugPrint('备份应用数据出现错误：$e');
+          _showDialog('备份失败，请马上重启应用。');
+        } finally {
+          if (overlay.visible) {
+            overlay.hide();
+          }
 
-            try {
-              if (kIsWeb) {
-                final exportPayload = <String, dynamic>{
-                  'version': 1,
-                  'exportedAt': DateTime.now().toUtc().toIso8601String(),
-                  'webBrowseHistory':
-                      Hive.box<Map>(HiveBoxName.webBrowseHistory).toMap(),
-                  'webPostHistory':
-                      Hive.box<Map>(HiveBoxName.webPostHistory).toMap(),
-                  'webReplyHistory':
-                      Hive.box<Map>(HiveBoxName.webReplyHistory).toMap(),
-                  'webTaggedPosts':
-                      Hive.box<Map>(HiveBoxName.webTaggedPosts).toMap(),
-                };
-                final bytes =
-                    Uint8List.fromList(utf8.encode(json.encode(exportPayload)));
-                final fname = 'xdnmb_web_backup_${filenameFromTime()}.json';
-                await triggerBrowserDownload(bytes, fname,
-                    mimeType: 'application/json');
-                showToast('已开始下载网页端备份：$fname');
-                return;
-              }
-              showToast('请选择备份文件的保存位置');
-              // autocorrect: false
-              final path =
-                  await getDirectoryPathOsFirst(dialogTitle: 'X岛');
-              // autocorrect: true
-              if (path != null) {
-                if (GetPlatform.isAndroid && path == '/') {
-                  throw '获取备份保存文件夹失败';
-                } else {
-                  overlay.show(
-                    widgetBuilder: (_) => Center(
-                      child: Obx(
-                        () => num.value < backups.length
-                            ? Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  ValueListenableBuilder(
-                                    valueListenable:
-                                        backups[num.value].progressListenable,
-                                    builder: (context, value, child) => Text(
-                                      '正在备份 ${backups[num.value].title} ：'
-                                      '${(value * 100.0).toInt()}%',
-                                      style: AppTheme.boldRed,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 5.0),
-                                  CircularProgressIndicator(
-                                    value: num.value / backups.length,
-                                  ),
-                                ],
-                              )
-                            : const SizedBox.shrink(),
-                      ),
-                    ),
-                  );
-
-                  final file = await BackupData.backupData(
-                      path, backups, (value) => num.value = value);
-                  _showDialog('备份成功，请重启应用。文件：$file');
-                }
-              } else {
-                debugPrint('用户放弃或者获取备份保存文件夹失败');
-              }
-            } catch (e) {
-              _showDialog('备份应用数据出现错误，请马上重启应用：$e');
-            } finally {
-              if (overlay.visible) {
-                overlay.hide();
-              }
-
-              Get.back();
-            }
-          },
-          onCancel: Get.back,
-        ),
-      );
+          Get.back();
+        }
+      },
+      onCancel: Get.back,
+    ),
+  );
 }
 
 class _Backup extends StatelessWidget {
@@ -214,212 +235,275 @@ class _Backup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListTile(
-        title: const Text('备份应用数据'),
-        onTap: () async {
-          if (!BackupData.isBackup && !RestoreData.isRestored) {
-            if (await _requestStoragePermission()) {
-              Get.dialog(const _BackupDialog());
-            } else {
-              showToast('没有存储权限无法备份应用数据');
-            }
-          } else {
-            showToast('请重启应用后再备份应用数据');
-          }
-        },
-      );
+    title: const Text('备份应用数据'),
+    onTap: () async {
+      if (!BackupData.isBackup && !RestoreData.isRestored) {
+        if (await _requestStoragePermission()) {
+          Get.dialog(const _BackupDialog());
+        } else {
+          showToast('没有存储权限无法备份应用数据');
+        }
+      } else {
+        showToast('请重启应用后再备份应用数据');
+      }
+    },
+  );
+}
+
+/// 预检汇总：每项可导入数、跳过数和不兼容原因，确认后才落盘。
+class _PreflightDialog extends StatelessWidget {
+  final List<RestorePreflight> preflights;
+
+  const _PreflightDialog({required this.preflights});
+
+  @override
+  Widget build(BuildContext context) {
+    final anyCompatible = preflights.any((p) => p.isCompatible);
+    final mutedStyle = Theme.of(context).textTheme.bodySmall?.copyWith(
+      color: Theme.of(context).colorScheme.onSurfaceVariant,
+    );
+    return ConfirmCancelDialog(
+      title: '恢复确认',
+      contentWidget: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final preflight in preflights) ...[
+            Text(
+              preflight.isCompatible
+                  ? '${preflight.title}：可导入 ${preflight.importableCount}，'
+                        '跳过 ${preflight.skippedCount}'
+                  : '${preflight.title}：不可导入',
+            ),
+            if (!preflight.isCompatible)
+              Text(
+                _friendlyReason(preflight.incompatibleReason, '这一项无法导入。'),
+                style: mutedStyle,
+              ),
+            if (preflight.note != null)
+              Text(_friendlyReason(preflight.note, ''), style: mutedStyle),
+          ],
+        ],
+      ),
+      confirmText: anyCompatible ? '恢复' : '关闭',
+      onConfirm: () => Get.back(result: anyCompatible),
+      onCancel: anyCompatible ? () => Get.back(result: false) : null,
+    );
+  }
 }
 
 class _RestoreDialog extends StatefulWidget {
-  final String backupDir;
+  final BackupPackage pkg;
 
   // ignore: unused_element
-  const _RestoreDialog({required this.backupDir});
+  const _RestoreDialog({required this.pkg});
 
   @override
   State<_RestoreDialog> createState() => _RestoreDialogState();
 }
 
 class _RestoreDialogState extends State<_RestoreDialog> {
-  final List<_Selection<RestoreData>> _restores = [
-    SettingsRestoreData(),
-    FeedIdRestoreData(),
-    ForumBlacklistRestoreData(),
-    PostBlacklistRestoreData(),
-    UserBlacklistRestoreData(),
-    PostDraftListRestoreData(),
-    EmoticonListRestoreData(),
-    ForumListRestoreData(),
-    CookiesRestoreData(),
-    BrowseDataHistoryRestoreData(),
-    PostHistoryRestoreData(),
-    ReplyHistoryRestoreData(),
-    TagRestoreData(),
-  ]
-      .map((restore) => _Selection(restore))
-      .followedBy([_Selection(ReferencesRestoreData(), false)]).toList();
+  late final List<_Selection<RestoreData>> _restores =
+      [
+            SettingsRestoreData(),
+            FeedIdRestoreData(),
+            ForumBlacklistRestoreData(),
+            PostBlacklistRestoreData(),
+            UserBlacklistRestoreData(),
+            PostDraftListRestoreData(),
+            EmoticonListRestoreData(),
+            ForumListRestoreData(),
+            CookiesRestoreData(),
+            BrowseDataHistoryRestoreData(),
+            PostHistoryRestoreData(),
+            ReplyHistoryRestoreData(),
+            TagRestoreData(),
+          ]
+          .map((restore) => _Selection(restore))
+          .followedBy([_Selection(ReferencesRestoreData(), false)])
+          .where((restore) => _isInPackage(restore.value.itemId))
+          .toList();
 
-  late Future<List<_Selection<RestoreData>>> _check;
-
-  void _setCheck() => _check = Future(() async {
-        for (final restore in _restores) {
-          restore.isVisible = await restore.value.canRestore(widget.backupDir);
-        }
-
-        return _restores.where((restore) => restore.isVisible).toList();
-      });
-
-  @override
-  void initState() {
-    super.initState();
-
-    _setCheck();
+  /// 包里有这一项，或有包含它的父项，就列出来勾选。
+  bool _isInPackage(String itemId) {
+    if (widget.pkg.hasItem(itemId)) return true;
+    final parent = backupParentItemId(itemId);
+    return parent != null && widget.pkg.hasItem(parent);
   }
 
-  @override
-  void didUpdateWidget(covariant _RestoreDialog oldWidget) {
-    super.didUpdateWidget(oldWidget);
+  /// 逐项预检；不兼容集合变化时再检一轮，
+  /// 让依赖历史项的标签按最终结果判断。
+  Future<List<RestorePreflight>> _preflightAll(
+    List<RestoreData> restores,
+  ) async {
+    final selectedIds = {for (final restore in restores) restore.itemId};
+    var incompatibleIds = <String>{};
+    var preflights = <RestorePreflight>[];
+    for (var round = 0; round < 3; round++) {
+      final context = RestorePreflightContext(
+        selectedItemIds: selectedIds,
+        incompatibleItemIds: incompatibleIds,
+      );
+      preflights = [];
+      for (final restore in restores) {
+        try {
+          preflights.add(await restore.preflight(widget.pkg, context: context));
+        } catch (e) {
+          debugPrint('预检 ${restore.title} 出现错误：$e');
+          preflights.add(
+            RestorePreflight(
+              itemId: restore.itemId,
+              title: restore.title,
+              incompatibleReason: '这一项检查失败，无法导入。',
+            ),
+          );
+        }
+      }
+      final nextIncompatible = {
+        for (final preflight in preflights)
+          if (!preflight.isCompatible) preflight.itemId,
+      };
+      if (nextIncompatible.length == incompatibleIds.length &&
+          nextIncompatible.containsAll(incompatibleIds)) {
+        break;
+      }
+      incompatibleIds = nextIncompatible;
+    }
+    return preflights;
+  }
 
-    if (widget.backupDir != oldWidget.backupDir) {
-      _setCheck();
+  Future<void> _restore(BuildContext context) async {
+    final restores = _restores
+        .where((restore) => restore.isSelected)
+        .map((restore) => restore.value)
+        .toList();
+    if (restores.isEmpty) {
+      Get.back();
+      return;
+    }
+    final overlay = context.loaderOverlay;
+    final num = 0.obs;
+
+    try {
+      overlay.show(
+        widgetBuilder: (_) => const Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              CircularProgressIndicator(),
+              SizedBox(height: 8.0),
+              Text('正在检查备份包…'),
+            ],
+          ),
+        ),
+      );
+      final preflights = await _preflightAll(restores);
+      if (overlay.visible) {
+        overlay.hide();
+      }
+
+      final confirmed = await Get.dialog<bool>(
+        _PreflightDialog(preflights: preflights),
+      );
+      if (confirmed != true) {
+        return;
+      }
+
+      final context2 = RestorePreflightContext(
+        selectedItemIds: {for (final restore in restores) restore.itemId},
+        incompatibleItemIds: {
+          for (final preflight in preflights)
+            if (!preflight.isCompatible) preflight.itemId,
+        },
+      );
+      final compatible = [
+        for (var i = 0; i < restores.length; i++)
+          if (preflights[i].isCompatible) restores[i],
+      ];
+
+      RestoreData.isRestored = true;
+      _showProgress(overlay, num, compatible, '恢复');
+      final applied = await applyWithRollback([
+        for (var i = 0; i < compatible.length; i++)
+          RestoreApplyStep(
+            itemId: compatible[i].itemId,
+            snapshot: compatible[i].snapshot,
+            apply: () {
+              num.value = i;
+              return compatible[i].applyPackage(widget.pkg, context: context2);
+            },
+            rollback: compatible[i].rollback,
+          ),
+      ]);
+      num.value = compatible.length;
+
+      final outcomeById = {
+        for (final outcome in applied) outcome.itemId: outcome,
+      };
+      final lines = <String>[];
+      var anyImported = false;
+      for (var i = 0; i < restores.length; i++) {
+        final preflight = preflights[i];
+        if (!preflight.isCompatible) {
+          lines.add(
+            '${restores[i].title}：未导入，'
+            '${_friendlyReason(preflight.incompatibleReason, '这一项无法导入。')}',
+          );
+          continue;
+        }
+        final outcome = outcomeById[restores[i].itemId];
+        if (outcome == null || !outcome.isSuccess) {
+          lines.add(
+            '${restores[i].title}：失败，'
+            '${_friendlyReason(outcome?.failureReason, '导入失败，已回滚这一项。')}',
+          );
+        } else {
+          anyImported = true;
+          lines.add(
+            '${restores[i].title}：导入 ${outcome.importedCount}，'
+            '跳过 ${outcome.skippedCount}',
+          );
+        }
+      }
+      lines.add(anyImported ? '恢复完成，请重启应用。' : '未导入任何数据，请重启应用。');
+
+      if (overlay.visible) {
+        overlay.hide();
+      }
+      Get.back();
+      _showResultDialog(lines.join('\n'));
+    } catch (e) {
+      debugPrint('恢复应用数据出现错误：$e');
+      if (overlay.visible) {
+        overlay.hide();
+      }
+      Get.back();
+      _showDialog('恢复失败，未完成的数据已回滚，请马上重启应用。');
     }
   }
 
   @override
-  Widget build(BuildContext context) =>
-      FutureBuilder<List<_Selection<RestoreData>>>(
-        future: _check,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.done &&
-              snapshot.hasData) {
-            final restoreList = snapshot.data!;
-
-            if (restoreList.isEmpty) {
-              return ConfirmCancelDialog(
-                contentWidget: const Text('无效的应用备份数据', style: AppTheme.boldRed),
-                onConfirm: Get.back,
-              );
-            }
-
-            return LoaderOverlay(
-              child: ConfirmCancelDialog(
-                title: '恢复',
-                contentWidget: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: restoreList
-                      .map(
-                        (restore) => Obx(
-                          () => TightCheckboxListTile(
-                            title: Text(restore.value.title),
-                            subtitle: restore.value.subTitle != null
-                                ? Text(restore.value.subTitle!)
-                                : null,
-                            value: restore.isSelected,
-                            onChanged: (value) {
-                              if (value != null) {
-                                restore.isSelected = value;
-                              }
-                            },
-                          ),
-                        ),
-                      )
-                      .toList(),
-                ),
-                confirmText: '恢复',
-                onConfirm: () async {
-                  final restores = restoreList
-                      .where((restore) => restore.isSelected)
-                      .map((restore) => restore.value)
-                      .toList();
-                  if (restores.isEmpty) {
-                    Get.back();
-                    return;
-                  }
-                  final overlay = context.loaderOverlay;
-                  final num = 0.obs;
-
-                  try {
-                    overlay.show(
-                      widgetBuilder: (_) => Center(
-                        child: Obx(
-                          () => num.value < restores.length
-                              ? Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    ValueListenableBuilder(
-                                      valueListenable: restores[num.value]
-                                          .progressListenable,
-                                      builder: (context, value, child) => Text(
-                                        '正在恢复 ${restores[num.value].title} ：'
-                                        '${(value * 100.0).toInt()}%',
-                                        style: AppTheme.boldRed,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 5.0),
-                                    CircularProgressIndicator(
-                                      value: num.value / restores.length,
-                                    ),
-                                  ],
-                                )
-                              : const SizedBox.shrink(),
-                        ),
-                      ),
-                    );
-
-                    final errors = await RestoreData.restoreData(
-                        widget.backupDir,
-                        restores,
-                        (value) => num.value = value);
-                    if (errors.isNotEmpty) {
-                      final text = errors.map((error) {
-                        final (restore, e) = error;
-
-                        return '恢复 ${restore.title} 的数据出现错误：$e';
-                      }).followedBy([
-                        if (errors.length < restores.length)
-                          '恢复成功，请重启应用'
-                        else
-                          '请马上重启应用'
-                      ]).join('\n');
-
-                      _showDialog(text);
-                    } else {
-                      _showDialog('恢复应用数据成功，请马上重启应用');
-                    }
-                  } catch (e) {
-                    _showDialog('恢复应用数据出现错误，请马上重启应用：$e');
-                  } finally {
-                    if (overlay.visible) {
-                      overlay.hide();
-                    }
-
-                    Get.back();
-                  }
-                },
-                onCancel: Get.back,
-              ),
-            );
-          }
-
-          if (snapshot.connectionState == ConnectionState.done &&
-              snapshot.hasError) {
-            return ConfirmCancelDialog(
-              contentWidget: Text('获取应用备份数据文件出现错误：${snapshot.error}',
-                  style: AppTheme.boldRed),
-              onConfirm: Get.back,
-            );
-          }
-
-          return const AlertDialog(
-            constraints: BoxConstraints(minWidth: 0.0, maxWidth: 160.0),
-            contentPadding: EdgeInsets.all(24.0),
-            content: SizedBox(
-              width: 48.0,
-              height: 48.0,
-              child: Center(child: CircularProgressIndicator()),
-            ),
-          );
-        },
+  Widget build(BuildContext context) {
+    if (_restores.isEmpty) {
+      return ConfirmCancelDialog(
+        contentWidget: const Text('备份包里没有可恢复的数据。', style: AppTheme.boldRed),
+        onConfirm: Get.back,
       );
+    }
+
+    return LoaderOverlay(
+      child: ConfirmCancelDialog(
+        title: '恢复',
+        contentWidget: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: _restores.map(_selectionTile).toList(),
+        ),
+        confirmText: '恢复',
+        onConfirm: () => _restore(context),
+        onCancel: Get.back,
+      ),
+    );
+  }
 }
 
 class _Restore extends StatelessWidget {
@@ -428,80 +512,62 @@ class _Restore extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => ListTile(
-        title: const Text('恢复合并应用数据'),
-        onTap: () async {
-          if (!BackupData.isBackup && !RestoreData.isRestored) {
-            if (await _requestStoragePermission()) {
-              showToast('请选取应用备份数据');
+    title: const Text('恢复合并应用数据'),
+    onTap: () async {
+      if (!BackupData.isBackup && !RestoreData.isRestored) {
+        if (await _requestStoragePermission()) {
+          showToast('请选取应用备份数据');
 
-              try {
-                if (kIsWeb) {
-                  final file = await pickFileOsFirst(
-                    dialogTitle: '霞岛EX 网页端备份',
-                    type: FileType.custom,
-                    allowedExtensions: ['json'],
-                  );
-                  if (file != null) {
-                    final bytes = await file.readAsBytes();
-                    final decoded = json.decode(utf8.decode(bytes))
-                        as Map<String, dynamic>;
-                    Future<void> importBox(String key, String boxName) async {
-                      final map = decoded[key];
-                      if (map is Map) {
-                        final box = Hive.box<Map>(boxName);
-                        for (final e in map.entries) {
-                          if (e.value is Map) {
-                            await box.put(e.key.toString(), e.value as Map);
-                          }
-                        }
-                      }
-                    }
-
-                    await importBox(
-                        'webBrowseHistory', HiveBoxName.webBrowseHistory);
-                    await importBox(
-                        'webPostHistory', HiveBoxName.webPostHistory);
-                    await importBox(
-                        'webReplyHistory', HiveBoxName.webReplyHistory);
-                    await importBox(
-                        'webTaggedPosts', HiveBoxName.webTaggedPosts);
-                    showToast('网页端备份数据合并恢复成功');
-                  }
-                  return;
-                }
-
-                final file = await pickFileOsFirst(
-                  dialogTitle: 'xdnmb',
-                  type: FileType.custom,
-                  allowedExtensions: ['zip'],
-                );
-
-                if (file != null) {
-                  ExtractedBackupDir? backupDir;
-                  try {
-                    backupDir = await RestoreData.unzipBackupFile(file.path);
-
-                    await Get.dialog(
-                        _RestoreDialog(backupDir: backupDir.path));
-                  } catch (e) {
-                    showToast('解压缩和恢复应用备份数据出现错误：$e');
-
-                    return;
-                  } finally {
-                    await backupDir?.dispose();
-                  }
-                }
-              } catch (e) {
-                showToast('选取应用备份数据出现错误：$e');
-              }
+          ExtractedBackupDir? backupDir;
+          try {
+            final List<int>? bytes;
+            final String? nativePath;
+            if (kIsWeb) {
+              final file = await FilePicker.pickFile(
+                dialogTitle: '霞岛EX 备份',
+                type: FileType.custom,
+                allowedExtensions: ['zip', 'json'],
+              );
+              bytes = file == null ? null : await file.readAsBytes();
+              nativePath = null;
             } else {
-              showToast('没有存储权限无法恢复应用数据');
+              final file = await pickFileOsFirst(
+                dialogTitle: 'xdnmb',
+                type: FileType.custom,
+                allowedExtensions: ['zip'],
+              );
+              bytes = file == null ? null : await file.readAsBytes();
+              nativePath = file?.path;
             }
-          } else {
-            showToast('请重启应用后再恢复应用数据');
+            if (bytes == null) {
+              return;
+            }
+
+            // 先解码校验，包损坏只报告原因，不改动现有数据。
+            var pkg = decodeBackupPackage(bytes);
+            if (!kIsWeb && nativePath != null) {
+              // 原生条目靠解压目录读取，旧包也一样。
+              backupDir = await RestoreData.unzipBackupFile(nativePath);
+              pkg = pkg.withExtractedDir(backupDir.path);
+            }
+
+            await Get.dialog(_RestoreDialog(pkg: pkg));
+          } on BackupPackageException catch (e) {
+            _showDialog(e.message);
+          } catch (e) {
+            debugPrint('选取和恢复应用备份数据出现错误：$e');
+            _showDialog('读取备份包失败，未改动现有数据。');
+          } finally {
+            await backupDir?.dispose();
           }
-        },
-      );
+        } else {
+          showToast('没有存储权限无法恢复应用数据');
+        }
+      } else {
+        showToast('请重启应用后再恢复应用数据');
+      }
+    },
+  );
 }
 
 class BackupView extends StatelessWidget {
@@ -512,15 +578,15 @@ class BackupView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: embedded ? null : AppBar(
-          automaticallyImplyLeading: !embedded,
-          title: const Text('数据备份与恢复'),
-        ),
-        body: ResponsivePageBody(
-          maxWidth: embedded ? double.infinity : 760.0,
-          child: ListView(
-            children: const [_Backup(), _Restore()],
+    appBar: embedded
+        ? null
+        : AppBar(
+            automaticallyImplyLeading: !embedded,
+            title: const Text('数据备份与恢复'),
           ),
-        ),
-      );
+    body: ResponsivePageBody(
+      maxWidth: embedded ? double.infinity : 760.0,
+      child: ListView(children: const [_Backup(), _Restore()]),
+    ),
+  );
 }
