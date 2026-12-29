@@ -141,6 +141,10 @@ class SettingsService extends GetxService with WidgetsBindingObserver {
   static final Rx<AppThemeModeSetting> themeModeRx =
       SettingsService.initialThemeMode.obs;
 
+  /// 字体选择的响应式状态，应用根部监听它重建主题，
+  /// 切换字体后所有界面立即换字体，不靠强制全应用刷新。
+  static final RxBool fontChoiceRx = isFixMissingFont.obs;
+
   late final RxInt _endDrawerContent;
 
   late final RxBool _autoHideAppBar;
@@ -398,14 +402,18 @@ class SettingsService extends GetxService with WidgetsBindingObserver {
   bool get fixMissingFont =>
       _settingsBox.get(Settings.fixMissingFont, defaultValue: true);
 
-  set fixMissingFont(bool fixMissingFont) =>
-      _settingsBox.put(Settings.fixMissingFont, fixMissingFont);
+  set fixMissingFont(bool fixMissingFont) {
+    _settingsBox.put(Settings.fixMissingFont, fixMissingFont);
+    isFixMissingFont = fixMissingFont;
+    fontChoiceRx.value = fixMissingFont;
+  }
 
   /// 保存首次启动的字体选择：true 为内置字体，false 为系统默认字体。
   Future<void> saveFontChoice(bool useBuiltinFont) async {
     await _settingsBox.put(Settings.fixMissingFont, useBuiltinFont);
     await _settingsBox.put(Settings.fontChoiceMade, true);
     isFixMissingFont = useBuiltinFont;
+    fontChoiceRx.value = useBuiltinFont;
     needsFontChoice = false;
   }
 
@@ -1052,6 +1060,7 @@ class SettingsService extends GetxService with WidgetsBindingObserver {
     await box.delete('followPlatformBrightness');
     // 默认启用内置思源黑体（完整 CJK 支持）
     isFixMissingFont = box.get(Settings.fixMissingFont, defaultValue: true);
+    fontChoiceRx.value = isFixMissingFont;
     // 首次启动（引导还没看完）且从未选过字体时，弹窗让用户选字体；
     // 老用户已看完引导则不弹，保持原有字体设置。
     needsFontChoice = !box.containsKey(Settings.fontChoiceMade) &&

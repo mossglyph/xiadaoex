@@ -64,6 +64,8 @@ class FontPackService {
     this.slowSpeedBytesPerSecond = 200 * 1024,
     this.slowWindow = const Duration(seconds: 5),
     this.maxAttempts = 4,
+    this.probeTimeout = const Duration(seconds: 10),
+    this.streamIdleTimeout = const Duration(seconds: 20),
   }) : _clientFactory = clientFactory ?? http.Client.new,
        _store = store ?? createFontPackStore(),
        mirrors = mirrors ?? FontPackManifest.mirrors,
@@ -82,6 +84,14 @@ class FontPackService {
   final Duration slowWindow;
   final int maxAttempts;
 
+  /// 单个镜像测速的总时限，响应头和探测字节都算在内，
+  /// 一个源卡住不能拖住另一个源的测速结果。
+  final Duration probeTimeout;
+
+  /// 下载流多久没有新数据就判定卡死，抛错换源，
+  /// 不能无限等下去。
+  final Duration streamIdleTimeout;
+
   final ValueNotifier<FontPackState> state = ValueNotifier(
     const FontPackState(FontPackStatus.notDownloaded),
   );
@@ -90,6 +100,9 @@ class FontPackService {
 
   /// 字体包字体是否已注册进引擎，主题据此决定字体族。
   bool get isLoaded => _loaded;
+
+  @visibleForTesting
+  set debugLoaded(bool value) => _loaded = value;
 
   bool get isReady => state.value.status == FontPackStatus.ready;
 
@@ -199,9 +212,7 @@ class FontPackService {
       final request = http.Request('GET', Uri.parse(mirrors[index]))
         ..headers['Range'] = 'bytes=0-${probeBytes - 1}';
       final stopwatch = Stopwatch()..start();
-      final response = await client
-          .send(request)
-          .timeout(const Duration(seconds: 10));
+      final response = await client.send(request).timeout(probeTimeout);
       if (response.statusCode != 206 && response.statusCode != 200) {
         return null;
       }
@@ -211,7 +222,12 @@ class FontPackService {
       }
       _rangeSupported[index] = response.statusCode == 206;
       final builder = BytesBuilder(copy: false);
-      await for (final chunk in response.stream) {
+      await for (final chunk in response.stream.timeout(probeTimeout)) {
+        if (stopwatch.elapsed > probeTimeout) {
+          // 探测字节迟迟读不满的源直接放弃，
+          // 不能让测速一直等它。
+          return null;
+        }
         builder.add(chunk);
         if (builder.length >= probeBytes) {
           // 读满探测字节就断开，不支持 Range 的源返回全量时
@@ -321,7 +337,7 @@ class FontPackService {
       var received = offset;
       var windowBytes = 0;
       var windowStart = DateTime.now();
-      await for (final chunk in response.stream) {
+      await for (final chunk in response.stream.timeout(streamIdleTimeout)) {
         await _store.appendPart(chunk);
         received += chunk.length;
         windowBytes += chunk.length;
