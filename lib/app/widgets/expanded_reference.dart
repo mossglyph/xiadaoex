@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:html_to_text/html_to_text.dart';
 
 import '../data/services/blacklist.dart';
+import '../data/services/settings.dart';
 import '../data/services/xdnmb_client.dart';
 import '../routes/routes.dart';
 import '../utils/desktop_interaction.dart';
@@ -18,10 +19,7 @@ import 'listenable.dart';
 import 'post.dart';
 import 'reference.dart';
 
-/// 一次默认展开的引用层数
-const int referenceExpandBatch = 5;
-
-/// 引用展开的总层数上限
+/// 引用展开的总层数上限，与「引用展开层数」设置无关，固定 15 层。
 const int referenceExpandMaxDepth = 15;
 
 /// 引用请求函数，仅供测试注入
@@ -103,7 +101,10 @@ class _ExpandedReferenceState extends State<ExpandedReference> {
   int _loadGeneration = 0;
 
   int get _effectiveLimit => _manuallyExpanded
-      ? min(widget.depth + referenceExpandBatch - 1, referenceExpandMaxDepth)
+      ? min(
+          widget.depth + SettingsService.to.referenceExpandDepth - 1,
+          referenceExpandMaxDepth,
+        )
       : widget.limit;
 
   bool get _shouldExpand => widget.depth <= _effectiveLimit;

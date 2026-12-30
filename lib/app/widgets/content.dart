@@ -111,8 +111,9 @@ class Content extends StatefulWidget {
   /// 本串在引用链中的层数，普通串为 0
   final int referenceDepth;
 
-  /// 当前批次允许展开到的层数
-  final int referenceLimit;
+  /// 当前批次允许展开到的层数；不传时读「引用展开层数」设置，
+  /// 递归展开时由上一层显式传入，不能被设置覆盖。
+  final int? referenceLimit;
 
   /// 引用请求函数，仅供测试注入
   final ReferenceFetcher? referenceFetcher;
@@ -145,7 +146,7 @@ class Content extends StatefulWidget {
       this.onText,
       this.expandReferences = true,
       this.referenceDepth = 0,
-      this.referenceLimit = referenceExpandBatch,
+      this.referenceLimit,
       this.referenceFetcher,
       this.onTapReferenceId,
       this.onCopyReference,
@@ -494,7 +495,7 @@ class _ContentState extends State<Content> {
         children.add(ExpandedReference(
           postId: segment.referenceId!,
           depth: widget.referenceDepth + 1,
-          limit: widget.referenceLimit,
+          limit: widget.referenceLimit ?? settings.referenceExpandDepth,
           mainPostId: widget.mainPostId,
           poUserHash: widget.poUserHash,
           onTapLink: widget.onTapLink,
@@ -544,7 +545,10 @@ class _ContentState extends State<Content> {
     final segments = _segments;
     if (segments != null) {
       return ListenBuilder(
-        listenable: settings.showImageListenable,
+        listenable: Listenable.merge([
+          settings.showImageListenable,
+          settings.referenceExpandDepthListenable,
+        ]),
         builder: (context, child) => _buildExpanded(context, segments),
       );
     }

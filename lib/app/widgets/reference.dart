@@ -391,6 +391,39 @@ class _ReferenceDialog extends StatelessWidget {
   }
 }
 
+/// 同时打开的引用对话框层数上限，防止引用套引用无限开对话框。
+const int referenceDialogMaxDepth = 5;
+
+int _openReferenceDialogCount = 0;
+
+/// 当前同时挂载的非悬停引用对话框数，仅供测试核对上限计数。
+@visibleForTesting
+int get openReferenceDialogCount => _openReferenceDialogCount;
+
+/// 打开引用对话框的统一入口：已达 [referenceDialogMaxDepth] 层时
+/// 不再打开并提示，返回 false；成功打开返回 true。
+/// 桌面悬停预览不走这里，也不计入层数。
+bool tryOpenReferenceDialog({
+  required int postId,
+  int? mainPostId,
+  String? poUserHash,
+}) {
+  if (_openReferenceDialogCount >= referenceDialogMaxDepth) {
+    showToast('引用对话框已达 $referenceDialogMaxDepth 层');
+    return false;
+  }
+  postListDialog(
+    Center(
+      child: ReferenceCard(
+        postId: postId,
+        mainPostId: mainPostId,
+        poUserHash: poUserHash,
+      ),
+    ),
+  );
+  return true;
+}
+
 class ReferenceCard extends StatefulWidget {
   final int postId;
 
@@ -424,6 +457,15 @@ class _ReferenceCardState extends State<ReferenceCard> {
   ReferenceRequest? _request;
 
   String? errorMessage;
+
+  bool _countedAsDialog = false;
+
+  void _syncDialogCount() {
+    final shouldCount = !widget.isHoverPreview;
+    if (shouldCount == _countedAsDialog) return;
+    _countedAsDialog = shouldCount;
+    _openReferenceDialogCount += shouldCount ? 1 : -1;
+  }
 
   void _setGetReference({bool forceRefresh = false}) {
     debugPrint('获取串 ${widget.postId.toPostNumber()} 的引用');
@@ -527,6 +569,7 @@ class _ReferenceCardState extends State<ReferenceCard> {
   void initState() {
     super.initState();
 
+    _syncDialogCount();
     _setGetReference();
   }
 
@@ -534,6 +577,7 @@ class _ReferenceCardState extends State<ReferenceCard> {
   void didUpdateWidget(covariant ReferenceCard oldWidget) {
     super.didUpdateWidget(oldWidget);
 
+    _syncDialogCount();
     if (widget.postId != oldWidget.postId) {
       _setGetReference();
     }
@@ -541,6 +585,10 @@ class _ReferenceCardState extends State<ReferenceCard> {
 
   @override
   void dispose() {
+    if (_countedAsDialog) {
+      _countedAsDialog = false;
+      _openReferenceDialogCount--;
+    }
     _request?.cancel();
     super.dispose();
   }
@@ -585,7 +633,7 @@ class _ReferenceCardState extends State<ReferenceCard> {
                                               mainPostId: widget.mainPostId,
                                               poUserHash: widget.poUserHash),
                                       canTapHiddenText: true,
-                                      expandReferences: false,
+                                      expandReferences: !widget.isHoverPreview,
                                       showPostTags: false,
                                       allowShowLargeImageInPlace: false,
                                       showForumName: false,

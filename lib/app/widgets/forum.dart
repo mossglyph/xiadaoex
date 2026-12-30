@@ -120,8 +120,8 @@ class ForumAppBarPopupMenuButton extends StatelessWidget {
           child: const Text('公告'),
         ),
         PopupMenuItem(height: 40.0, 
-            onTap: () => postListDialog(const Center(
-                child: ReferenceCard(postId: 50000001, poUserHash: 'Admin'))),
+            onTap: () => tryOpenReferenceDialog(
+                postId: 50000001, poUserHash: 'Admin'),
             child: const Text('岛规')),
         if (controller.isForum)
           PopupMenuItem(height: 40.0, 
