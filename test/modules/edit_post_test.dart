@@ -7,8 +7,10 @@ import 'package:nmbxd/app/data/models/controller.dart';
 import 'package:nmbxd/app/data/models/cookie.dart';
 import 'package:nmbxd/app/data/models/emoticon.dart';
 import 'package:nmbxd/app/data/services/forum.dart';
+import 'package:nmbxd/app/data/services/persistent.dart';
 import 'package:nmbxd/app/data/services/user.dart';
 import 'package:nmbxd/app/modules/edit_post.dart';
+import 'package:nmbxd/app/modules/post_list.dart';
 import 'package:nmbxd/app/utils/extensions.dart';
 import 'package:nmbxd/app/utils/icons.dart';
 import 'package:nmbxd/app/utils/responsive.dart';
@@ -46,6 +48,38 @@ class _FakeUserService extends GetxService implements UserService {
   @override
   ValueListenable<Box> get postCookieListenable =>
       ValueNotifier<Box>(FakeBox());
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakePersistentDataService extends GetxService
+    implements PersistentDataService {
+  @override
+  final RxBool isReady = true.obs;
+
+  @override
+  final ValueNotifier<double> bottomHeight = ValueNotifier(0.0);
+
+  @override
+  bool get isKeyboardVisible => false;
+
+  @override
+  double? get keyboardHeight => null;
+
+  @override
+  bool get wideComposerSidePanelOpen => true;
+
+  @override
+  set wideComposerSidePanelOpen(bool open) {}
+
+  int _lastEmoticonCategory = 1;
+
+  @override
+  int get lastEmoticonCategory => _lastEmoticonCategory;
+
+  @override
+  set lastEmoticonCategory(int index) => _lastEmoticonCategory = index;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -347,6 +381,74 @@ void main() {
           toolbarPadding(tester),
           const EdgeInsets.symmetric(vertical: 4.0),
         );
+      });
+
+      testWidgets('mobile bottom sheet has no dead space under editor', (
+        tester,
+      ) async {
+        // 真机 360x800、底部安全区 24、面板高 320（屏高 0.4）
+        setDesktopSurface(tester, size: const Size(360, 800));
+        tester.view.padding = const FakeViewPadding(bottom: 24.0);
+        tester.view.viewPadding = const FakeViewPadding(bottom: 24.0);
+        addTearDown(() {
+          tester.view.resetPadding();
+          tester.view.resetViewPadding();
+        });
+        PostListView.padding = const EdgeInsets.only(bottom: 24.0).obs;
+        PostListView.viewPadding = const EdgeInsets.only(bottom: 24.0).obs;
+        Get.put<PersistentDataService>(_FakePersistentDataService());
+        addTearDown(() async {
+          await Get.delete<PersistentDataService>(force: true);
+          PostListView.padding = EdgeInsets.zero.obs;
+          PostListView.viewPadding = EdgeInsets.zero.obs;
+        });
+
+        final draft = EditPostController(
+          postListType: PostListType.forum,
+          id: 117,
+          forumId: 117,
+        );
+        await tester.pumpWidget(
+          GetMaterialApp(
+            theme: AppTheme.darkTheme,
+            home: Scaffold(
+              body: Align(
+                alignment: Alignment.bottomCenter,
+                child: EditPost.fromController(
+                  controller: draft,
+                  height: 320,
+                  layoutMode: EditPostLayoutMode.bottomSheet,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ErrorWidget), findsNothing);
+        final contentField = find.byType(TextField).last;
+        final sendButton = find.ancestor(
+          of: find.byIcon(Icons.send_rounded),
+          matching: find.byType(IconButton),
+        );
+        final gapAboveToolbar =
+            tester.getRect(sendButton).top -
+            tester.getRect(contentField).bottom;
+        final gapBelowToolbar =
+            tester.getRect(find.byType(EditPost)).bottom -
+            tester.getRect(sendButton).bottom;
+        // 正文框底边到工具栏、工具栏到面板底边都不留死空高
+        expect(
+          gapAboveToolbar,
+          lessThanOrEqualTo(8.0),
+          reason: 'gap above toolbar was $gapAboveToolbar',
+        );
+        expect(
+          gapBelowToolbar,
+          lessThanOrEqualTo(8.0),
+          reason: 'gap below toolbar was $gapBelowToolbar',
+        );
+        expect(tester.getSize(sendButton).height, 40.0);
       });
 
       Widget buildPicker() {
