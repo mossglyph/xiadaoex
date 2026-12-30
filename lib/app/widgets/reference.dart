@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:collection';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -25,14 +27,104 @@ import 'listenable.dart';
 import 'post.dart';
 import 'thread.dart';
 
-/// 引用串内存 LRU 缓存（避免悬停或重复点击同一引用时反复请求接口）
+/// 引用串加载优先级：正文里自动展开的引用走普通队列，
+/// 用户主动打开的预览、后台打开和手动重试优先。
+enum ReferenceLoadPriority { normal, high }
+
+/// 本处等待被取消（等待它的组件已离开）。同一串号还有其他
+/// 等待者时请求照常，已经发出的请求结果仍进缓存复用。
+class ReferenceLoadCancelled implements Exception {
+  const ReferenceLoadCancelled();
+
+  @override
+  String toString() => 'ReferenceLoadCancelled';
+}
+
+/// 一次引用加载的句柄。[cancel] 只释放本处等待：同一串号还有
+/// 其他等待者时请求照常；无人等待且尚未发出时从队列里撤掉，
+/// 快速滚动划过的引用不再白白占接口频率。
+class ReferenceRequest {
+  final Future<ReferenceWithData> future;
+
+  final void Function() _release;
+
+  bool _released = false;
+
+  ReferenceRequest._(this.future, this._release);
+
+  void cancel() {
+    if (_released) return;
+    _released = true;
+    _release();
+  }
+}
+
+class _ReferenceLoad {
+  final int postId;
+
+  final Future<ReferenceWithData> Function(int postId) fetcher;
+
+  final int generation;
+
+  /// 每处等待一个 Completer：取消只结束本处等待，
+  /// 不影响等同一串号的其他地方。
+  final Set<Completer<ReferenceWithData>> waiters = {};
+
+  ReferenceLoadPriority priority;
+
+  bool started = false;
+
+  int attempts = 0;
+
+  _ReferenceLoad({
+    required this.postId,
+    required this.fetcher,
+    required this.generation,
+    required this.priority,
+  });
+}
+
+/// 引用串的统一加载入口：内存 LRU 缓存 + 同串号合并 + 全局队列限流。
+///
+/// 一页正文里自动展开的引用可能有几十条，旧实现会在同一帧全部
+/// 发出，频率过高被服务端回 503，连带下一页也加载失败。现在所有
+/// 引用请求都进同一个队列：最多 2 条并发、相邻两次发出至少间隔
+/// 300ms，排队中的同串号只发一次；遇到 429/503 不立刻报错，
+/// 全局冷却 1.5s、3s 后自动重试（共 3 次尝试），冷却期间其他
+/// 引用也不发出。成功结果缓存 30 分钟，重复引用直接复用。
 class ReferenceCache {
-  static const int _maxEntries = 120;
-  static const Duration _ttl = Duration(minutes: 5);
+  static const int _maxEntries = 300;
+  static const Duration _ttl = Duration(minutes: 30);
+  static const int _defaultMaxConcurrent = 2;
+  static const Duration _defaultMinStartInterval =
+      Duration(milliseconds: 300);
+  static const List<Duration> _defaultRateLimitRetryDelays = [
+    Duration(milliseconds: 1500),
+    Duration(milliseconds: 3000),
+  ];
+
+  static int _maxConcurrent = _defaultMaxConcurrent;
+  static Duration _minStartInterval = _defaultMinStartInterval;
+  static List<Duration> _rateLimitRetryDelays =
+      _defaultRateLimitRetryDelays;
 
   static final LinkedHashMap<int, ({ReferenceWithData data, DateTime fetchedAt})>
       _cache = LinkedHashMap();
-  static final Map<int, Future<ReferenceWithData>> _inflight = {};
+
+  /// 排队中和进行中的请求，同一串号永远只有一条
+  static final Map<int, _ReferenceLoad> _inflight = {};
+  static final List<_ReferenceLoad> _queue = [];
+  static int _running = 0;
+  static DateTime? _lastStartedAt;
+  static DateTime? _cooldownUntil;
+  static Timer? _pumpTimer;
+  static int _generation = 0;
+
+  static final ValueNotifier<int> _revision = ValueNotifier(0);
+
+  /// 每有一条引用加载成功就 +1。之前加载失败的同串号引用靠它
+  /// 得知缓存已补上，直接复用，不用逐条点重试。
+  static ValueListenable<int> get revisionListenable => _revision;
 
   static ReferenceWithData? peek(int postId) {
     final entry = _cache.remove(postId);
@@ -44,46 +136,225 @@ class ReferenceCache {
     return entry.data;
   }
 
-  /// 同一串号只请求一次：缓存命中直接返回，进行中的请求共享同一个
-  /// Future。[fetcher] 仅供测试注入，生产走接口客户端。
+  /// 同一串号只请求一次：缓存命中直接返回，排队或进行中的请求
+  /// 共享同一个 Future。[forceRefresh] 只绕过已完成的缓存，
+  /// 不绕过排队/进行中的请求，避免多处同时点重试发重复请求。
+  /// [fetcher] 仅供测试注入，生产走接口客户端。
+  static ReferenceRequest acquire(
+    int postId, {
+    bool forceRefresh = false,
+    Future<ReferenceWithData> Function(int postId)? fetcher,
+    ReferenceLoadPriority priority = ReferenceLoadPriority.normal,
+  }) {
+    if (!forceRefresh) {
+      final cached = peek(postId);
+      if (cached != null) {
+        return ReferenceRequest._(Future.value(cached), () {});
+      }
+    }
+
+    final existing = _inflight[postId];
+    if (existing != null) {
+      if (priority == ReferenceLoadPriority.high &&
+          existing.priority == ReferenceLoadPriority.normal) {
+        existing.priority = ReferenceLoadPriority.high;
+        if (_queue.remove(existing)) {
+          _enqueue(existing);
+        }
+      }
+      return _addWaiter(existing);
+    }
+
+    final load = _ReferenceLoad(
+      postId: postId,
+      fetcher: fetcher ??
+          (id) => XdnmbClientService.to.client.xdnmbGetHtmlReference(id),
+      generation: _generation,
+      priority: priority,
+    );
+    _inflight[postId] = load;
+    _enqueue(load);
+    final request = _addWaiter(load);
+    _pump();
+    return request;
+  }
+
+  static ReferenceRequest _addWaiter(_ReferenceLoad load) {
+    final completer = Completer<ReferenceWithData>();
+    load.waiters.add(completer);
+    return ReferenceRequest._(
+      completer.future,
+      () => _release(load, completer),
+    );
+  }
+
   static Future<ReferenceWithData> getOrFetch(
     int postId, {
     bool forceRefresh = false,
     Future<ReferenceWithData> Function(int postId)? fetcher,
-  }) {
-    if (!forceRefresh) {
-      final cached = peek(postId);
-      if (cached != null) return Future.value(cached);
-      final pending = _inflight[postId];
-      if (pending != null) return pending;
-    }
+    ReferenceLoadPriority priority = ReferenceLoadPriority.normal,
+  }) =>
+      acquire(
+        postId,
+        forceRefresh: forceRefresh,
+        fetcher: fetcher,
+        priority: priority,
+      ).future;
 
-    final future = (fetcher != null
-            ? fetcher(postId)
-            : XdnmbClientService.to.client.xdnmbGetHtmlReference(postId))
-        .then((result) {
-      _cache.remove(postId);
-      _cache[postId] = (data: result, fetchedAt: DateTime.now());
-      while (_cache.length > _maxEntries) {
-        _cache.remove(_cache.keys.first);
+  static void _enqueue(_ReferenceLoad load, {bool frontOfClass = false}) {
+    if (load.priority == ReferenceLoadPriority.high) {
+      if (frontOfClass) {
+        _queue.insert(0, load);
+      } else {
+        final index = _queue.indexWhere(
+          (queued) => queued.priority == ReferenceLoadPriority.normal,
+        );
+        _queue.insert(index < 0 ? _queue.length : index, load);
       }
-      return result;
-    }).whenComplete(() {
-      _inflight.remove(postId);
-    });
+    } else if (frontOfClass) {
+      final index = _queue.indexWhere(
+        (queued) => queued.priority == ReferenceLoadPriority.normal,
+      );
+      _queue.insert(index < 0 ? _queue.length : index, load);
+    } else {
+      _queue.add(load);
+    }
+  }
 
-    _inflight[postId] = future;
-    return future;
+  static void _release(
+    _ReferenceLoad load,
+    Completer<ReferenceWithData> completer,
+  ) {
+    if (!load.waiters.remove(completer)) return;
+    if (!completer.isCompleted) {
+      completer.completeError(const ReferenceLoadCancelled());
+    }
+    // 无人等待且尚未发出：从队列撤掉，不占接口频率
+    if (load.waiters.isEmpty && !load.started && _queue.remove(load)) {
+      if (identical(_inflight[load.postId], load)) {
+        _inflight.remove(load.postId);
+      }
+    }
+  }
+
+  static void _pump({bool timerDue = false}) {
+    if (_pumpTimer?.isActive ?? false) return;
+    while (_running < _maxConcurrent && _queue.isNotEmpty) {
+      final now = DateTime.now();
+      if (!timerDue) {
+        DateTime? earliest;
+        final lastStartedAt = _lastStartedAt;
+        if (lastStartedAt != null) {
+          earliest = lastStartedAt.add(_minStartInterval);
+        }
+        final cooldownUntil = _cooldownUntil;
+        if (cooldownUntil != null &&
+            (earliest == null || cooldownUntil.isAfter(earliest))) {
+          earliest = cooldownUntil;
+        }
+        if (earliest != null && now.isBefore(earliest)) {
+          final deadline = earliest;
+          _pumpTimer = Timer(deadline.difference(now), () {
+            _pumpTimer = null;
+            // 定时器到点就是等够了，不再用墙钟复核（墙钟回拨或
+            // 测试假时钟都会误判未到点反复重排）；但排队期间
+            // 冷却被 503 延长过时，要按新冷却继续等。
+            final cooldown = _cooldownUntil;
+            _pump(timerDue: cooldown == null || !cooldown.isAfter(deadline));
+          });
+          return;
+        }
+      }
+      timerDue = false;
+      final load = _queue.removeAt(0);
+      _lastStartedAt = now;
+      unawaited(_run(load));
+    }
+  }
+
+  static Future<void> _run(_ReferenceLoad load) async {
+    load.started = true;
+    _running++;
+    bool requeued = false;
+    try {
+      load.attempts++;
+      final result = await load.fetcher(load.postId);
+      if (load.generation == _generation) {
+        _store(load.postId, result);
+      }
+      for (final waiter in load.waiters) {
+        if (!waiter.isCompleted) waiter.complete(result);
+      }
+    } catch (e, stackTrace) {
+      if (load.generation == _generation &&
+          _isRateLimited(e) &&
+          load.attempts <= _rateLimitRetryDelays.length) {
+        // 被限流时全局冷却：这条排回队首等冷却结束，其他引用
+        // 在冷却期间也不发出，避免继续撞 503。
+        _cooldownUntil =
+            DateTime.now().add(_rateLimitRetryDelays[load.attempts - 1]);
+        load.started = false;
+        requeued = true;
+        _enqueue(load, frontOfClass: true);
+      } else {
+        for (final waiter in load.waiters) {
+          if (!waiter.isCompleted) waiter.completeError(e, stackTrace);
+        }
+      }
+    } finally {
+      if (load.generation == _generation) {
+        _running--;
+        if (!requeued && identical(_inflight[load.postId], load)) {
+          _inflight.remove(load.postId);
+        }
+        _pump();
+      }
+    }
+  }
+
+  static bool _isRateLimited(Object e) =>
+      e is HttpStatusException && (e.statusCode == 429 || e.statusCode == 503);
+
+  static void _store(int postId, ReferenceWithData result) {
+    _cache.remove(postId);
+    _cache[postId] = (data: result, fetchedAt: DateTime.now());
+    while (_cache.length > _maxEntries) {
+      _cache.remove(_cache.keys.first);
+    }
+    _revision.value++;
   }
 
   static void clear() {
+    _generation++;
+    _pumpTimer?.cancel();
+    _pumpTimer = null;
     _cache.clear();
     _inflight.clear();
+    _queue.clear();
+    _running = 0;
+    _lastStartedAt = null;
+    _cooldownUntil = null;
+    _maxConcurrent = _defaultMaxConcurrent;
+    _minStartInterval = _defaultMinStartInterval;
+    _rateLimitRetryDelays = _defaultRateLimitRetryDelays;
+  }
+
+  @visibleForTesting
+  static void configureForTest({
+    int? maxConcurrent,
+    Duration? minStartInterval,
+    List<Duration>? rateLimitRetryDelays,
+  }) {
+    if (maxConcurrent != null) _maxConcurrent = maxConcurrent;
+    if (minStartInterval != null) _minStartInterval = minStartInterval;
+    if (rateLimitRetryDelays != null) {
+      _rateLimitRetryDelays = List.of(rateLimitRetryDelays);
+    }
   }
 
   @visibleForTesting
   static void seedForTest(int postId, ReferenceWithData data) {
-    _cache[postId] = (data: data, fetchedAt: DateTime.now());
+    _store(postId, data);
   }
 }
 
@@ -150,15 +421,22 @@ class ReferenceCard extends StatefulWidget {
 class _ReferenceCardState extends State<ReferenceCard> {
   late Future<ReferenceWithData> _getReference;
 
+  ReferenceRequest? _request;
+
   String? errorMessage;
 
   void _setGetReference({bool forceRefresh = false}) {
     debugPrint('获取串 ${widget.postId.toPostNumber()} 的引用');
 
-    _getReference = ReferenceCache.getOrFetch(
+    // 预览是用户主动打开的，优先于正文里自动展开的引用排队；
+    // 卡片关掉时释放等待，排队中没发出的请求就此撤掉。
+    _request?.cancel();
+    _request = ReferenceCache.acquire(
       widget.postId,
       forceRefresh: forceRefresh,
+      priority: ReferenceLoadPriority.high,
     );
+    _getReference = _request!.future;
   }
 
   void _closeCard() {
@@ -259,6 +537,12 @@ class _ReferenceCardState extends State<ReferenceCard> {
     if (widget.postId != oldWidget.postId) {
       _setGetReference();
     }
+  }
+
+  @override
+  void dispose() {
+    _request?.cancel();
+    super.dispose();
   }
 
   @override
