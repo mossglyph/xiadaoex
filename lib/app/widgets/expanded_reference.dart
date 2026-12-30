@@ -98,6 +98,10 @@ class _ExpandedReferenceState extends State<ExpandedReference> {
 
   ReferenceWithData? _data;
 
+  ReferenceRequest? _request;
+
+  int _loadGeneration = 0;
+
   int get _effectiveLimit => _manuallyExpanded
       ? min(widget.depth + referenceExpandBatch - 1, referenceExpandMaxDepth)
       : widget.limit;
@@ -107,15 +111,68 @@ class _ExpandedReferenceState extends State<ExpandedReference> {
   @override
   void initState() {
     super.initState();
+    ReferenceCache.revisionListenable.addListener(_onCacheRevision);
     if (_shouldExpand) {
       _load();
     }
   }
 
+  @override
+  void didUpdateWidget(covariant ExpandedReference oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.postId != oldWidget.postId) {
+      // 列表复用组件位置换了串号：旧请求释放等待，状态全部重来，
+      // 不能把上一条引用的内容套到新串号上。
+      _request?.cancel();
+      _request = null;
+      _loadGeneration++;
+      _manuallyExpanded = false;
+      _collapsed = false;
+      _data = null;
+      _loading = false;
+      _notExist = false;
+      _failed = false;
+      if (_shouldExpand) {
+        _load();
+      }
+    } else if (_data == null &&
+        !_loading &&
+        !_failed &&
+        !_notExist &&
+        _shouldExpand) {
+      _load();
+    }
+  }
+
+  @override
+  void dispose() {
+    ReferenceCache.revisionListenable.removeListener(_onCacheRevision);
+    // 划出屏幕的引用释放等待：排队中没发出的请求就此撤掉，
+    // 同串号还有别处在等时不受影响。
+    _request?.cancel();
+    _loadGeneration++;
+    super.dispose();
+  }
+
+  /// 本处加载失败后，同串号在别处加载成功进了缓存，直接复用，
+  /// 不用把每一处重复引用都点一遍重试。
+  void _onCacheRevision() {
+    if (!mounted || _data != null || _loading || !_failed) return;
+    final cached = ReferenceCache.peek(widget.postId);
+    if (cached == null) return;
+    setState(() {
+      _data = cached;
+      _failed = false;
+    });
+  }
+
   void _load({bool forceRefresh = false}) {
+    final generation = ++_loadGeneration;
     if (!forceRefresh) {
       final cached = ReferenceCache.peek(widget.postId);
       if (cached != null) {
+        _request?.cancel();
+        _request = null;
         _data = cached;
         _loading = false;
         _notExist = false;
@@ -126,20 +183,31 @@ class _ExpandedReferenceState extends State<ExpandedReference> {
     _loading = true;
     _notExist = false;
     _failed = false;
-    ReferenceCache.getOrFetch(
-          widget.postId,
-          forceRefresh: forceRefresh,
-          fetcher: widget.fetcher,
-        )
+    // 自动展开走普通队列限流延时加载；手动点重试是用户主动操作，优先。
+    final request = ReferenceCache.acquire(
+      widget.postId,
+      forceRefresh: forceRefresh,
+      fetcher: widget.fetcher,
+      priority: forceRefresh
+          ? ReferenceLoadPriority.high
+          : ReferenceLoadPriority.normal,
+    );
+    _request?.cancel();
+    _request = request;
+    request.future
         .then((data) {
-          if (!mounted) return;
+          if (!mounted || generation != _loadGeneration) return;
           setState(() {
             _data = data;
             _loading = false;
           });
         })
         .catchError((Object e) {
-          if (!mounted) return;
+          if (!mounted ||
+              generation != _loadGeneration ||
+              e is ReferenceLoadCancelled) {
+            return;
+          }
           setState(() {
             _loading = false;
             if (exceptionMessage(e).contains('该串不存在')) {

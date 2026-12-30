@@ -144,7 +144,9 @@ void parseUrl({
             final id = queries['postId'].tryParseInt();
             if (id != null) {
               if (openInBackgroundTab) {
-                ReferenceCache.getOrFetch(id).then((refData) {
+                ReferenceCache.getOrFetch(id,
+                        priority: ReferenceLoadPriority.high)
+                    .then((refData) {
                   final targetMainId = refData.data.mainPostId;
                   if (targetMainId != null) {
                     openNewTabBackground(

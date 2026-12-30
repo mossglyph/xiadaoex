@@ -280,10 +280,84 @@ void main() {
         fetcher: fetcher,
       );
 
+      // 限流延时加载：第一条先回来，第二条还在排队等发出间隔
       expect(find.text('No.60000001'), findsOneWidget);
-      expect(find.text('No.60000002'), findsOneWidget);
       expect(findRichText('甲'), findsOneWidget);
+      expect(find.text('>>No.60000002'), findsOneWidget);
+      expect(find.text('加载中…'), findsOneWidget);
+      expect(findRichText('乙'), findsNothing);
+
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+      expect(find.text('No.60000002'), findsOneWidget);
       expect(findRichText('乙'), findsOneWidget);
+      expect(find.text('加载中…'), findsNothing);
+    });
+
+    testWidgets('same reference twice in one post fetches once', (
+      tester,
+    ) async {
+      int calls = 0;
+      Future<ReferenceWithData> fetcher(int postId) async {
+        calls++;
+        return makeData(postId, '甲');
+      }
+
+      await pumpContent(
+        tester,
+        makePost(70000100, '前&gt;&gt;No.60000001<br>中&gt;&gt;No.60000001<br>后'),
+        fetcher: fetcher,
+      );
+
+      expect(calls, 1);
+      expect(find.text('No.60000001'), findsNWidgets(2));
+      expect(findRichText('甲'), findsNWidgets(2));
+    });
+
+    testWidgets('leaving screen cancels queued reference load', (tester) async {
+      final started = <int>[];
+      Future<ReferenceWithData> fetcher(int postId) async {
+        started.add(postId);
+        return makeData(postId, '甲');
+      }
+
+      await pumpContent(
+        tester,
+        makePost(70000100, '前&gt;&gt;No.60000001<br>中&gt;&gt;No.60000002<br>后'),
+        fetcher: fetcher,
+      );
+      expect(started, [60000001]);
+
+      await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+      await tester.pump(const Duration(seconds: 1));
+      expect(started, [60000001]);
+    });
+
+    testWidgets('retrying one failed copy recovers the other copy', (
+      tester,
+    ) async {
+      int calls = 0;
+      Future<ReferenceWithData> fetcher(int postId) async {
+        calls++;
+        if (calls == 1) throw Exception('network');
+        return makeData(postId, '甲');
+      }
+
+      await pumpContent(
+        tester,
+        makePost(70000100, '前&gt;&gt;No.60000001<br>中&gt;&gt;No.60000001<br>后'),
+        fetcher: fetcher,
+      );
+      expect(find.text('加载失败，点击重试'), findsNWidgets(2));
+      expect(calls, 1);
+
+      await tester.tap(find.text('加载失败，点击重试').first);
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+      expect(calls, 2);
+      expect(find.text('加载失败，点击重试'), findsNothing);
+      expect(find.text('No.60000001'), findsNWidgets(2));
+      expect(findRichText('甲'), findsNWidgets(2));
     });
 
     testWidgets('missing reference shows 引用不存在', (tester) async {
@@ -356,7 +430,7 @@ void main() {
       expect(find.text('引用不存在'), findsNothing);
 
       await tester.tap(find.text('加载失败，点击重试'));
-      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
       await tester.pump();
       expect(find.text('No.60000001'), findsOneWidget);
       expect(calls, 2);
