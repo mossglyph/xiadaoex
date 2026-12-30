@@ -3045,139 +3045,180 @@ class _EditPostState extends State<EditPost> {
                 final lineHeight = getLineHeight(context, 'A啊', textStyle);
                 // autocorrect: true
 
-                return SingleChildScrollViewWithScrollbar(
-                  child: Obx(
-                    () => Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (_isExpanded.value) ...[
-                          if (constraints.maxWidth >= 420.0)
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: TextField(
-                                    controller: _titleController,
-                                    style: textStyle,
-                                    decoration: const InputDecoration(
-                                      isDense: true,
-                                      hintText: '标题',
-                                    ),
-                                  ),
+                final compact = AppResponsive.isCompact(context);
+                return Obx(() {
+                  final headerFields = <Widget>[
+                    if (_isExpanded.value) ...[
+                      if (constraints.maxWidth >= 420.0)
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: _titleController,
+                                style: textStyle,
+                                decoration: const InputDecoration(
+                                  isDense: true,
+                                  hintText: '标题',
                                 ),
-                                const SizedBox(width: 12.0),
-                                Expanded(
-                                  child: TextField(
-                                    controller: _nameController,
-                                    style: textStyle,
-                                    decoration: const InputDecoration(
-                                      isDense: true,
-                                      hintText: '名称',
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            )
-                          else ...[
-                            TextField(
-                              controller: _titleController,
-                              style: textStyle,
-                              decoration: const InputDecoration(
-                                isDense: true,
-                                hintText: '标题',
                               ),
                             ),
-                            TextField(
-                              controller: _nameController,
-                              style: textStyle,
-                              decoration: const InputDecoration(
-                                isDense: true,
-                                hintText: '名称',
+                            const SizedBox(width: 12.0),
+                            Expanded(
+                              child: TextField(
+                                controller: _nameController,
+                                style: textStyle,
+                                decoration: const InputDecoration(
+                                  isDense: true,
+                                  hintText: '名称',
+                                ),
                               ),
                             ),
                           ],
-                          const SizedBox(height: 8.0),
-                        ],
-                        if (_postList.value.postListType.isForum &&
-                            _forumId.value == EditPost.dutyRoomId) ...[
-                          _ReportReason(
-                            reportReason: _reportReason.value,
-                            onReportReason: (text) =>
-                                _reportReason.value = text,
+                        )
+                      else ...[
+                        TextField(
+                          controller: _titleController,
+                          style: textStyle,
+                          decoration: const InputDecoration(
+                            isDense: true,
+                            hintText: '标题',
                           ),
-                          const SizedBox(height: 6.0),
-                        ],
+                        ),
+                        TextField(
+                          controller: _nameController,
+                          style: textStyle,
+                          decoration: const InputDecoration(
+                            isDense: true,
+                            hintText: '名称',
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 8.0),
+                    ],
+                    if (_postList.value.postListType.isForum &&
+                        _forumId.value == EditPost.dutyRoomId) ...[
+                      _ReportReason(
+                        reportReason: _reportReason.value,
+                        onReportReason: (text) =>
+                            _reportReason.value = text,
+                      ),
+                      const SizedBox(height: 6.0),
+                    ],
+                  ];
+
+                  Widget contentField({required bool expands}) {
+                    return TextField(
+                      controller: _contentController,
+                      focusNode: _contentFocusNode,
+                      style: textStyle,
+                      expands: expands,
+                      maxLines: null,
+                      minLines: expands
+                          ? null
+                          : max(
+                              ((constraints.maxHeight -
+                                          (_isExpanded.value ? 64.0 : 28.0)) ~/
+                                      max(lineHeight, 16.0)),
+                              4,
+                            ),
+                      textAlignVertical: TextAlignVertical.top,
+                      decoration: InputDecoration(
+                        isDense: true,
+                        contentPadding: const EdgeInsets.all(12.0),
+                        hintText: '正文',
+                        filled: true,
+                        fillColor: fillColor,
+                        enabledBorder: border,
+                        focusedBorder: OutlineInputBorder(
+                          borderSide: BorderSide(
+                            color: theme.colorScheme.primary.withValues(
+                              alpha: 0.55,
+                            ),
+                          ),
+                          borderRadius: BorderRadius.circular(10.0),
+                        ),
+                      ),
+                    );
+                  }
+
+                  final image =
+                      (_imagePath.value != null || _imageData.value != null)
+                      ? _Image(
+                          maxWidth: constraints.maxWidth / 3.0,
+                          maxHeight: max(120.0, constraints.maxHeight - 40.0),
+                          imagePath: _imagePath.value,
+                          imageData: _imageData.value,
+                          isWatermark: _isWatermark.value,
+                          imageConfig: _imageConfig.value,
+                          onCancel: () {
+                            _imagePath.value = null;
+                            _imageData.value = null;
+                            _imageConfig.value = null;
+                          },
+                          onWatermark: (v) => _isWatermark.value = v,
+                          onImageConfig: (cfg) =>
+                              _imageConfig.value = cfg,
+                          onLoadImageFile: (bytes) =>
+                              _imageData.value = bytes,
+                          onPaintImage: _insertImage,
+                          onImageDimensions: (w, h) {
+                            _imageWidth = w;
+                            _imageHeight = h;
+                          },
+                          onOpenImageSettings: (btnCtx) =>
+                              _toggleWideSideTab(
+                                btnCtx,
+                                ComposerPanelTab.image,
+                                useDualPane: useDualPane,
+                              ),
+                        )
+                      : null;
+
+                  if (compact) {
+                    // 窄屏正文框填满可用高度，框下不留死空高，
+                    // 长文在框内滚动。
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ...headerFields,
+                        Expanded(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (image != null) ...[
+                                Align(
+                                  alignment: Alignment.topLeft,
+                                  child: image,
+                                ),
+                                const SizedBox(width: 8.0),
+                              ],
+                              Expanded(child: contentField(expands: true)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+                  }
+
+                  return SingleChildScrollViewWithScrollbar(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ...headerFields,
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            if (_imagePath.value != null ||
-                                _imageData.value != null) ...[
-                              _Image(
-                                maxWidth: constraints.maxWidth / 3.0,
-                                maxHeight: max(120.0, constraints.maxHeight - 40.0),
-                                imagePath: _imagePath.value,
-                                imageData: _imageData.value,
-                                isWatermark: _isWatermark.value,
-                                imageConfig: _imageConfig.value,
-                                onCancel: () {
-                                  _imagePath.value = null;
-                                  _imageData.value = null;
-                                  _imageConfig.value = null;
-                                },
-                                onWatermark: (v) => _isWatermark.value = v,
-                                onImageConfig: (cfg) =>
-                                    _imageConfig.value = cfg,
-                                onLoadImageFile: (bytes) =>
-                                    _imageData.value = bytes,
-                                onPaintImage: _insertImage,
-                                onImageDimensions: (w, h) {
-                                  _imageWidth = w;
-                                  _imageHeight = h;
-                                },
-                                onOpenImageSettings: (btnCtx) =>
-                                    _toggleWideSideTab(
-                                  btnCtx,
-                                  ComposerPanelTab.image,
-                                  useDualPane: useDualPane,
-                                ),
-                              ),
+                            if (image != null) ...[
+                              image,
                               const SizedBox(width: 8.0),
                             ],
-                            Expanded(
-                              child: TextField(
-                                controller: _contentController,
-                                focusNode: _contentFocusNode,
-                                style: textStyle,
-                                maxLines: null,
-                                minLines: max(
-                                  ((constraints.maxHeight -
-                                              (_isExpanded.value ? 64.0 : 28.0)) ~/
-                                          max(lineHeight, 16.0)),
-                                  4,
-                                ),
-                                textAlignVertical: TextAlignVertical.top,
-                                decoration: InputDecoration(
-                                  isDense: true,
-                                  contentPadding: const EdgeInsets.all(12.0),
-                                  hintText: '正文',
-                                  filled: true,
-                                  fillColor: fillColor,
-                                  enabledBorder: border,
-                                  focusedBorder: OutlineInputBorder(
-                                    borderSide: BorderSide(
-                                      color: theme.colorScheme.primary
-                                          .withValues(alpha: 0.55),
-                                    ),
-                                    borderRadius: BorderRadius.circular(10.0),
-                                  ),
-                                ),
-                              ),
-                            ),
+                            Expanded(child: contentField(expands: false)),
                           ],
                         ),
                       ],
                     ),
-                  ),
-                );
+                  );
+                });
               },
             ),
           ),
@@ -3198,7 +3239,10 @@ class _EditPostState extends State<EditPost> {
                 _isMobileBottomSheet && _showMobileEmoticon.value;
 
             return Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4.0),
+              // 窄屏去掉工具栏上下留白，整栏只剩按钮本身的 40 高。
+              padding: AppResponsive.isCompact(context)
+                  ? EdgeInsets.zero
+                  : const EdgeInsets.symmetric(vertical: 4.0),
               child: Row(
                 children: [
                   Expanded(
@@ -3416,7 +3460,8 @@ class _EditPostState extends State<EditPost> {
             if (!_showMobileEmoticon.value &&
                 !data.isKeyboardVisible &&
                 padding.bottom > 0.0)
-              SizedBox(height: padding.bottom),
+              // 图标下只留 8 的手势区缓冲，不再整段垫安全区空高。
+              SizedBox(height: min(padding.bottom, 8.0)),
           ],
         );
       }),

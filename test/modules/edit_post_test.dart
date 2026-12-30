@@ -7,8 +7,10 @@ import 'package:nmbxd/app/data/models/controller.dart';
 import 'package:nmbxd/app/data/models/cookie.dart';
 import 'package:nmbxd/app/data/models/emoticon.dart';
 import 'package:nmbxd/app/data/services/forum.dart';
+import 'package:nmbxd/app/data/services/persistent.dart';
 import 'package:nmbxd/app/data/services/user.dart';
 import 'package:nmbxd/app/modules/edit_post.dart';
+import 'package:nmbxd/app/modules/post_list.dart';
 import 'package:nmbxd/app/utils/extensions.dart';
 import 'package:nmbxd/app/utils/icons.dart';
 import 'package:nmbxd/app/utils/responsive.dart';
@@ -46,6 +48,38 @@ class _FakeUserService extends GetxService implements UserService {
   @override
   ValueListenable<Box> get postCookieListenable =>
       ValueNotifier<Box>(FakeBox());
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _FakePersistentDataService extends GetxService
+    implements PersistentDataService {
+  @override
+  final RxBool isReady = true.obs;
+
+  @override
+  final ValueNotifier<double> bottomHeight = ValueNotifier(0.0);
+
+  @override
+  bool get isKeyboardVisible => false;
+
+  @override
+  double? get keyboardHeight => null;
+
+  @override
+  bool get wideComposerSidePanelOpen => true;
+
+  @override
+  set wideComposerSidePanelOpen(bool open) {}
+
+  int _lastEmoticonCategory = 1;
+
+  @override
+  int get lastEmoticonCategory => _lastEmoticonCategory;
+
+  @override
+  set lastEmoticonCategory(int index) => _lastEmoticonCategory = index;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -279,6 +313,191 @@ void main() {
           expect(find.text('非全屏测试正文'), findsOneWidget);
         },
       );
+    });
+
+    group('窄屏底部收紧', () {
+      EdgeInsets toolbarPadding(WidgetTester tester) {
+        // 发送键的祖先里有 IconButton 内部 Padding(8) 和编辑列的横向
+        // Padding(12)，工具栏那层是左右为 0 的竖向 Padding。
+        final paddings = tester.widgetList<Padding>(
+          find.ancestor(
+            of: find.byIcon(Icons.send_rounded),
+            matching: find.byType(Padding),
+          ),
+        );
+        return paddings
+            .map((p) => p.padding)
+            .whereType<EdgeInsets>()
+            .firstWhere((p) => p.left == 0.0 && p.right == 0.0);
+      }
+
+      testWidgets('narrow width tightens editor bottom toolbar', (
+        tester,
+      ) async {
+        setDesktopSurface(tester, size: const Size(400, 800));
+
+        await tester.pumpWidget(
+          buildHarness(
+            width: 400,
+            height: 640,
+            layoutMode: EditPostLayoutMode.fullPage,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ErrorWidget), findsNothing);
+        // 图标、饼干号、发送键都保留
+        expect(find.byIcon(Icons.insert_emoticon), findsOneWidget);
+        expect(find.byIcon(AppIcons.dice), findsOneWidget);
+        expect(find.byIcon(AppIcons.spoiler), findsOneWidget);
+        expect(find.byIcon(AppIcons.fullWidthSpace), findsOneWidget);
+        expect(find.text('6cq066B'), findsOneWidget);
+        expect(find.byIcon(Icons.send_rounded), findsOneWidget);
+        // 窄屏去掉工具栏上下留白，整栏只剩按钮本身的 40 高
+        expect(toolbarPadding(tester), EdgeInsets.zero);
+        final sendButton = find.ancestor(
+          of: find.byIcon(Icons.send_rounded),
+          matching: find.byType(IconButton),
+        );
+        expect(tester.getSize(sendButton).height, 40.0);
+      });
+
+      testWidgets('wide width keeps editor bottom toolbar padding', (
+        tester,
+      ) async {
+        setDesktopSurface(tester);
+
+        await tester.pumpWidget(
+          buildHarness(
+            width: 900,
+            height: 760,
+            layoutMode: EditPostLayoutMode.fullPage,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ErrorWidget), findsNothing);
+        expect(
+          toolbarPadding(tester),
+          const EdgeInsets.symmetric(vertical: 4.0),
+        );
+      });
+
+      testWidgets('mobile bottom sheet has no dead space under editor', (
+        tester,
+      ) async {
+        // 真机 360x800、底部安全区 24、面板高 320（屏高 0.4）
+        setDesktopSurface(tester, size: const Size(360, 800));
+        tester.view.padding = const FakeViewPadding(bottom: 24.0);
+        tester.view.viewPadding = const FakeViewPadding(bottom: 24.0);
+        addTearDown(() {
+          tester.view.resetPadding();
+          tester.view.resetViewPadding();
+        });
+        PostListView.padding = const EdgeInsets.only(bottom: 24.0).obs;
+        PostListView.viewPadding = const EdgeInsets.only(bottom: 24.0).obs;
+        Get.put<PersistentDataService>(_FakePersistentDataService());
+        addTearDown(() async {
+          await Get.delete<PersistentDataService>(force: true);
+          PostListView.padding = EdgeInsets.zero.obs;
+          PostListView.viewPadding = EdgeInsets.zero.obs;
+        });
+
+        final draft = EditPostController(
+          postListType: PostListType.forum,
+          id: 117,
+          forumId: 117,
+        );
+        await tester.pumpWidget(
+          GetMaterialApp(
+            theme: AppTheme.darkTheme,
+            home: Scaffold(
+              body: Align(
+                alignment: Alignment.bottomCenter,
+                child: EditPost.fromController(
+                  controller: draft,
+                  height: 320,
+                  layoutMode: EditPostLayoutMode.bottomSheet,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ErrorWidget), findsNothing);
+        final contentField = find.byType(TextField).last;
+        final sendButton = find.ancestor(
+          of: find.byIcon(Icons.send_rounded),
+          matching: find.byType(IconButton),
+        );
+        final gapAboveToolbar =
+            tester.getRect(sendButton).top -
+            tester.getRect(contentField).bottom;
+        final gapBelowToolbar =
+            tester.getRect(find.byType(EditPost)).bottom -
+            tester.getRect(sendButton).bottom;
+        // 正文框底边到工具栏、工具栏到面板底边都不留死空高
+        expect(
+          gapAboveToolbar,
+          lessThanOrEqualTo(8.0),
+          reason: 'gap above toolbar was $gapAboveToolbar',
+        );
+        expect(
+          gapBelowToolbar,
+          lessThanOrEqualTo(8.0),
+          reason: 'gap below toolbar was $gapBelowToolbar',
+        );
+        expect(tester.getSize(sendButton).height, 40.0);
+      });
+
+      Widget buildPicker() {
+        return MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: Scaffold(
+            body: SizedBox(
+              width: 360,
+              height: 460,
+              child: EmoticonPickerView(
+                compact: true,
+                includeBlueIslandOverride: true,
+                customEmoticonsOverride: const <EmoticonData>[],
+                recentTextsOverride: const <String>[],
+                onInsert: (text, [offset]) {},
+                onQuickDice: () {},
+              ),
+            ),
+          ),
+        );
+      }
+
+      testWidgets('narrow width hides emoticon panel quick format bar', (
+        tester,
+      ) async {
+        setDesktopSurface(tester, size: const Size(400, 800));
+
+        await tester.pumpWidget(buildPicker());
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ErrorWidget), findsNothing);
+        expect(find.text('防剧透 [h]'), findsNothing);
+        expect(find.text('全角空格'), findsNothing);
+        expect(find.text('🎲 [1,100]'), findsNothing);
+      });
+
+      testWidgets('wide width keeps emoticon panel quick format bar', (
+        tester,
+      ) async {
+        setDesktopSurface(tester, size: const Size(800, 600));
+
+        await tester.pumpWidget(buildPicker());
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ErrorWidget), findsNothing);
+        expect(find.text('防剧透 [h]'), findsOneWidget);
+        expect(find.text('全角空格'), findsOneWidget);
+        expect(find.text('🎲 [1,100]'), findsOneWidget);
+      });
     });
   });
 

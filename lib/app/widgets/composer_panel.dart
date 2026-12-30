@@ -23,6 +23,7 @@ import '../utils/emoticons.dart';
 import '../utils/extensions.dart';
 import '../utils/history.dart';
 import '../utils/image.dart';
+import '../utils/responsive.dart';
 import '../utils/text.dart';
 import '../utils/theme.dart';
 import '../utils/toast.dart';
@@ -1428,7 +1429,11 @@ class _EmoticonPickerViewState extends State<EmoticonPickerView> {
             if (!_editingCustom) _buildCategoryBar(context),
             const Divider(height: 1.0, thickness: 0.8),
             Expanded(child: _buildBody(context)),
-            if (!_editingCustom && widget.showQuickFormatBar)
+            // 窄屏底部工具栏已有防剧透与全角空格，面板底部不再重复；
+            // 宽屏保留这一行。
+            if (!_editingCustom &&
+                widget.showQuickFormatBar &&
+                !AppResponsive.isCompact(context))
               _buildQuickFormatBar(context),
           ],
         );
