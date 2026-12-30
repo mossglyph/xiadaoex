@@ -10,7 +10,7 @@ name: Retry queue-cancelled build jobs
 
 on:
   workflow_run:
-    workflows: ["Build all platforms"]
+    workflows: ["Build Android, Windows, Linux, Web", "Build Apple platforms"]
     types: [completed]
 
 permissions:

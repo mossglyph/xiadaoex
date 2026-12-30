@@ -1,21 +1,26 @@
 # Branch rules (see AGENTS.md): feat/fix/... branches merge into dev only;
 # main is locked and only dev may merge into it. Merging dev into main
-# builds every platform, bumps the patch version by 1 (first release 0.0.1+1,
-# then 0.0.2+2, see scripts/ci/compute_version.sh), tags the release and
-# publishes a GitHub Release with all platform packages attached (the app's
-# update check reads the latest Release tag).
-# A dev -> main release PR also builds every platform as pre-merge
+# builds the first batch (Android, Windows, Linux, Web), bumps the patch
+# version by 1 (first release 0.0.1+1, then 0.0.2+2, see
+# scripts/ci/compute_version.sh), tags the release and publishes a GitHub
+# Release with those packages attached (the app's update check reads the
+# latest Release tag). macOS/iOS are NOT built here: GitHub's mac runner
+# queue can stall a release for a long time, so Apple platforms build in
+# build-apple.yml as a second batch after the Release is published and
+# their packages are uploaded to the same Release.
+# A dev -> main release PR also builds the first batch as pre-merge
 # validation (with the upcoming release version, but no tag/release);
-# merging it then builds again for real, tags and publishes the Release. PRs into dev only run the
-# branch guard. Manual workflow_dispatch runs (available once this
-# file is on main) use the pubspec version and never consume a release.
+# merging it then builds again for real, tags and publishes the Release.
+# PRs into dev only run the branch guard. Manual workflow_dispatch runs
+# (available once this file is on main) use the pubspec version and never
+# consume a release.
 #
 # Signing: each platform signs for real when its secrets are configured
 # (see docs/ci-and-signing.md). Without secrets the build still succeeds
 # with a clearly-labelled fallback (Android debug key, unsigned Windows,
-# ad-hoc macOS, unsigned iOS .app, checksum-only Linux/Web) and prints a
-# warning, so a green run never silently pretends to be release-signed.
-name: Build all platforms
+# checksum-only Linux/Web) and prints a warning, so a green run never
+# silently pretends to be release-signed.
+name: Build Android, Windows, Linux, Web
 
 on:
   push:
@@ -315,144 +320,10 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-  macos:
-    name: macOS (app zip)
-    if: github.event_name != 'pull_request' || github.base_ref == 'main'
-    runs-on: macos-latest
-    env:
-      MACOS_CERTIFICATE_BASE64: ${{ secrets.MACOS_CERTIFICATE_BASE64 }}
-      MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
-      MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
-      APPLE_ID: ${{ secrets.APPLE_ID }}
-      APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
-      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: stable
-          cache: true
-      - name: Compute version
-        run: bash scripts/ci/compute_version.sh
-      - name: Build macOS release
-        run: |
-          flutter pub get
-          flutter build macos --release --build-name="$VERSION_NAME" --build-number="$VERSION_CODE"
-      - name: Sign and notarize app
-        run: |
-          APP=$(ls -d build/macos/Build/Products/Release/*.app | head -1)
-          echo "APP_PATH=$APP" >> "$GITHUB_ENV"
-          if [ -n "$MACOS_CERTIFICATE_BASE64" ] && [ -n "$MACOS_SIGNING_IDENTITY" ]; then
-            CERT_BASE64="$MACOS_CERTIFICATE_BASE64" CERT_PASSWORD="$MACOS_CERTIFICATE_PASSWORD" \
-              bash scripts/ci/import_apple_certificate.sh
-            codesign --force --deep --options runtime \
-              --sign "$MACOS_SIGNING_IDENTITY" "$APP"
-            codesign --verify --deep --strict "$APP"
-            echo "macOS Developer ID signing: ON"
-            if [ -n "$APPLE_ID" ] && [ -n "$APPLE_APP_SPECIFIC_PASSWORD" ] && [ -n "$APPLE_TEAM_ID" ]; then
-              ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/notarize.zip"
-              xcrun notarytool submit "$RUNNER_TEMP/notarize.zip" \
-                --apple-id "$APPLE_ID" \
-                --password "$APPLE_APP_SPECIFIC_PASSWORD" \
-                --team-id "$APPLE_TEAM_ID" --wait
-              xcrun stapler staple "$APP"
-              echo "macOS notarization: ON"
-            else
-              echo "::warning::Apple ID secrets not set - macOS app is signed but NOT notarized, Gatekeeper may still block it. See docs/ci-and-signing.md"
-            fi
-          else
-            codesign --force --deep --sign - "$APP" || true
-            echo "::warning::MACOS_CERTIFICATE_BASE64 / MACOS_SIGNING_IDENTITY secrets not set - macOS app is ad-hoc signed only, Gatekeeper will warn. See docs/ci-and-signing.md"
-          fi
-      - name: Collect artifacts
-        run: |
-          mkdir -p dist
-          ditto -c -k --keepParent "$APP_PATH" "dist/${APP_NAME}-${APP_VERSION}-macos.zip"
-          (cd dist && shasum -a 256 *.zip > SHA256SUMS.txt)
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ${{ env.APP_NAME }}-${{ env.APP_VERSION }}-macos
-          path: dist/
-          if-no-files-found: error
-          retention-days: 30
-
-  ios:
-    name: iOS (IPA or unsigned app)
-    if: github.event_name != 'pull_request' || github.base_ref == 'main'
-    runs-on: macos-latest
-    env:
-      IOS_CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
-      IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
-      IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
-      IOS_EXPORT_METHOD: ${{ secrets.IOS_EXPORT_METHOD }}
-      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          flutter-version: ${{ env.FLUTTER_VERSION }}
-          channel: stable
-          cache: true
-      - name: Compute version
-        run: bash scripts/ci/compute_version.sh
-      - name: Build iOS
-        run: |
-          flutter pub get
-          mkdir -p dist
-          if [ -n "$IOS_CERTIFICATE_BASE64" ] && [ -n "$IOS_PROVISIONING_PROFILE_BASE64" ] && [ -n "$APPLE_TEAM_ID" ]; then
-            CERT_BASE64="$IOS_CERTIFICATE_BASE64" CERT_PASSWORD="$IOS_CERTIFICATE_PASSWORD" \
-              bash scripts/ci/import_apple_certificate.sh
-            PROFILE_PATH="$RUNNER_TEMP/profile.mobileprovision"
-            echo "$IOS_PROVISIONING_PROFILE_BASE64" | base64 --decode > "$PROFILE_PATH"
-            security cms -D -i "$PROFILE_PATH" > "$RUNNER_TEMP/profile.plist"
-            PROFILE_UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$RUNNER_TEMP/profile.plist")
-            PROFILE_NAME=$(/usr/libexec/PlistBuddy -c 'Print :Name' "$RUNNER_TEMP/profile.plist")
-            mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
-            cp "$PROFILE_PATH" "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
-            METHOD="${IOS_EXPORT_METHOD:-ad-hoc}"
-            cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0">
-          <dict>
-            <key>method</key><string>$METHOD</string>
-            <key>teamID</key><string>$APPLE_TEAM_ID</string>
-            <key>signingStyle</key><string>manual</string>
-            <key>provisioningProfiles</key>
-            <dict>
-              <key>dev.mossglyph.nmbxd</key><string>$PROFILE_NAME</string>
-            </dict>
-          </dict>
-          </plist>
-          EOF
-            flutter build ipa --release --build-name="$VERSION_NAME" --build-number="$VERSION_CODE" --export-options-plist="$RUNNER_TEMP/ExportOptions.plist"
-            cp build/ios/ipa/*.ipa "dist/${APP_NAME}-${APP_VERSION}-ios.ipa"
-            echo "iOS signing: ON (method=$METHOD, profile=$PROFILE_NAME)"
-          else
-            flutter build ios --release --no-codesign --build-name="$VERSION_NAME" --build-number="$VERSION_CODE"
-            # No Apple Developer account: ship an unsigned IPA (Payload/*.app)
-            # that users can self-sign with their own Apple ID via
-            # AltStore / Sideloadly (free accounts re-sign every 7 days).
-            rm -rf build/ios/ipa-unsigned
-            mkdir -p build/ios/ipa-unsigned/Payload
-            cp -R build/ios/iphoneos/Runner.app build/ios/ipa-unsigned/Payload/
-            ditto -c -k --keepParent build/ios/ipa-unsigned/Payload \
-              "dist/${APP_NAME}-${APP_VERSION}-ios-unsigned.ipa"
-            echo "::warning::iOS signing secrets not set - artifact is an UNSIGNED IPA for self-signing (AltStore/Sideloadly). See docs/ci-and-signing.md"
-          fi
-          (cd dist && find . -type f ! -name SHA256SUMS.txt -exec shasum -a 256 {} + > SHA256SUMS.txt)
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ${{ env.APP_NAME }}-${{ env.APP_VERSION }}-ios
-          path: dist/
-          if-no-files-found: error
-          retention-days: 30
-
   release:
     name: Publish GitHub Release
     if: github.event_name == 'push' && github.ref_name == 'main'
-    needs: [android, windows, linux, web, macos, ios]
+    needs: [android, windows, linux, web]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -508,7 +379,7 @@ jobs:
           NOTES=$(cat <<EOF
           霞岛EX $VERSION_NAME (build $VERSION_CODE)，由 dev 合并到 main 后自动构建发布。
 
-          包含 Android (APK/AAB)、Windows（安装版 setup.exe 与便携版 portable.zip 两种）、Linux、Web、macOS、iOS 六个平台的产物，校验和见 SHA256SUMS.txt。各平台签名状态取决于仓库 secrets 是否配置，未配置时为兜底签名/未签名，详见 docs/ci-and-signing.md。iOS 为未签名 IPA，需用自己的 Apple ID 通过 AltStore / Sideloadly 自签安装（免费账号 7 天续签一次）。
+          第一批包含 Android (APK/AAB)、Windows（安装版 setup.exe 与便携版 portable.zip 两种）、Linux、Web 四个平台的产物，校验和见 SHA256SUMS.txt。macOS 与 iOS 为第二批，编译完成后补传到本 Release（校验和见 SHA256SUMS-apple.txt）。各平台签名状态取决于仓库 secrets 是否配置，未配置时为兜底签名/未签名，详见 docs/ci-and-signing.md。iOS 为未签名 IPA，需用自己的 Apple ID 通过 AltStore / Sideloadly 自签安装（免费账号 7 天续签一次）。
           EOF
           )
           if gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
