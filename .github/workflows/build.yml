@@ -377,19 +377,32 @@ jobs:
             git push origin "$RELEASE_TAG"
             echo "Tagged release $RELEASE_TAG at $GITHUB_SHA"
           fi
-          NOTES=$(cat <<EOF
-          霞岛EX $VERSION_NAME (build $VERSION_CODE)，由 dev 合并到 main 后自动构建发布。
-
-          第一批包含 Android (APK/AAB)、Windows（安装版 setup.exe 与便携版 portable.zip 两种）、Linux、Web 四个平台的产物，校验和见 SHA256SUMS.txt。macOS 与 iOS 为第二批，编译完成后补传到本 Release（校验和见 SHA256SUMS-apple.txt）。各平台签名状态取决于仓库 secrets 是否配置，未配置时为兜底签名/未签名，详见 docs/ci-and-signing.md。iOS 为未签名 IPA，需用自己的 Apple ID 通过 AltStore / Sideloadly 自签安装（免费账号 7 天续签一次）。
-          EOF
-          )
+          # Release notes carry the CHANGELOG.md section for this version
+          # (## v<version> up to the next ## heading), then download info.
+          CHANGELOG_SECTION=$(awk -v ver="v$VERSION_NAME" '
+            $0 == "## " ver { found=1 }
+            found && /^## / && $0 != "## " ver { exit }
+            found { print }
+          ' CHANGELOG.md)
+          if [ -z "$CHANGELOG_SECTION" ]; then
+            echo "::warning::No CHANGELOG.md section for v$VERSION_NAME; release notes will only have download info."
+          fi
+          {
+            echo "霞岛EX $VERSION_NAME (build $VERSION_CODE)，由 dev 合并到 main 后自动构建发布。"
+            echo
+            if [ -n "$CHANGELOG_SECTION" ]; then
+              echo "$CHANGELOG_SECTION"
+              echo
+            fi
+            echo "第一批包含 Android (APK/AAB)、Windows（安装版 setup.exe 与便携版 portable.zip 两种）、Linux、Web 四个平台的产物，校验和见 SHA256SUMS.txt。macOS 与 iOS 为第二批，编译完成后补传到本 Release（校验和见 SHA256SUMS-apple.txt）。各平台签名状态取决于仓库 secrets 是否配置，未配置时为兜底签名/未签名，详见 docs/ci-and-signing.md。iOS 为未签名 IPA，需用自己的 Apple ID 通过 AltStore / Sideloadly 自签安装（免费账号 7 天续签一次）。"
+          } > "$RUNNER_TEMP/release-notes.md"
           if gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
             echo "Release $RELEASE_TAG already exists (re-run), refreshing assets."
             gh release upload "$RELEASE_TAG" release-assets/* --clobber
           else
             gh release create "$RELEASE_TAG" release-assets/* \
               --title "霞岛EX $VERSION_NAME" \
-              --notes "$NOTES" \
+              --notes-file "$RUNNER_TEMP/release-notes.md" \
               --verify-tag
           fi
           echo "Published https://github.com/${GITHUB_REPOSITORY}/releases/tag/${RELEASE_TAG}"
