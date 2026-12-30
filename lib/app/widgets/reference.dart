@@ -409,7 +409,7 @@ bool tryOpenReferenceDialog({
   String? poUserHash,
 }) {
   if (_openReferenceDialogCount >= referenceDialogMaxDepth) {
-    showToast('引用对话框已达 $referenceDialogMaxDepth 层');
+    showToast('引用对话框已达上限');
     return false;
   }
   postListDialog(

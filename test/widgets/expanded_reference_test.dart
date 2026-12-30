@@ -396,7 +396,7 @@ void main() {
       expect(tryOpenReferenceDialog(postId: 60000006), isFalse);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.text('引用对话框已达 5 层'), findsOneWidget);
+      expect(find.text('引用对话框已达上限'), findsOneWidget);
       expect(openReferenceDialogCount, 5);
 
       await tester.pump(const Duration(seconds: 3));
