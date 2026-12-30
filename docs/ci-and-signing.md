@@ -5,17 +5,23 @@
 - 分支规则见项目根目录 `AGENTS.md`：`feat/`、`fix/` 等分支只能合并到 `dev`；
   `main` 加锁，**只能由 `dev` 合并进来**（PR 来源不是 `dev` 会被自动检查拦下，
   直接推送/强推/删除也被分支保护禁止，管理员也不例外）。
-- `dev` 一合并进 `main`，`.github/workflows/build.yml` 自动在 GitHub 的机器上
-  编译全部六个平台：Android、Windows、Linux、Web、macOS、iOS，
+- 发布分两批。`dev` 一合并进 `main`，`.github/workflows/build.yml` 先编译
+  第一批四个平台：Android、Windows、Linux、Web（mac runner 排队太慢，
+  不让它拖住发布）；Release 发布后 `build-apple.yml` 自动编译第二批
+  macOS+iOS（单个 job 只排一次队），产物补传到同一个 Release，
+  也可在 Actions 页手动指定 tag 补发 Apple 包。
   并把**小版本（第三位）+1**：首次发布出 `0.0.1+1`，下次 `0.0.2+2`，再下次 `0.0.3+3`。
-  main 锁着不能回写版本号，所以版本号用 tag 记账：六平台全部编译成功后
-  自动打 `v0.0.1+1` 这样的 tag 并发布同名 GitHub Release（六平台产物全部挂在
+  main 锁着不能回写版本号，所以版本号用 tag 记账：第一批编译成功后
+  自动打 `v0.0.1+1` 这样的 tag 并发布同名 GitHub Release（六平台产物最终都挂在
   Release 附件里，应用内更新检查读的就是最新 Release 标签），下次合并在此基础上再 +1。
   想手动跳版本（如 0.1.0）就在 `dev` 里改 `pubspec.yaml`，
   CI 发现 pubspec 版本比最新 tag 新时以 pubspec 为准，不再额外 +1。
-- `dev` → `main` 的发布 PR 会先自动编译六个平台做合并前验证
+- `dev` → `main` 的发布 PR 会先自动编译第一批四个平台做合并前验证
   （用即将发布的版本号，但不打 tag、不发 Release）；验证通过再合并，合并后正式编译、打 tag 并发布 Release。
   合并进 `dev` 的普通 PR 只跑分支规则检查，不编译。
+- macOS/iOS job 排队超时被 GitHub 取消（0 步执行）时，
+  `retry-queued.yml` 自动重跑失败 job，最多尝试 10 次；代码失败不重试。
+  该 workflow 只认 `main` 上的文件，下次 `dev` 合并进 `main` 后生效。
 - 流水线文件进 `main` 后，也可以在 Actions 页手动点 `Run workflow` 试跑；
   手动试跑用 pubspec 原版本号，不消耗发布版本、不打 tag、不发 Release。
 - 正式发布的产物在仓库 Releases 页下载（长期保留）；每次运行的 Artifacts 里也有，保留 30 天。
