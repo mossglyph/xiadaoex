@@ -92,6 +92,8 @@ abstract class ReferenceDatabase {
 }
 
 class ReferencesRestoreData extends RestoreData {
+  final RestoreFixture? _fixture;
+
   static const int _stepNum = 10000;
 
   static IsarCollection<ReferenceData> get _referenceData =>
@@ -101,12 +103,101 @@ class ReferencesRestoreData extends RestoreData {
   String get title => '其他数据';
 
   @override
-  String get subTitle => '恢复其他数据可能会比较慢，建议不恢复，除非刚卸载重装或者清除过应用数据，否则最好不要选这项';
+  String get subTitle => '恢复较慢，非重装/清数据不建议选';
+
+  @override
+  String get itemId => BackupItemId.references;
 
   @override
   CommonRestoreOperator? get commonOperator => const IsarRestoreOperator();
 
-  ReferencesRestoreData();
+  ReferencesRestoreData({RestoreFixture? fixture}) : _fixture = fixture;
+
+  @override
+  Future<RestorePreflight> preflight(BackupPackage pkg,
+      {RestorePreflightContext? context}) async {
+    final reason = pkg.incompatibilityReason(itemId) ??
+        pkg.incompatibilityReason(BackupItemId.history);
+    if (reason != null) {
+      return RestorePreflight(
+          itemId: itemId, title: title, incompatibleReason: reason);
+    }
+    return historyPreflightForItem(itemId, title,
+        await historySourceForItem(pkg, itemId, validateReferenceRecord));
+  }
+
+  @override
+  Future<RestoreOutcome> applyPackage(BackupPackage pkg,
+      {RestorePreflightContext? context}) async {
+    final source =
+        await historySourceForItem(pkg, itemId, validateReferenceRecord);
+    if (source.error != null) {
+      return RestoreOutcome(itemId: itemId, failureReason: source.error);
+    }
+    if (source.data != null) {
+      final data = source.data!;
+      if (_fixture != null) return _fixture.apply(data.records);
+      await IsarRestoreOperator.openIsar();
+      // 单事务合并：失败整批回滚，不留半截；已完整的跳过计数。
+      var imported = 0;
+      var skipped = data.skipped;
+      await isar.writeTxn(() async {
+        final references = [
+          for (final record in data.records)
+            referenceDataFromRecord(record),
+        ];
+        final map = await ReferenceDatabase._getReferenceMap(references);
+        final toAdd = <ReferenceData>[];
+        for (final reference in references) {
+          final stored = map[reference.id];
+          if (stored != null) {
+            if (!stored.isComplete) {
+              stored.update(reference);
+              toAdd.add(stored);
+              imported++;
+            } else {
+              skipped++;
+            }
+          } else {
+            toAdd.add(reference);
+            imported++;
+          }
+        }
+        await ReferenceDatabase._referenceData.putAll(toAdd);
+      });
+      progress = 1.0;
+      return RestoreOutcome(
+          itemId: itemId, importedCount: imported, skippedCount: skipped);
+    }
+    await applyIsarHistoryItem(pkg, restore);
+    return RestoreOutcome(
+        itemId: itemId, importedCount: source.isarCounts?[itemId] ?? 0);
+  }
+
+  @override
+  Future<Object?> snapshot() async {
+    if (_fixture != null) return _fixture.snapshot?.call();
+    await IsarRestoreOperator.openIsar();
+    // 引用量可能很大，快照只记现有串号；合并本身是单事务，
+    // 回滚删掉本次新增即可，已完整记录不会被覆盖。
+    return HashSet.of(
+        await ReferenceDatabase._referenceData.where().idProperty().findAll());
+  }
+
+  @override
+  Future<void> rollback(Object? snapshot) async {
+    if (_fixture != null) {
+      await _fixture.rollback?.call(snapshot);
+      return;
+    }
+    if (snapshot is Set<int>) {
+      await IsarRestoreOperator.openIsar();
+      final currentIds =
+          await ReferenceDatabase._referenceData.where().idProperty().findAll();
+      await isar.writeTxn(() => ReferenceDatabase._referenceData
+          .deleteAll(currentIds.where((id) => !snapshot.contains(id)).toList()));
+    }
+  }
 
   @override
   Future<bool> canRestore(String dir) =>

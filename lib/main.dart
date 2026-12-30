@@ -1,10 +1,11 @@
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:get/get.dart';
 
+import 'app/data/services/font_pack.dart';
 import 'app/data/services/persistent.dart';
 import 'app/data/services/services.dart';
 import 'app/data/services/settings.dart';
@@ -14,6 +15,7 @@ import 'app/utils/directory.dart';
 import 'app/utils/hive.dart';
 import 'app/utils/http_client.dart';
 import 'app/utils/isar.dart';
+import 'app/utils/localizations.dart';
 import 'app/utils/theme.dart';
 import 'app/widgets/desktop_interactions.dart';
 
@@ -34,6 +36,8 @@ void main() async {
   }
   await SettingsService.getSettings();
   await PersistentDataService.getData();
+  // 字体包已下载时启动即注册字体族，首帧就是内置字体。
+  await FontPackService.instance.init();
 
   runApp(const _XdnmbApp());
 }
@@ -58,7 +62,13 @@ class _XdnmbApp extends StatelessWidget {
   const _XdnmbApp();
 
   @override
-  Widget build(BuildContext context) => GetMaterialApp(
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+        valueListenable: FontPackService.instance.loadedListenable,
+        builder: (context, fontPackLoaded, child) => Obx(() {
+          // 读字体选择让根部随切换重建主题；字体包下载或删除
+          // 由外层状态监听触发同样的重建。
+          SettingsService.fontChoiceRx.value;
+          return GetMaterialApp(
         title: '霞岛EX',
         scrollBehavior: const AppScrollBehavior(),
         initialBinding: servicesBindings(),
@@ -68,15 +78,28 @@ class _XdnmbApp extends StatelessWidget {
         onGenerateRoute: onGenerateRoute,
         theme: AppTheme.theme,
         darkTheme: AppTheme.darkTheme,
-        builder: (context, child) => DesktopGlobalInputWrapper(
-          child: EasyLoading.init()(context, child),
-        ),
-        // Flutter 官方的翻译
-        localizationsDelegates: const [
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
+        // 白天 / 黑夜 / 跟随系统三态原样传给原生 themeMode，
+        // 跟随系统由框架监听系统深浅色并切换 theme 与 darkTheme。
+        themeMode: SettingsService.themeModeRx.value.themeMode,
+        builder: (context, child) => Obx(() {
+          // 状态栏颜色随外观模式走，避免手动黑夜时仍停留在白天粉红
+          // （builder 的 context 在主题之上，Theme.of 拿到的是默认浅色）
+          final isDark = SettingsService.to.isDarkModeRx.value;
+          return AnnotatedRegion<SystemUiOverlayStyle>(
+            value: SystemUiOverlayStyle(
+              statusBarColor: isDark
+                  ? AppTheme.primaryColorDark
+                  : AppTheme.primaryColorLight,
+              statusBarIconBrightness: Brightness.light,
+              systemStatusBarContrastEnforced: false,
+            ),
+            child: DesktopGlobalInputWrapper(
+              child: EasyLoading.init()(context, child),
+            ),
+          );
+        }),
+        // Flutter 官方的翻译（含 material_ui 版，涂鸦编辑器要用）
+        localizationsDelegates: appLocalizationsDelegates,
         // 支持的 locale
         supportedLocales: const [
           Locale.fromSubtags(languageCode: 'zh'),
@@ -92,5 +115,7 @@ class _XdnmbApp extends StatelessWidget {
           Locale('en', 'US'),
         ],
         debugShowCheckedModeBanner: false,
+          );
+        }),
       );
 }

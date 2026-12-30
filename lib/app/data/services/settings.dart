@@ -11,6 +11,7 @@ import 'package:uuid/uuid.dart';
 import 'package:xdnmb_api/xdnmb_api.dart';
 
 import '../../utils/backup.dart';
+import '../../utils/debug_log.dart';
 import '../../utils/extensions.dart';
 import '../../utils/responsive.dart';
 import '../../utils/theme.dart';
@@ -31,8 +32,31 @@ final ForumData defaultForum = ForumData(
     maxPage: 20,
     isTimeline: true);
 
+/// 外观模式：白天 / 黑夜 / 跟随系统
+///
+/// 直接映射到 Flutter 原生的 [ThemeMode] 并传给 MaterialApp 的
+/// themeMode，跟随系统由框架自己监听系统深浅色并切换 theme 与
+/// darkTheme，不自己写监听和手动切换的胶水代码。
+enum AppThemeModeSetting {
+  light,
+  dark,
+  system;
+
+  ThemeMode get themeMode => switch (this) {
+        AppThemeModeSetting.light => ThemeMode.light,
+        AppThemeModeSetting.dark => ThemeMode.dark,
+        AppThemeModeSetting.system => ThemeMode.system,
+      };
+
+  static AppThemeModeSetting parse(String? value) => switch (value) {
+        'light' => AppThemeModeSetting.light,
+        'dark' => AppThemeModeSetting.dark,
+        _ => AppThemeModeSetting.system,
+      };
+}
+
 /// 设置服务
-class SettingsService extends GetxService {
+class SettingsService extends GetxService with WidgetsBindingObserver {
   static const int defaultConnectionTimeout = 15;
 
   static const double minDrawerEdgeDragWidthRatio = 0.1;
@@ -93,16 +117,33 @@ class SettingsService extends GetxService {
 
   static bool isFixMissingFont = true;
 
+  /// 首次启动尚未选择字体（系统默认 / 内置），需要弹窗让用户选。
+  static bool needsFontChoice = false;
+
   /// 当前设备是否为大屏设备（安卓/iOS 平板、折叠屏展开态、桌面端、宽屏 H5）
   static bool isLargeScreenDevice = false;
 
   static bool shouldShowGuide = false;
 
+  /// 启动时从存储里读出的外观模式，首帧就传给 MaterialApp。
+  static AppThemeModeSetting initialThemeMode = AppThemeModeSetting.system;
+
   static bool isShowGuide = false;
 
   late final Box _settingsBox;
 
+  /// 当前实际生效的是否黑夜，只给 Android 状态栏这类原生机制
+  /// 覆盖不到的平台部件用，主题本身走原生 ThemeMode。
   final RxBool isDarkModeRx = false.obs;
+
+  /// 外观模式的响应式状态。做成静态的是因为 MaterialApp 首帧
+  /// 就要读它传 themeMode，那时服务还没通过 Bindings 注册。
+  static final Rx<AppThemeModeSetting> themeModeRx =
+      SettingsService.initialThemeMode.obs;
+
+  /// 字体选择的响应式状态，应用根部监听它重建主题，
+  /// 切换字体后所有界面立即换字体，不靠强制全应用刷新。
+  static final RxBool fontChoiceRx = isFixMissingFont.obs;
 
   late final RxInt _endDrawerContent;
 
@@ -127,12 +168,6 @@ class SettingsService extends GetxService {
   late final RxBool _enableDesktopHover;
 
   final RxBool isReady = false.obs;
-
-  bool get isDarkMode =>
-      _settingsBox.get(Settings.isDarkMode, defaultValue: Get.isDarkMode);
-
-  set isDarkMode(bool isDarkMode) =>
-      _settingsBox.put(Settings.isDarkMode, isDarkMode);
 
   bool get showNotice =>
       _settingsBox.get(Settings.showNotice, defaultValue: true);
@@ -277,16 +312,46 @@ class SettingsService extends GetxService {
   set cacheImageCount(int count) =>
       _settingsBox.put(Settings.cacheImageCount, count);
 
-  bool get followPlatformBrightness => (GetPlatform.isMobile ||
-          GetPlatform.isMacOS)
-      ? _settingsBox.get(Settings.followPlatformBrightness, defaultValue: false)
-      : false;
+  /// 当前外观模式，三态原样存下来并传给 MaterialApp 的 themeMode，
+  /// 全平台一致，不再有旧的布尔黑夜开关和跟随系统开关两套。
+  AppThemeModeSetting get themeModeSetting => themeModeRx.value;
 
-  set followPlatformBrightness(bool followPlatformBrightness) {
-    if (GetPlatform.isMobile || GetPlatform.isMacOS) {
-      _settingsBox.put(
-          Settings.followPlatformBrightness, followPlatformBrightness);
-    }
+  set themeModeSetting(AppThemeModeSetting mode) {
+    _settingsBox.put(Settings.themeMode, mode.name);
+    themeModeRx.value = mode;
+    _syncEffectiveDarkMode();
+  }
+
+  /// 当前实际生效的是否黑夜。主题切换本身走原生 ThemeMode，
+  /// 这个值只给 Android 状态栏颜色这类原生机制覆盖不到的
+  /// 平台部件用。
+  bool get effectiveIsDarkMode => switch (themeModeRx.value) {
+        AppThemeModeSetting.light => false,
+        AppThemeModeSetting.dark => true,
+        AppThemeModeSetting.system =>
+          WidgetsBinding.instance.platformDispatcher.platformBrightness ==
+              Brightness.dark,
+      };
+
+  void _syncEffectiveDarkMode() {
+    isDarkModeRx.value = effectiveIsDarkMode;
+    _setSystemUIOverlayStyle();
+  }
+
+  /// 系统深浅色变化时框架会自己切换主题，这里只同步 Android
+  /// 状态栏颜色这个平台部件，不参与主题切换本身。
+  @override
+  void didChangePlatformBrightness() {
+    _syncEffectiveDarkMode();
+  }
+
+  /// 白天 -> 黑夜 -> 跟随系统 -> 白天 循环切换
+  void cycleThemeMode() {
+    themeModeSetting = switch (themeModeSetting) {
+      AppThemeModeSetting.light => AppThemeModeSetting.dark,
+      AppThemeModeSetting.dark => AppThemeModeSetting.system,
+      AppThemeModeSetting.system => AppThemeModeSetting.light,
+    };
   }
 
   bool get addBlueIslandEmoticons =>
@@ -337,8 +402,20 @@ class SettingsService extends GetxService {
   bool get fixMissingFont =>
       _settingsBox.get(Settings.fixMissingFont, defaultValue: true);
 
-  set fixMissingFont(bool fixMissingFont) =>
-      _settingsBox.put(Settings.fixMissingFont, fixMissingFont);
+  set fixMissingFont(bool fixMissingFont) {
+    _settingsBox.put(Settings.fixMissingFont, fixMissingFont);
+    isFixMissingFont = fixMissingFont;
+    fontChoiceRx.value = fixMissingFont;
+  }
+
+  /// 保存首次启动的字体选择：true 为内置字体，false 为系统默认字体。
+  Future<void> saveFontChoice(bool useBuiltinFont) async {
+    await _settingsBox.put(Settings.fixMissingFont, useBuiltinFont);
+    await _settingsBox.put(Settings.fontChoiceMade, true);
+    isFixMissingFont = useBuiltinFont;
+    fontChoiceRx.value = useBuiltinFont;
+    needsFontChoice = false;
+  }
 
   bool get rawShowGuide =>
       _settingsBox.get(Settings.showGuide, defaultValue: true);
@@ -347,6 +424,41 @@ class SettingsService extends GetxService {
 
   set showGuide(bool showGuide) =>
       _settingsBox.put(Settings.showGuide, showGuide);
+
+  /// 打开调试日志前是否必须先选日志文件夹。没选文件夹时不写
+  /// 应用内部目录，设置页先弹选文件夹，选好确认能写才打开开关；
+  /// 网页版没有本地文件系统，不受这个限制。
+  static bool debugLogNeedsFolder({
+    required bool turningOn,
+    required bool isWeb,
+    required String? folderPath,
+  }) =>
+      turningOn && !isWeb && folderPath == null;
+
+  /// 调试日志开关，默认关闭，打开后日志写入选好的日志文件夹。
+  bool get debugLogEnabled =>
+      _settingsBox.get(Settings.debugLogEnabled, defaultValue: false);
+
+  set debugLogEnabled(bool value) {
+    if (debugLogNeedsFolder(
+        turningOn: value, isWeb: kIsWeb, folderPath: debugLogFolderPath)) {
+      return;
+    }
+    _settingsBox.put(Settings.debugLogEnabled, value);
+    DebugLog.enabled = value;
+    if (value) {
+      DebugLog.log('调试日志已打开');
+    }
+  }
+
+  /// 用户提前选好的日志文件夹，没选时调试日志不能打开。
+  String? get debugLogFolderPath =>
+      _settingsBox.get(Settings.debugLogFolderPath, defaultValue: null);
+
+  set debugLogFolderPath(String? directory) {
+    _settingsBox.put(Settings.debugLogFolderPath, directory);
+    DebugLog.folderPath = directory;
+  }
 
   bool get showDrawerAndEndDrawerGuide => _settingsBox
       .get(Settings.showDrawerAndEndDrawerGuide, defaultValue: true);
@@ -464,7 +576,7 @@ class SettingsService extends GetxService {
       Color(_settingsBox.get(Settings.poCookieColor, defaultValue: 0xff0097a7));
 
   set poCookieColor(Color color) =>
-      _settingsBox.put(Settings.poCookieColor, color.value);
+      _settingsBox.put(Settings.poCookieColor, color.toARGB32());
 
   bool get showUserCookieNote =>
       _settingsBox.get(Settings.showUserCookieNote, defaultValue: false);
@@ -715,6 +827,27 @@ class SettingsService extends GetxService {
 
   bool get enableDesktopHoverRx => _enableDesktopHover.value;
 
+  static const int minReferenceExpandDepth = 1;
+
+  static const int maxReferenceExpandDepth = 5;
+
+  static const int defaultReferenceExpandDepth = 5;
+
+  /// 引用默认展开层数，也是点未展开引用行每次再展开的层数，取值 1–5。
+  int get referenceExpandDepth {
+    final value = _settingsBox.get(Settings.referenceExpandDepth,
+        defaultValue: defaultReferenceExpandDepth);
+    return value is num
+        ? value
+            .toInt()
+            .clamp(minReferenceExpandDepth, maxReferenceExpandDepth)
+        : defaultReferenceExpandDepth;
+  }
+
+  set referenceExpandDepth(int depth) => _settingsBox.put(
+      Settings.referenceExpandDepth,
+      depth.clamp(minReferenceExpandDepth, maxReferenceExpandDepth));
+
   /// 安全读取桌面端悬停交互开关（支持未注册服务的测试环境默认开启）
   static bool get isDesktopHoverEnabledSafe {
     if (!Get.isRegistered<SettingsService>()) return true;
@@ -786,7 +919,7 @@ class SettingsService extends GetxService {
     return normalMaxLines;
   }
 
-  late final ValueListenable<Box> isDarkModeListenable;
+  late final ValueListenable<Box> themeModeListenable;
 
   late final ValueListenable<Box> isRestoreTabsListenable;
 
@@ -820,8 +953,6 @@ class SettingsService extends GetxService {
 
   late final ValueListenable<Box> cacheImageCountListenable;
 
-  late final ValueListenable<Box> followPlatformBrightnessListenable;
-
   late final ValueListenable<Box> addBlueIslandEmoticonsListenable;
 
   late final ValueListenable<Box> restoreForumPageListenable;
@@ -839,6 +970,8 @@ class SettingsService extends GetxService {
   late final ValueListenable<Box> fixMissingFontListenable;
 
   late final ValueListenable<Box> showGuideListenable;
+
+  late final ValueListenable<Box> debugLogListenable;
 
   late final ValueListenable<Box> endDrawerSettingListenable;
 
@@ -866,7 +999,7 @@ class SettingsService extends GetxService {
 
   late final ValueListenable<Box> wideLayoutListenable;
 
-  late final StreamSubscription<BoxEvent> _darkModeSubscription;
+  late final ValueListenable<Box> referenceExpandDepthListenable;
 
   late final StreamSubscription<BoxEvent>
       _transparentSystemNavigationBarSubscription;
@@ -930,8 +1063,32 @@ class SettingsService extends GetxService {
             1));
     isRestoreForumPage =
         box.get(Settings.restoreForumPage, defaultValue: false);
+    // 外观模式三态：新存储直接读，旧的布尔黑夜开关和跟随系统
+    // 开关只在这里迁移一次，迁移后删掉旧键，不再两套并存。
+    if (box.containsKey(Settings.themeMode)) {
+      initialThemeMode =
+          AppThemeModeSetting.parse(box.get(Settings.themeMode) as String?);
+    } else if (box.get('followPlatformBrightness', defaultValue: false)
+        as bool) {
+      initialThemeMode = AppThemeModeSetting.system;
+    } else if (box.containsKey('isDarkMode')) {
+      initialThemeMode = (box.get('isDarkMode') as bool)
+          ? AppThemeModeSetting.dark
+          : AppThemeModeSetting.light;
+    } else {
+      initialThemeMode = AppThemeModeSetting.system;
+    }
+    await box.put(Settings.themeMode, initialThemeMode.name);
+    await box.delete('isDarkMode');
+    await box.delete('followPlatformBrightness');
     // 默认启用内置思源黑体（完整 CJK 支持）
     isFixMissingFont = box.get(Settings.fixMissingFont, defaultValue: true);
+    fontChoiceRx.value = isFixMissingFont;
+    // 首次启动（引导还没看完）且从未选过字体时，弹窗让用户选字体；
+    // 老用户已看完引导则不弹，保持原有字体设置。
+    needsFontChoice = !box.containsKey(Settings.fontChoiceMade) &&
+        !box.containsKey(Settings.fixMissingFont) &&
+        (box.get(Settings.showGuide, defaultValue: true) as bool);
 
     XdnmbProxy.isWeb = kIsWeb;
     XdnmbProxy.proxyUrl =
@@ -952,12 +1109,17 @@ class SettingsService extends GetxService {
     }
   }
 
-  void _setDarkModeWithPlatformBrightness() => isDarkMode =
-      WidgetsBinding.instance.platformDispatcher.platformBrightness ==
-          Brightness.dark;
+  static const MethodChannel _systemUiChannel = MethodChannel('system_ui');
 
-  void _setSystemUIOverlayStyle() =>
-      SystemChrome.setSystemUIOverlayStyle((isDarkModeRx.value
+  void _setSystemUIOverlayStyle() {
+    // 原生状态栏色同步（手动黑夜时系统主题仍是白天，XML 里的粉红会露出来）
+    _systemUiChannel.invokeMethod<void>('setStatusBarColor', {
+      'color': (isDarkModeRx.value
+              ? AppTheme.primaryColorDark
+              : AppTheme.primaryColorLight)
+          .toARGB32(),
+    }).catchError((_) {});
+    SystemChrome.setSystemUIOverlayStyle((isDarkModeRx.value
               ? (transparentSystemNavigationBar
                   ? const SystemUiOverlayStyle(
                       systemNavigationBarColor: Colors.transparent,
@@ -973,9 +1135,13 @@ class SettingsService extends GetxService {
                       systemNavigationBarContrastEnforced: false)
                   : SystemUiOverlayStyle.dark))
           .copyWith(
-              statusBarColor: Colors.transparent,
+              // 状态栏纯色，与 AppBar 同色，不再透明露黑底
+              statusBarColor: isDarkModeRx.value
+                  ? AppTheme.primaryColorDark
+                  : AppTheme.primaryColorLight,
               statusBarIconBrightness: Brightness.light,
               systemStatusBarContrastEnforced: false));
+  }
 
   void updateSaveImagePath() {
     if (!kIsWeb &&
@@ -986,14 +1152,7 @@ class SettingsService extends GetxService {
   }
 
   Future<void> checkDarkMode() async {
-    // 等待生效
-    while (isDarkMode != Get.isDarkMode) {
-      debugPrint('正在切换白天/黑夜模式');
-      await Future.delayed(const Duration(milliseconds: 500));
-    }
-
-    isDarkModeRx.value = Get.isDarkMode;
-    _setSystemUIOverlayStyle();
+    _syncEffectiveDarkMode();
   }
 
   TextStyle postHeaderTextStyle([TextStyle? textStyle]) => TextStyle(
@@ -1022,27 +1181,15 @@ class SettingsService extends GetxService {
 
     await _updateTransparentSystemNavigationBar();
 
-    if (followPlatformBrightness) {
-      _setDarkModeWithPlatformBrightness();
-      WidgetsBinding.instance.platformDispatcher.onPlatformBrightnessChanged =
-          () {
-        WidgetsBinding.instance.handlePlatformBrightnessChanged();
-        _setDarkModeWithPlatformBrightness();
-      };
-    }
-    Get.changeThemeMode(isDarkMode ? ThemeMode.dark : ThemeMode.light);
-    _darkModeSubscription =
-        _settingsBox.watch(key: Settings.isDarkMode).listen((event) async {
-      Get.changeThemeMode(
-          event.value as bool ? ThemeMode.dark : ThemeMode.light);
-      await checkDarkMode();
-    });
+    themeModeRx.value = initialThemeMode;
+    WidgetsBinding.instance.addObserver(this);
+    _syncEffectiveDarkMode();
 
     if (!_settingsBox.containsKey(Settings.feedId)) {
       feedId = const Uuid().v4();
     }
 
-    isDarkModeListenable = _settingsBox.listenable(keys: [Settings.isDarkMode]);
+    themeModeListenable = _settingsBox.listenable(keys: [Settings.themeMode]);
     isRestoreTabsListenable =
         _settingsBox.listenable(keys: [Settings.isRestoreTabs]);
     initialForumListenable = _settingsBox
@@ -1076,8 +1223,6 @@ class SettingsService extends GetxService {
         _settingsBox.listenable(keys: [Settings.showLargeImageInPost]);
     cacheImageCountListenable =
         _settingsBox.listenable(keys: [Settings.cacheImageCount]);
-    followPlatformBrightnessListenable =
-        _settingsBox.listenable(keys: [Settings.followPlatformBrightness]);
     addBlueIslandEmoticonsListenable =
         _settingsBox.listenable(keys: [Settings.addBlueIslandEmoticons]);
     restoreForumPageListenable =
@@ -1095,6 +1240,8 @@ class SettingsService extends GetxService {
     fixMissingFontListenable =
         _settingsBox.listenable(keys: [Settings.fixMissingFont]);
     showGuideListenable = _settingsBox.listenable(keys: [Settings.showGuide]);
+    debugLogListenable = _settingsBox.listenable(
+        keys: [Settings.debugLogEnabled, Settings.debugLogFolderPath]);
     endDrawerSettingListenable =
         _settingsBox.listenable(keys: [Settings.endDrawerContent]);
     autoHideAppBarListenable =
@@ -1130,6 +1277,8 @@ class SettingsService extends GetxService {
       Settings.waterfallMaxLines,
       Settings.enableDesktopHover,
     ]);
+    referenceExpandDepthListenable =
+        _settingsBox.listenable(keys: [Settings.referenceExpandDepth]);
 
     _endDrawerContent = endDrawerSetting.obs;
     _autoHideAppBar = autoHideAppBar.obs;
@@ -1142,6 +1291,16 @@ class SettingsService extends GetxService {
     _waterfallMaxCardWidth = waterfallMaxCardWidth.obs;
     _waterfallMaxLines = waterfallMaxLines.obs;
     _enableDesktopHover = enableDesktopHover.obs;
+    DebugLog.folderPath = debugLogFolderPath;
+    // 旧版本没选文件夹也能开日志，升级后把这种开关关掉，
+    // 下次打开时先选文件夹，不再往应用内部目录写。
+    if (debugLogNeedsFolder(
+        turningOn: debugLogEnabled,
+        isWeb: kIsWeb,
+        folderPath: debugLogFolderPath)) {
+      _settingsBox.put(Settings.debugLogEnabled, false);
+    }
+    DebugLog.enabled = debugLogEnabled;
     shouldShowGuide = kIsWeb ? false : showGuide;
     isShowGuide = shouldShowGuide;
 
@@ -1159,7 +1318,7 @@ class SettingsService extends GetxService {
 
   @override
   void onClose() async {
-    await _darkModeSubscription.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     await _transparentSystemNavigationBarSubscription.cancel();
     await _settingsBox.close();
     isReady.value = false;
@@ -1168,17 +1327,149 @@ class SettingsService extends GetxService {
   }
 }
 
+
+/// ForumData 转成 JSON 记录，字段与键表校验对齐。
+Map<String, dynamic> forumDataToRecord(ForumData forum) => {
+      'id': forum.id,
+      'name': forum.name,
+      'displayName': forum.displayName,
+      'message': forum.message,
+      'maxPage': forum.maxPage,
+      'isTimeline': forum.isTimeline,
+      'forumGroupId': forum.forumGroupId,
+      'isDeprecated': forum.isDeprecated,
+      'userDefinedName': forum.userDefinedName,
+      'isHidden': forum.isHidden,
+      'sort': forum.sort,
+    };
+
+ForumData forumDataFromRecord(Map<String, dynamic> record) => ForumData(
+      id: record['id'] as int,
+      name: record['name'] as String,
+      displayName: record['displayName'] as String? ?? '',
+      message: record['message'] as String? ?? '',
+      maxPage: record['maxPage'] as int,
+      isTimeline: record['isTimeline'] as bool? ?? false,
+      forumGroupId: record['forumGroupId'] as int?,
+      isDeprecated: record['isDeprecated'] as bool? ?? false,
+      userDefinedName: record['userDefinedName'] as String?,
+      isHidden: record['isHidden'] as bool? ?? false,
+      sort: record['sort'] as int? ?? 0,
+    );
+
+/// 导出过滤：只留键表内的键（含 feedId、initialForum），
+/// 本机路径类键和旧键不在键表里，自然不会导出。
+/// initialForum 统一转成 Map。
+Map<String, dynamic> filteredSettingsValues(Map<dynamic, dynamic> raw) {
+  final result = <String, dynamic>{};
+  for (final spec in settingSpecs) {
+    if (!raw.containsKey(spec.key)) continue;
+    final value = raw[spec.key];
+    if (spec.key == Settings.initialForum) {
+      if (value is ForumData) {
+        result[spec.key] = forumDataToRecord(value);
+      } else if (value is Map) {
+        result[spec.key] = value.cast<String, dynamic>();
+      }
+    } else {
+      result[spec.key] = value;
+    }
+  }
+  return result;
+}
+
+/// 从包里取设置原始键值：优先 JSON，损坏或没有时回退旧 Hive 条目。
+Future<({Map<String, dynamic>? values, String? error, String? note})>
+    _settingsSource(BackupPackage pkg) async {
+  final section = backupJsonSection(pkg, itemId: BackupItemId.settings);
+  String? note;
+  if (section.present && !section.corrupt && section.section is Map) {
+    return (
+      values: (section.section as Map).cast<String, dynamic>(),
+      error: null,
+      note: null
+    );
+  }
+  if (section.corrupt) {
+    note = 'JSON 数据损坏，已改用原生格式数据。';
+  }
+  final hasHive =
+      pkg.entryBytes(BackupItemId.settings, BackupEncoding.hive) != null;
+  if (!hasHive) {
+    return (
+      values: null,
+      error: section.corrupt ? corruptBackupItemReason : missingBackupItemReason,
+      note: null
+    );
+  }
+  if (kIsWeb) {
+    return (values: null, error: nativeOnlyBackupItemReason, note: null);
+  }
+  final dir = pkg.extractedDir;
+  if (dir == null) {
+    return (values: null, error: '备份包还没有解压，无法读取原生格式数据。', note: null);
+  }
+  try {
+    final values = await _readSettingsHiveValues(dir);
+    return (values: values, error: null, note: note);
+  } catch (_) {
+    return (values: null, error: corruptBackupItemReason, note: null);
+  }
+}
+
+Future<Map<String, dynamic>> _readSettingsHiveValues(String dir) async {
+  final box = await Hive.openBox(hiveBackupName(HiveBoxName.settings),
+      path: dir);
+  try {
+    return filteredSettingsValues(box.toMap());
+  } finally {
+    await box.close();
+    await deleteHiveBackupLockFileInDir(dir, HiveBoxName.settings);
+  }
+}
+
 class SettingsBackupData extends BackupData {
+  final Map<String, dynamic> Function()? _values;
+
   @override
   String get title => '设置';
 
-  SettingsBackupData();
+  @override
+  String get itemId => BackupItemId.settings;
+
+  @override
+  List<String> get encodings => backupEncodings();
+
+  SettingsBackupData({Map<String, dynamic> Function()? values})
+      : _values = values;
+
+  @override
+  Future<Map<String, dynamic>> jsonData() async => filteredSettingsValues(
+      _values?.call() ?? SettingsService.to._settingsBox.toMap());
 
   @override
   Future<void> backup(String dir) async {
-    await SettingsService.to._settingsBox.close();
-
-    await copyHiveFileToBackupDir(dir, HiveBoxName.settings);
+    final values = await jsonData();
+    await writeBackupJsonFile(dir, itemId, values);
+    if (!kIsWeb) {
+      // 原生 Hive 条目只写过滤后的盒，不再整盒复制，
+      // 本机路径类键不会进备份包。
+      final box = await Hive.openBox(hiveBackupName(HiveBoxName.settings),
+          path: dir);
+      try {
+        await box.clear();
+        await box.putAll({
+          for (final e in values.entries)
+            e.key: e.key == Settings.initialForum && e.value is Map
+                ? forumDataFromRecord(
+                    (e.value as Map).cast<String, dynamic>())
+                : e.value,
+        });
+      } finally {
+        await box.close();
+        await deleteHiveBackupLockFileInDir(dir, HiveBoxName.settings);
+      }
+    }
     progress = 1.0;
   }
 }
@@ -1198,6 +1489,8 @@ class SettingsRestoreOperator implements CommonRestoreOperator {
 }
 
 class FeedIdRestoreData extends RestoreData {
+  final RestoreFixture? _fixture;
+
   // autocorrect: false
   @override
   String get title => '订阅ID';
@@ -1207,9 +1500,106 @@ class FeedIdRestoreData extends RestoreData {
   // autocorrect: true
 
   @override
+  String get itemId => BackupItemId.feedId;
+
+  @override
   CommonRestoreOperator? get commonOperator => const SettingsRestoreOperator();
 
-  FeedIdRestoreData();
+  FeedIdRestoreData({RestoreFixture? fixture}) : _fixture = fixture;
+
+  Future<({String? feedId, String? error, String? note})> _source(
+      BackupPackage pkg) async {
+    final section = backupJsonSection(pkg,
+        itemId: BackupItemId.feedId,
+        parentItemId: BackupItemId.settings,
+        sectionKey: Settings.feedId);
+    if (section.present && !section.corrupt) {
+      final raw = section.section;
+      final value = raw is Map ? raw[Settings.feedId] : raw;
+      final validated = validateSettings({Settings.feedId: value});
+      if (validated.accepted.containsKey(Settings.feedId)) {
+        return (
+          feedId: validated.accepted[Settings.feedId] as String,
+          error: null,
+          note: null
+        );
+      }
+      return (feedId: null, error: corruptBackupItemReason, note: null);
+    }
+    final settings = await _settingsSource(pkg);
+    if (settings.values == null) {
+      return (feedId: null, error: settings.error, note: null);
+    }
+    final validated = validateSettings(settings.values!);
+    final feedId = validated.accepted[Settings.feedId] as String?;
+    if (feedId == null) {
+      return (feedId: null, error: missingBackupItemReason, note: null);
+    }
+    return (feedId: feedId, error: null, note: settings.note);
+  }
+
+  @override
+  Future<RestorePreflight> preflight(BackupPackage pkg,
+      {RestorePreflightContext? context}) async {
+    final reason = pkg.incompatibilityReason(itemId) ??
+        pkg.incompatibilityReason(BackupItemId.settings);
+    if (reason != null) {
+      return RestorePreflight(
+          itemId: itemId, title: title, incompatibleReason: reason);
+    }
+    final source = await _source(pkg);
+    return RestorePreflight(
+      itemId: itemId,
+      title: title,
+      importableCount: source.feedId != null ? 1 : 0,
+      skippedCount: source.feedId != null ? 0 : 1,
+      incompatibleReason: source.error,
+      note: source.note,
+    );
+  }
+
+  @override
+  Future<RestoreOutcome> applyPackage(BackupPackage pkg,
+      {RestorePreflightContext? context}) async {
+    final source = await _source(pkg);
+    if (source.feedId == null) {
+      return RestoreOutcome(
+          itemId: itemId, skippedCount: 1, failureReason: source.error);
+    }
+    if (_fixture != null) {
+      return _fixture.apply(source.feedId);
+    }
+    await SettingsService.to._settingsBox
+        .put(Settings.feedId, source.feedId);
+    progress = 1.0;
+    return RestoreOutcome(itemId: itemId, importedCount: 1);
+  }
+
+  @override
+  Future<Object?> snapshot() async {
+    if (_fixture != null) return _fixture.snapshot?.call();
+    final box = SettingsService.to._settingsBox;
+    return (
+      present: box.containsKey(Settings.feedId),
+      value: box.get(Settings.feedId)
+    );
+  }
+
+  @override
+  Future<void> rollback(Object? snapshot) async {
+    if (_fixture != null) {
+      await _fixture.rollback?.call(snapshot);
+      return;
+    }
+    if (snapshot is ({bool present, Object? value})) {
+      final box = SettingsService.to._settingsBox;
+      if (snapshot.present) {
+        await box.put(Settings.feedId, snapshot.value);
+      } else {
+        await box.delete(Settings.feedId);
+      }
+    }
+  }
 
   @override
   Future<bool> canRestore(String dir) =>
@@ -1217,73 +1607,18 @@ class FeedIdRestoreData extends RestoreData {
 
   @override
   Future<void> restore(String dir) async {
-    final box = await Hive.openBox(hiveBackupName(HiveBoxName.settings));
-    if (box.containsKey(Settings.feedId)) {
-      await SettingsService.to._settingsBox
-          .put(Settings.feedId, box.get(Settings.feedId));
+    final values = await _readSettingsHiveValues(dir);
+    final validated = validateSettings(values);
+    final feedId = validated.accepted[Settings.feedId];
+    if (feedId != null) {
+      await SettingsService.to._settingsBox.put(Settings.feedId, feedId);
     }
-    await box.close();
-
     progress = 1.0;
   }
 }
 
 class SettingsRestoreData extends RestoreData {
-  static final List<String> _settings = [
-    Settings.isRestoreTabs,
-    Settings.showImage,
-    Settings.showLargeImageInPost,
-    Settings.isWatermark,
-    Settings.isJumpToLastBrowsePage,
-    Settings.isJumpToLastBrowsePosition,
-    Settings.isAfterPostRefresh,
-    Settings.dismissibleTab,
-    Settings.selectCookieBeforePost,
-    Settings.forbidDuplicatedPosts,
-    Settings.useHtmlFeed,
-    Settings.useBackupApi,
-    Settings.connectionTimeout,
-    Settings.cacheImageCount,
-    if (GetPlatform.isMobile || GetPlatform.isMacOS)
-      Settings.followPlatformBrightness,
-    Settings.addBlueIslandEmoticons,
-    Settings.restoreForumPage,
-    Settings.addDeleteFeedInThread,
-    Settings.longPressButtonToOpenNewTab,
-    Settings.maxPagesEachTab,
-    Settings.imageDisposeDistance,
-    Settings.fixedImageDisposeRatio,
-    Settings.endDrawerContent,
-    Settings.autoHideAppBar,
-    Settings.hideFloatingButton,
-    Settings.autoHideFloatingButton,
-    Settings.drawerEdgeDragWidthRatio,
-    if (SettingsService.isAllowTransparentSystemNavigationBar)
-      Settings.transparentSystemNavigationBar,
-    Settings.showPoCookieTag,
-    Settings.poCookieColor,
-    Settings.showUserCookieNote,
-    Settings.showUserCookieColor,
-    Settings.showRelativeTime,
-    Settings.showLatestPostTimeInFeed,
-    Settings.postHeaderFontSize,
-    Settings.postHeaderFontWeight,
-    Settings.postHeaderLineHeight,
-    Settings.postHeaderLetterSpacing,
-    Settings.postContentFontSize,
-    Settings.postContentFontWeight,
-    Settings.postContentLineHeight,
-    Settings.postContentLetterSpacing,
-    Settings.webProxyUrl,
-    Settings.proxyImages,
-    Settings.wideLayoutMode,
-    Settings.splitPaneRatio,
-    Settings.wideSidebarExpanded,
-    Settings.showWideTabBar,
-    Settings.waterfallMaxCardWidth,
-    Settings.waterfallMaxLines,
-    Settings.enableDesktopHover,
-  ];
+  final RestoreFixture? _fixture;
 
   @override
   String get title => '设置';
@@ -1292,9 +1627,122 @@ class SettingsRestoreData extends RestoreData {
   String get subTitle => '会覆盖大部分设置';
 
   @override
+  String get itemId => BackupItemId.settings;
+
+  @override
   CommonRestoreOperator? get commonOperator => const SettingsRestoreOperator();
 
-  SettingsRestoreData();
+  SettingsRestoreData({RestoreFixture? fixture}) : _fixture = fixture;
+
+  static bool get _allowTransparentSystemNavigationBar {
+    try {
+      return SettingsService.isAllowTransparentSystemNavigationBar;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// 校验并去掉订阅 ID（单独一项）和本平台不允许的键。
+  ({Map<String, dynamic> accepted, int skipped}) _validate(
+      Map<String, dynamic> values) {
+    final validated = validateSettings(values);
+    final accepted = Map<String, dynamic>.of(validated.accepted)
+      ..remove(Settings.feedId);
+    var skipped = validated.skipped + validated.unknown;
+    if (!_allowTransparentSystemNavigationBar &&
+        accepted.remove(Settings.transparentSystemNavigationBar) != null) {
+      skipped++;
+    }
+    return (accepted: accepted, skipped: skipped);
+  }
+
+  @override
+  Future<RestorePreflight> preflight(BackupPackage pkg,
+      {RestorePreflightContext? context}) async {
+    final reason = pkg.incompatibilityReason(itemId);
+    if (reason != null) {
+      return RestorePreflight(
+          itemId: itemId, title: title, incompatibleReason: reason);
+    }
+    final source = await _settingsSource(pkg);
+    if (source.values == null) {
+      return RestorePreflight(
+          itemId: itemId,
+          title: title,
+          incompatibleReason: source.error);
+    }
+    final result = _validate(source.values!);
+    return RestorePreflight(
+      itemId: itemId,
+      title: title,
+      importableCount: result.accepted.length,
+      skippedCount: result.skipped,
+      note: source.note,
+    );
+  }
+
+  Future<RestoreOutcome> _applyValues(Map<String, dynamic> values) async {
+    final result = _validate(values);
+    if (_fixture != null) {
+      return _fixture.apply(result.accepted);
+    }
+    final box = SettingsService.to._settingsBox;
+    for (final e in result.accepted.entries) {
+      await box.put(
+        e.key,
+        e.key == Settings.initialForum && e.value is Map
+            ? forumDataFromRecord((e.value as Map).cast<String, dynamic>())
+            : e.value,
+      );
+    }
+    progress = 1.0;
+    return RestoreOutcome(
+      itemId: itemId,
+      importedCount: result.accepted.length,
+      skippedCount: result.skipped,
+    );
+  }
+
+  @override
+  Future<RestoreOutcome> applyPackage(BackupPackage pkg,
+      {RestorePreflightContext? context}) async {
+    final source = await _settingsSource(pkg);
+    if (source.values == null) {
+      return RestoreOutcome(itemId: itemId, failureReason: source.error);
+    }
+    return _applyValues(source.values!);
+  }
+
+  @override
+  Future<Object?> snapshot() async {
+    if (_fixture != null) return _fixture.snapshot?.call();
+    final box = SettingsService.to._settingsBox;
+    final values = <String, dynamic>{};
+    final absent = <String>{};
+    for (final spec in settingSpecs) {
+      if (spec.key == Settings.feedId) continue;
+      if (box.containsKey(spec.key)) {
+        final value = box.get(spec.key);
+        values[spec.key] = value is ForumData ? value.copy() : value;
+      } else {
+        absent.add(spec.key);
+      }
+    }
+    return (values: values, absent: absent);
+  }
+
+  @override
+  Future<void> rollback(Object? snapshot) async {
+    if (_fixture != null) {
+      await _fixture.rollback?.call(snapshot);
+      return;
+    }
+    if (snapshot is ({Map<String, dynamic> values, Set<String> absent})) {
+      final box = SettingsService.to._settingsBox;
+      await box.deleteAll(snapshot.absent);
+      await box.putAll(snapshot.values);
+    }
+  }
 
   @override
   Future<bool> canRestore(String dir) =>
@@ -1302,21 +1750,7 @@ class SettingsRestoreData extends RestoreData {
 
   @override
   Future<void> restore(String dir) async {
-    final settings = SettingsService.to;
-
-    final box = await Hive.openBox(hiveBackupName(HiveBoxName.settings));
-    for (final s in _settings) {
-      if (box.containsKey(s)) {
-        await settings._settingsBox.put(s, box.get(s));
-      }
-    }
-    // initialForum 需要特殊处理
-    if (box.containsKey(Settings.initialForum)) {
-      await settings._settingsBox.put(Settings.initialForum,
-          (box.get(Settings.initialForum) as ForumData).copy());
-    }
-    await box.close();
-
-    progress = 1.0;
+    final values = await _readSettingsHiveValues(dir);
+    await _applyValues(values);
   }
 }

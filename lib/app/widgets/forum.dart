@@ -5,7 +5,6 @@ import 'package:anchor_scroll_controller/anchor_scroll_controller.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
-import 'package:showcaseview/showcaseview.dart';
 import 'package:xdnmb_api/xdnmb_api.dart';
 
 import '../data/models/controller.dart';
@@ -28,7 +27,6 @@ import '../utils/toast.dart';
 import '../utils/url.dart';
 import 'anchored_popover.dart';
 import 'bilistview.dart';
-import 'desktop_interactions.dart';
 import 'dialog.dart';
 import 'edit_post.dart';
 import 'forum_name.dart';
@@ -117,24 +115,24 @@ class ForumAppBarPopupMenuButton extends StatelessWidget {
 
     return PopupMenuButton(
       itemBuilder: (context) => [
-        PopupMenuItem(
+        PopupMenuItem(height: 40.0, 
           onTap: () => showNoticeDialog(isAutoUpdate: true),
           child: const Text('公告'),
         ),
-        PopupMenuItem(
-            onTap: () => postListDialog(const Center(
-                child: ReferenceCard(postId: 50000001, poUserHash: 'Admin'))),
+        PopupMenuItem(height: 40.0, 
+            onTap: () => tryOpenReferenceDialog(
+                postId: 50000001, poUserHash: 'Admin'),
             child: const Text('岛规')),
         if (controller.isForum)
-          PopupMenuItem(
+          PopupMenuItem(height: 40.0, 
             onTap: () => showForumRuleDialog(forumId),
             child: const Text('版规'),
           ),
-        PopupMenuItem(
+        PopupMenuItem(height: 40.0, 
             onTap: () => BottomSheetController.editPostController
                 .showForPostList(controller),
             child: const Text('发串')),
-        PopupMenuItem(
+        PopupMenuItem(height: 40.0, 
           onTap: () async {
             final url = Urls.forumUrl(
                 forumId: forumId, isTimeline: controller.isTimeline);
@@ -166,7 +164,7 @@ class _AddFeed extends StatelessWidget {
   const _AddFeed(this.postId);
 
   @override
-  Widget build(BuildContext context) => SimpleDialogOption(
+  Widget build(BuildContext context) => SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
         onPressed: () async {
           postListBack();
           try {
@@ -176,7 +174,7 @@ class _AddFeed extends StatelessWidget {
             showToast('订阅 ${postId.toPostNumber()} 失败：${exceptionMessage(e)}');
           }
         },
-        child: Text('订阅', style: Theme.of(context).textTheme.titleMedium),
+        child: Text('订阅', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0)),
       );
 }
 
@@ -192,9 +190,9 @@ class _BlockForum extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textStyle = Theme.of(context).textTheme.titleMedium;
+    final textStyle = Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0);
 
-    return SimpleDialogOption(
+    return SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
       onPressed: () async {
         final result = await postListDialog<bool>(ConfirmCancelDialog(
           contentWidget: ForumName(
@@ -268,7 +266,6 @@ class _ForumBodyState extends State<ForumBody> {
   void _showGuide() {
     if (mounted && Guide.canShowGuide(context)) {
       final scaffold = Scaffold.of(context);
-      final showCase = ShowCaseWidget.of(context);
 
       WidgetsBinding.instance.addPostFrameCallback((timeStamp) async {
         if (mounted) {
@@ -278,9 +275,7 @@ class _ForumBodyState extends State<ForumBody> {
           await Future.delayed(const Duration(milliseconds: 300));
 
           Guide.isShowForumGuides = true;
-          if (Guide.forumGuides.isNotEmpty) {
-            showCase.startShowCase(Guide.forumGuides);
-          }
+          Guide.start(Guide.forumGuides);
         }
       });
     }
@@ -384,6 +379,12 @@ class _ForumBodyState extends State<ForumBody> {
                             showPostId: false,
                             showForumName: controller.isTimeline,
                             onTap: (post) {
+                              DesktopInteractionHub.logClickDecision(
+                                path: 'forum threadCard onTap',
+                                target: mainPost.toPostNumber(),
+                                background: DesktopInteractionHub
+                                    .isCtrlOrMetaPressed(),
+                              );
                               if (DesktopInteractionHub.isCtrlOrMetaPressed()) {
                                 openNewTabBackground(ThreadController(
                                   id: mainPost.id,
@@ -402,6 +403,11 @@ class _ForumBodyState extends State<ForumBody> {
                               );
                             },
                             onMiddleTap: (post) {
+                              DesktopInteractionHub.logClickDecision(
+                                path: 'forum threadCard middleTap',
+                                target: mainPost.toPostNumber(),
+                                background: true,
+                              );
                               openNewTabBackground(ThreadController(
                                 id: mainPost.id,
                                 page: 1,
@@ -411,47 +417,6 @@ class _ForumBodyState extends State<ForumBody> {
                                 '已在新标签页后台打开 ${mainPost.toPostNumber()}',
                               );
                             },
-                            hoverActions: [
-                              HoverQuickAction(
-                                icon: Icons.rss_feed,
-                                tooltip: '订阅此串',
-                                onTap: () async {
-                                  try {
-                                    await XdnmbClientService.to.client
-                                        .xdnmbAddFeed(mainPost.id);
-                                    showToast(
-                                        '订阅 ${mainPost.toPostNumber()} 成功');
-                                  } catch (e) {
-                                    showToast(
-                                        '订阅 ${mainPost.toPostNumber()} 失败：${exceptionMessage(e)}');
-                                  }
-                                },
-                              ),
-                              HoverQuickAction(
-                                icon: Icons.open_in_new,
-                                tooltip: '新标签页后台打开 (中键 / Ctrl+点击)',
-                                onTap: () {
-                                  openNewTabBackground(ThreadController(
-                                    id: mainPost.id,
-                                    page: 1,
-                                    mainPost: mainPost,
-                                  ));
-                                  showToast(
-                                    '已在新标签页后台打开 ${mainPost.toPostNumber()}',
-                                  );
-                                },
-                              ),
-                              HoverQuickAction(
-                                icon: Icons.tag,
-                                tooltip: '复制串号引用',
-                                onTap: () async {
-                                  await Clipboard.setData(ClipboardData(
-                                      text: mainPost.id.toPostReference()));
-                                  showToast(
-                                      '已复制 ${mainPost.id.toPostReference()}');
-                                },
-                              ),
-                            ],
                             onLongPress: (post) => postListDialog(
                               _ForumDialog(controller: controller, post: post),
                             ),
@@ -531,7 +496,7 @@ void _showForumContextMenu({
       ),
       CursorContextMenuItem(
         icon: Icons.label_outline,
-        label: '添加标签',
+        label: '添加标记',
         dividerBefore: true,
         onTap: () => postListDialog(AddOrReplacePostTagDialog(post: post)),
       ),

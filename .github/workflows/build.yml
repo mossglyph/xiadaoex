@@ -1,0 +1,523 @@
+# Branch rules (see AGENTS.md): feat/fix/... branches merge into dev only;
+# main is locked and only dev may merge into it. Merging dev into main
+# builds every platform, bumps the patch version by 1 (first release 0.0.1+1,
+# then 0.0.2+2, see scripts/ci/compute_version.sh), tags the release and
+# publishes a GitHub Release with all platform packages attached (the app's
+# update check reads the latest Release tag).
+# A dev -> main release PR also builds every platform as pre-merge
+# validation (with the upcoming release version, but no tag/release);
+# merging it then builds again for real, tags and publishes the Release. PRs into dev only run the
+# branch guard. Manual workflow_dispatch runs (available once this
+# file is on main) use the pubspec version and never consume a release.
+#
+# Signing: each platform signs for real when its secrets are configured
+# (see docs/ci-and-signing.md). Without secrets the build still succeeds
+# with a clearly-labelled fallback (Android debug key, unsigned Windows,
+# ad-hoc macOS, unsigned iOS .app, checksum-only Linux/Web) and prints a
+# warning, so a green run never silently pretends to be release-signed.
+name: Build all platforms
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main, dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # Pinned to the version used locally; bump deliberately, not by surprise.
+  FLUTTER_VERSION: '3.50.4'
+  APP_NAME: xiadaoex
+
+jobs:
+  guard:
+    name: Branch rules guard
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Enforce branch rules
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ "$BASE_REF" = "main" ]; then
+            if [ "$HEAD_REF" != "dev" ]; then
+              echo "::error::main is locked: only dev may merge into main (this PR is from '$HEAD_REF'). Merge into dev first, then release dev -> main."
+              exit 1
+            fi
+            echo "OK: dev -> main release merge."
+          elif [ "$BASE_REF" = "dev" ]; then
+            case "$HEAD_REF" in
+              feat/*|fix/*|chore/*|build/*|refactor/*|docs/*|test/*|ci/*)
+                echo "OK: $HEAD_REF -> dev." ;;
+              *)
+                echo "::error::Only feat/fix/chore/build/refactor/docs/test/ci branches may merge into dev (this PR is from '$HEAD_REF')."
+                exit 1 ;;
+            esac
+          fi
+
+  android:
+    name: Android (APK + AAB)
+    if: github.event_name != 'pull_request' || github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    env:
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+      ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+      ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Compute version
+        run: bash scripts/ci/compute_version.sh
+      - name: Configure Android signing
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/release.jks
+            cat > android/key.properties <<EOF
+          storeFile=release.jks
+          keyAlias=$ANDROID_KEY_ALIAS
+          keyPassword=$ANDROID_KEY_PASSWORD
+          storePassword=$ANDROID_STORE_PASSWORD
+          EOF
+            echo "Android release signing: ON (keystore from secrets)"
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 secret not set - APK/AAB will be debug-signed and cannot update a release-signed install. See docs/ci-and-signing.md"
+          fi
+      - name: Accept Android SDK licences
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      - name: Build APK and AAB
+        run: |
+          flutter pub get
+          flutter build apk --release --split-per-abi --build-name="$VERSION_NAME" --build-number="$VERSION_CODE"
+          flutter build appbundle --release --build-name="$VERSION_NAME" --build-number="$VERSION_CODE"
+      - name: Collect artifacts
+        run: |
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "dist/${APP_NAME}-${APP_VERSION}-android-arm64.apk"
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "dist/${APP_NAME}-${APP_VERSION}-android-arm32.apk"
+          cp build/app/outputs/flutter-apk/app-x86_64-release.apk "dist/${APP_NAME}-${APP_VERSION}-android-x86_64.apk"
+          cp build/app/outputs/bundle/release/app-release.aab "dist/${APP_NAME}-${APP_VERSION}-android.aab"
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$APKSIGNER" verify --print-certs "dist/${APP_NAME}-${APP_VERSION}-android-arm64.apk" > dist/signing-info.txt 2>&1 || true
+          (cd dist && sha256sum *.apk *.aab > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APP_NAME }}-${{ env.APP_VERSION }}-android
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+
+  windows:
+    name: Windows (x64 setup + portable zip)
+    if: github.event_name != 'pull_request' || github.base_ref == 'main'
+    runs-on: windows-latest
+    env:
+      WINDOWS_CERT_BASE64: ${{ secrets.WINDOWS_CERT_BASE64 }}
+      WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Compute version
+        shell: bash
+        run: bash scripts/ci/compute_version.sh
+      - name: Build Windows release
+        shell: pwsh
+        run: |
+          flutter pub get
+          flutter build windows --release --build-name="$env:VERSION_NAME" --build-number="$env:VERSION_CODE"
+      - name: Sign executable (Authenticode)
+        shell: pwsh
+        run: |
+          if ($env:WINDOWS_CERT_BASE64) {
+            $pfx = Join-Path $env:RUNNER_TEMP 'codesign.pfx'
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERT_BASE64))
+            $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" |
+              Sort-Object FullName | Select-Object -Last 1 -ExpandProperty FullName
+            $exe = 'build\windows\x64\runner\Release\nmbxd.exe'
+            & $signtool sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /f $pfx /p $env:WINDOWS_CERT_PASSWORD $exe
+            if ($LASTEXITCODE -ne 0) { throw 'signtool sign failed' }
+            & $signtool verify /pa $exe
+            Remove-Item $pfx -Force
+            Write-Host 'Windows Authenticode signing: ON'
+          } else {
+            Write-Host '::warning::WINDOWS_CERT_BASE64 secret not set - Windows exe is unsigned, SmartScreen will warn. See docs/ci-and-signing.md'
+          }
+      - name: Collect portable zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $zip = "dist\$env:APP_NAME-$env:APP_VERSION-windows-x64-portable.zip"
+          Compress-Archive -Path 'build\windows\x64\runner\Release\*' -DestinationPath $zip
+      - name: Build installer (Inno Setup)
+        shell: pwsh
+        run: |
+          # GitHub's Windows runner image ships Inno Setup 6; if a future
+          # image drops it, fall back to Chocolatey so the release build
+          # does not silently lose the installer.
+          $iscc = (Get-Command ISCC.exe -ErrorAction SilentlyContinue).Source
+          if (-not $iscc) {
+            $candidate = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+            if (Test-Path $candidate) { $iscc = $candidate }
+          }
+          if (-not $iscc) {
+            choco install innosetup --yes --no-progress
+            $candidate = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+            if (Test-Path $candidate) { $iscc = $candidate }
+          }
+          if (-not $iscc) { throw 'ISCC.exe not found and Chocolatey install did not provide it' }
+          Write-Host "Using Inno Setup compiler: $iscc"
+          $sourceDir = (Resolve-Path 'build\windows\x64\runner\Release').Path
+          $outputDir = (Resolve-Path 'dist').Path
+          & $iscc "/DAppVersion=$env:VERSION_NAME" "/DAppBuild=$env:VERSION_CODE" "/DSourceDir=$sourceDir" "/DOutputDir=$outputDir" "/DOutputBaseFilename=$env:APP_NAME-$env:APP_VERSION-windows-x64-setup" 'windows\installer\xiadaoex.iss'
+          if ($LASTEXITCODE -ne 0) { throw 'ISCC installer compilation failed' }
+          $setup = "dist\$env:APP_NAME-$env:APP_VERSION-windows-x64-setup.exe"
+          if (-not (Test-Path $setup)) { throw "Installer was not produced: $setup" }
+      - name: Sign installer (Authenticode)
+        shell: pwsh
+        run: |
+          if ($env:WINDOWS_CERT_BASE64) {
+            $pfx = Join-Path $env:RUNNER_TEMP 'codesign.pfx'
+            [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_CERT_BASE64))
+            $signtool = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\signtool.exe" |
+              Sort-Object FullName | Select-Object -Last 1 -ExpandProperty FullName
+            $setup = "dist\$env:APP_NAME-$env:APP_VERSION-windows-x64-setup.exe"
+            & $signtool sign /fd SHA256 /tr http://timestamp.digicert.com /td SHA256 /f $pfx /p $env:WINDOWS_CERT_PASSWORD $setup
+            if ($LASTEXITCODE -ne 0) { throw 'signtool sign failed for installer' }
+            & $signtool verify /pa $setup
+            Remove-Item $pfx -Force
+            Write-Host 'Windows installer Authenticode signing: ON'
+          } else {
+            Write-Host '::warning::WINDOWS_CERT_BASE64 secret not set - Windows installer and portable exe are unsigned, SmartScreen will warn. See docs/ci-and-signing.md'
+          }
+      - name: Collect checksums
+        shell: pwsh
+        run: |
+          $files = @(
+            "dist\$env:APP_NAME-$env:APP_VERSION-windows-x64-portable.zip",
+            "dist\$env:APP_NAME-$env:APP_VERSION-windows-x64-setup.exe"
+          )
+          $lines = foreach ($file in $files) {
+            $hash = (Get-FileHash $file -Algorithm SHA256).Hash.ToLower()
+            "$hash  $(Split-Path $file -Leaf)"
+          }
+          $lines | Out-File -FilePath 'dist\SHA256SUMS.txt' -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APP_NAME }}-${{ env.APP_VERSION }}-windows
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+
+  linux:
+    name: Linux (x64 tar.gz)
+    if: github.event_name != 'pull_request' || github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    env:
+      GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+      GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libsecret-1-dev
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Compute version
+        run: bash scripts/ci/compute_version.sh
+      - name: Build Linux release
+        run: |
+          flutter pub get
+          flutter build linux --release --build-name="$VERSION_NAME" --build-number="$VERSION_CODE"
+      - name: Collect artifacts and sign checksum
+        run: |
+          mkdir -p dist
+          cp assets/icons/icon.png build/linux/x64/release/bundle/nmbxd.png
+          cp linux/dev.mossglyph.nmbxd.desktop build/linux/x64/release/bundle/
+          tar -czf "dist/${APP_NAME}-${APP_VERSION}-linux-x64.tar.gz" -C build/linux/x64/release/bundle .
+          (cd dist && sha256sum *.tar.gz > SHA256SUMS.txt)
+          if [ -n "$GPG_PRIVATE_KEY" ]; then
+            echo "$GPG_PRIVATE_KEY" | gpg --batch --import
+            gpg --batch --yes --pinentry-mode loopback --passphrase "$GPG_PASSPHRASE" \
+              --armor --detach-sign --output dist/SHA256SUMS.txt.asc dist/SHA256SUMS.txt
+            echo "Linux checksum GPG signing: ON"
+          else
+            echo "::warning::GPG_PRIVATE_KEY secret not set - Linux artifact has SHA256 checksum only, no GPG signature. See docs/ci-and-signing.md"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APP_NAME }}-${{ env.APP_VERSION }}-linux
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+
+  web:
+    name: Web (zip)
+    if: github.event_name != 'pull_request' || github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    env:
+      GPG_PRIVATE_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
+      GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Compute version
+        run: bash scripts/ci/compute_version.sh
+      - name: Build Web release
+        run: |
+          flutter pub get
+          flutter build web --release --build-name="$VERSION_NAME" --build-number="$VERSION_CODE"
+      - name: Collect artifacts and sign checksum
+        run: |
+          mkdir -p dist
+          (cd build/web && zip -qr "../../dist/${APP_NAME}-${APP_VERSION}-web.zip" .)
+          (cd dist && sha256sum *.zip > SHA256SUMS.txt)
+          if [ -n "$GPG_PRIVATE_KEY" ]; then
+            echo "$GPG_PRIVATE_KEY" | gpg --batch --import
+            gpg --batch --yes --pinentry-mode loopback --passphrase "$GPG_PASSPHRASE" \
+              --armor --detach-sign --output dist/SHA256SUMS.txt.asc dist/SHA256SUMS.txt
+            echo "Web checksum GPG signing: ON"
+          else
+            echo "::warning::GPG_PRIVATE_KEY secret not set - Web artifact has SHA256 checksum only, no GPG signature. See docs/ci-and-signing.md"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APP_NAME }}-${{ env.APP_VERSION }}-web
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+
+  macos:
+    name: macOS (app zip)
+    if: github.event_name != 'pull_request' || github.base_ref == 'main'
+    runs-on: macos-latest
+    env:
+      MACOS_CERTIFICATE_BASE64: ${{ secrets.MACOS_CERTIFICATE_BASE64 }}
+      MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+      MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Compute version
+        run: bash scripts/ci/compute_version.sh
+      - name: Build macOS release
+        run: |
+          flutter pub get
+          flutter build macos --release --build-name="$VERSION_NAME" --build-number="$VERSION_CODE"
+      - name: Sign and notarize app
+        run: |
+          APP=$(ls -d build/macos/Build/Products/Release/*.app | head -1)
+          echo "APP_PATH=$APP" >> "$GITHUB_ENV"
+          if [ -n "$MACOS_CERTIFICATE_BASE64" ] && [ -n "$MACOS_SIGNING_IDENTITY" ]; then
+            CERT_BASE64="$MACOS_CERTIFICATE_BASE64" CERT_PASSWORD="$MACOS_CERTIFICATE_PASSWORD" \
+              bash scripts/ci/import_apple_certificate.sh
+            codesign --force --deep --options runtime \
+              --sign "$MACOS_SIGNING_IDENTITY" "$APP"
+            codesign --verify --deep --strict "$APP"
+            echo "macOS Developer ID signing: ON"
+            if [ -n "$APPLE_ID" ] && [ -n "$APPLE_APP_SPECIFIC_PASSWORD" ] && [ -n "$APPLE_TEAM_ID" ]; then
+              ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/notarize.zip"
+              xcrun notarytool submit "$RUNNER_TEMP/notarize.zip" \
+                --apple-id "$APPLE_ID" \
+                --password "$APPLE_APP_SPECIFIC_PASSWORD" \
+                --team-id "$APPLE_TEAM_ID" --wait
+              xcrun stapler staple "$APP"
+              echo "macOS notarization: ON"
+            else
+              echo "::warning::Apple ID secrets not set - macOS app is signed but NOT notarized, Gatekeeper may still block it. See docs/ci-and-signing.md"
+            fi
+          else
+            codesign --force --deep --sign - "$APP" || true
+            echo "::warning::MACOS_CERTIFICATE_BASE64 / MACOS_SIGNING_IDENTITY secrets not set - macOS app is ad-hoc signed only, Gatekeeper will warn. See docs/ci-and-signing.md"
+          fi
+      - name: Collect artifacts
+        run: |
+          mkdir -p dist
+          ditto -c -k --keepParent "$APP_PATH" "dist/${APP_NAME}-${APP_VERSION}-macos.zip"
+          (cd dist && shasum -a 256 *.zip > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APP_NAME }}-${{ env.APP_VERSION }}-macos
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+
+  ios:
+    name: iOS (IPA or unsigned app)
+    if: github.event_name != 'pull_request' || github.base_ref == 'main'
+    runs-on: macos-latest
+    env:
+      IOS_CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
+      IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+      IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+      IOS_EXPORT_METHOD: ${{ secrets.IOS_EXPORT_METHOD }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Compute version
+        run: bash scripts/ci/compute_version.sh
+      - name: Build iOS
+        run: |
+          flutter pub get
+          mkdir -p dist
+          if [ -n "$IOS_CERTIFICATE_BASE64" ] && [ -n "$IOS_PROVISIONING_PROFILE_BASE64" ] && [ -n "$APPLE_TEAM_ID" ]; then
+            CERT_BASE64="$IOS_CERTIFICATE_BASE64" CERT_PASSWORD="$IOS_CERTIFICATE_PASSWORD" \
+              bash scripts/ci/import_apple_certificate.sh
+            PROFILE_PATH="$RUNNER_TEMP/profile.mobileprovision"
+            echo "$IOS_PROVISIONING_PROFILE_BASE64" | base64 --decode > "$PROFILE_PATH"
+            security cms -D -i "$PROFILE_PATH" > "$RUNNER_TEMP/profile.plist"
+            PROFILE_UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$RUNNER_TEMP/profile.plist")
+            PROFILE_NAME=$(/usr/libexec/PlistBuddy -c 'Print :Name' "$RUNNER_TEMP/profile.plist")
+            mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+            cp "$PROFILE_PATH" "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
+            METHOD="${IOS_EXPORT_METHOD:-ad-hoc}"
+            cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>$METHOD</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>dev.mossglyph.nmbxd</key><string>$PROFILE_NAME</string>
+            </dict>
+          </dict>
+          </plist>
+          EOF
+            flutter build ipa --release --build-name="$VERSION_NAME" --build-number="$VERSION_CODE" --export-options-plist="$RUNNER_TEMP/ExportOptions.plist"
+            cp build/ios/ipa/*.ipa "dist/${APP_NAME}-${APP_VERSION}-ios.ipa"
+            echo "iOS signing: ON (method=$METHOD, profile=$PROFILE_NAME)"
+          else
+            flutter build ios --release --no-codesign --build-name="$VERSION_NAME" --build-number="$VERSION_CODE"
+            # No Apple Developer account: ship an unsigned IPA (Payload/*.app)
+            # that users can self-sign with their own Apple ID via
+            # AltStore / Sideloadly (free accounts re-sign every 7 days).
+            rm -rf build/ios/ipa-unsigned
+            mkdir -p build/ios/ipa-unsigned/Payload
+            cp -R build/ios/iphoneos/Runner.app build/ios/ipa-unsigned/Payload/
+            ditto -c -k --keepParent build/ios/ipa-unsigned/Payload \
+              "dist/${APP_NAME}-${APP_VERSION}-ios-unsigned.ipa"
+            echo "::warning::iOS signing secrets not set - artifact is an UNSIGNED IPA for self-signing (AltStore/Sideloadly). See docs/ci-and-signing.md"
+          fi
+          (cd dist && find . -type f ! -name SHA256SUMS.txt -exec shasum -a 256 {} + > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APP_NAME }}-${{ env.APP_VERSION }}-ios
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
+
+  release:
+    name: Publish GitHub Release
+    if: github.event_name == 'push' && github.ref_name == 'main'
+    needs: [android, windows, linux, web, macos, ios]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Compute version
+        run: bash scripts/ci/compute_version.sh
+      - name: Download platform artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: ${{ env.APP_NAME }}-*
+          path: artifacts
+      - name: Collect release assets
+        run: |
+          mkdir -p release-assets
+          # Platform packages (file names already carry the version).
+          find artifacts -type f \( -name '*.apk' -o -name '*.aab' -o -name '*.zip' \
+            -o -name '*.tar.gz' -o -name '*.ipa' -o -name '*-windows-x64-setup.exe' \) \
+            -exec cp {} release-assets/ \;
+          # Per-platform checksum signatures would collide by name; rename.
+          for platform in linux web; do
+            asc=$(find artifacts -path "*${platform}*" -name 'SHA256SUMS.txt.asc' | head -1)
+            if [ -n "$asc" ]; then
+              cp "$asc" "release-assets/SHA256SUMS-${platform}.txt.asc"
+            fi
+          done
+          if [ -f artifacts/${APP_NAME}-${APP_VERSION}-android/signing-info.txt ]; then
+            cp artifacts/${APP_NAME}-${APP_VERSION}-android/signing-info.txt \
+              release-assets/android-signing-info.txt
+          fi
+          (cd release-assets && sha256sum -- * > ../SHA256SUMS.txt && mv ../SHA256SUMS.txt .)
+          ls -la release-assets
+      - name: Create tag and publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git rev-parse "$RELEASE_TAG" > /dev/null 2>&1; then
+            EXISTING=$(git rev-list -n 1 "$RELEASE_TAG")
+            if [ "$EXISTING" != "$GITHUB_SHA" ]; then
+              echo "::error::Tag $RELEASE_TAG already exists at $EXISTING, refusing to move it."
+              exit 1
+            fi
+            echo "Tag $RELEASE_TAG already exists at this commit (re-run)."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "$RELEASE_TAG" -m "Release $VERSION_NAME+$VERSION_CODE (dev merged into main)"
+            git push origin "$RELEASE_TAG"
+            echo "Tagged release $RELEASE_TAG at $GITHUB_SHA"
+          fi
+          NOTES=$(cat <<EOF
+          霞岛EX $VERSION_NAME (build $VERSION_CODE)，由 dev 合并到 main 后自动构建发布。
+
+          包含 Android (APK/AAB)、Windows（安装版 setup.exe 与便携版 portable.zip 两种）、Linux、Web、macOS、iOS 六个平台的产物，校验和见 SHA256SUMS.txt。各平台签名状态取决于仓库 secrets 是否配置，未配置时为兜底签名/未签名，详见 docs/ci-and-signing.md。iOS 为未签名 IPA，需用自己的 Apple ID 通过 AltStore / Sideloadly 自签安装（免费账号 7 天续签一次）。
+          EOF
+          )
+          if gh release view "$RELEASE_TAG" > /dev/null 2>&1; then
+            echo "Release $RELEASE_TAG already exists (re-run), refreshing assets."
+            gh release upload "$RELEASE_TAG" release-assets/* --clobber
+          else
+            gh release create "$RELEASE_TAG" release-assets/* \
+              --title "霞岛EX $VERSION_NAME" \
+              --notes "$NOTES" \
+              --verify-tag
+          fi
+          echo "Published https://github.com/${GITHUB_REPOSITORY}/releases/tag/${RELEASE_TAG}"

@@ -17,8 +17,6 @@ class QuestionTooltip extends StatelessWidget {
 
     return Obx(
       () {
-        settings.isDarkModeRx.value;
-
         return Tooltip(
           triggerMode: TooltipTriggerMode.tap,
           showDuration: const Duration(seconds: 5),
@@ -27,14 +25,14 @@ class QuestionTooltip extends StatelessWidget {
           child: DecoratedBox(
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.all(width: 1, color: AppTheme.highlightColor),
+              border: Border.all(width: 1, color: AppTheme.highlightColorOf(context)),
             ),
             child: Padding(
               padding: const EdgeInsets.all(2.0),
               child: Icon(
                 Icons.question_mark,
                 size: size,
-                color: AppTheme.highlightColor,
+                color: AppTheme.highlightColorOf(context),
               ),
             ),
           ),

@@ -1,7 +1,7 @@
 name: nmbxd
 description: An app for nmbxd.com.
 publish_to: 'none'
-version: 0.5.2+13
+version: 0.0.1+1
 
 environment:
   sdk: '>=3.9.0 <4.0.0'
@@ -18,6 +18,7 @@ dependencies:
   archive: ^4.7.1
   cached_network_image: ^3.4.1
   crypto: ^3.0.8
+  cupertino_ui: ^1.1.8
   date_format: ^2.0.7
   device_info_plus: ^13.3.0
   easy_refresh: ^3.5.1
@@ -35,6 +36,7 @@ dependencies:
   flutter_keyboard_visibility: ^6.0.0
   flutter_localizations:
     sdk: flutter
+  flutter_markdown_plus: ^2.0.2
   flutter_secure_storage: ^11.2.0
   flutter_swipe_detector: ^2.0.0
   get: ^4.7.3
@@ -44,17 +46,18 @@ dependencies:
     git: https://github.com/orzogc/html_to_text.git
   http: ^1.7.0
   image: ^4.13.1
-  image_painter: ^0.7.1
   infinite_scroll_pagination: ^5.2.0
   isar_community: *isar_version
   isar_community_flutter_libs: *isar_version
   loader_overlay: ^5.0.0
+  material_ui: ^1.14.0
   mime: ^2.1.0
   mobile_scanner: ^7.5.1
   package_info_plus: ^10.2.2
   path: ^1.9.0
   path_provider: ^2.1.6
   permission_handler: ^12.0.3
+  pro_image_editor: ^14.38.1
   responsive_grid_list: ^1.4.0
   saver_gallery: ^4.1.2
   screenshot: ^3.0.0
@@ -94,17 +97,11 @@ flutter:
     # https://letsencrypt.org/certs/isrg-root-x2.pem
     - assets/ca/isrg-root-x2.pem
 
-    # Reward QR code
-    - assets/image/reward_qrcode.png
-
   fonts:
     # Icon from https://www.fluttericon.com/
     - family: DiceIcon
       fonts:
         - asset: assets/fonts/DiceIcon.ttf
-    - family: HeartIcon
-      fonts:
-        - asset: assets/fonts/HeartIcon.ttf
     - family: SpoilerIcon
       fonts:
         - asset: assets/fonts/SpoilerIcon.ttf
@@ -112,26 +109,40 @@ flutter:
       fonts:
         - asset: assets/fonts/FullWidthSpaceIcon.ttf
 
-    # Official Adobe Source Han Sans SC (思源黑体, full Pan-CJK)
-    - family: 'Source Han Sans SC'
-      fonts:
-        - asset: assets/fonts/SourceHanSansSC-Regular.otf
-          weight: 400
-        - asset: assets/fonts/SourceHanSansSC-Bold.otf
-          weight: 700
+    # 内置字体改为按需下载字体包（Noto Sans SC 可变字体 + Go Noto CJKCore），
+    # 不再随包分发，见 lib/app/data/services/font_pack.dart。
 
-    # Fallback font for rare Kaomoji / 颜文字 glyphs
-    # From https://github.com/satbyy/go-noto-universal (with hangul removed)
-    - family: 'Go Noto CJKCore'
+    # 颜文字生僻符号兜底小字体，永远挂在回退链末尾，
+    # 系统字体模式下也生效。来源 google/fonts 仓库，OFL 许可证
+    # 在 assets/fonts/licenses/ 下。
+    - family: 'Noto Sans Canadian Aboriginal'
       fonts:
-        - asset: assets/fonts/GoNotoCJKCore.ttf
+        - asset: assets/fonts/NotoSansCanadianAboriginal.ttf
+    - family: 'Noto Sans Thai'
+      fonts:
+        - asset: assets/fonts/NotoSansThai.ttf
+    - family: 'Noto Sans Tagbanwa'
+      fonts:
+        - asset: assets/fonts/NotoSansTagbanwa-Regular.ttf
+    - family: 'Noto Sans Batak'
+      fonts:
+        - asset: assets/fonts/NotoSansBatak-Regular.ttf
 
 flutter_launcher_icons:
   image_path_android: assets/icons/icon.png
   image_path_ios: assets/icons/icon_ios.png
   android: true
   ios: true
+  remove_alpha_ios: true
   min_sdk_android: 21
+  adaptive_icon_background: assets/icons/icon_background.png
+  adaptive_icon_foreground: assets/icons/icon_foreground.png
+  adaptive_icon_monochrome: assets/icons/icon_monochrome.png
+  web:
+    generate: true
+    image_path: assets/icons/icon.png
+    background_color: "#E57373"
+    theme_color: "#E57373"
   linux:
     generate: true
     image_path: assets/icons/icon.png
@@ -141,4 +152,4 @@ flutter_launcher_icons:
   windows:
     generate: true
     image_path: assets/icons/icon.png
-    icon_size: 48
+    icon_size: 256

@@ -6,7 +6,6 @@ import 'package:xdnmb_api/xdnmb_api.dart' hide ForumList;
 import '../data/models/controller.dart';
 import '../data/services/settings.dart';
 import '../data/services/stack.dart';
-import '../data/services/xdnmb_client.dart';
 import '../modules/post_list.dart';
 import '../routes/routes.dart';
 import '../utils/extensions.dart';
@@ -117,7 +116,6 @@ class WideSidebar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final settings = SettingsService.to;
-    final client = XdnmbClientService.to;
     final theme = Theme.of(context);
     final topPadding = MediaQuery.paddingOf(context).top;
     final bottomPadding = MediaQuery.paddingOf(context).bottom;
@@ -151,7 +149,7 @@ class WideSidebar extends StatelessWidget {
                   color: appBarBg,
                   alignment: Alignment.center,
                   child: IconButton(
-                    tooltip: '展开侧边栏 (Ctrl+B)',
+                    tooltip: '展开侧边栏',
                     icon: Icon(Icons.menu, color: onAppBar),
                     onPressed: () => settings.wideSidebarExpanded = true,
                   ),
@@ -174,19 +172,27 @@ class WideSidebar extends StatelessWidget {
                 const HistoryButton(),
                 const FeedButton(),
                 IconButton(
-                  tooltip: '快捷键与键鼠指南 (? / F1)',
+                  tooltip: '快捷键与键鼠指南',
                   icon: const Icon(Icons.keyboard_outlined),
                   onPressed: showShortcutCheatSheetDialog,
                 ),
-                IconButton(
-                  tooltip: Get.isDarkMode ? '切换日间模式' : '切换黑夜模式',
-                  icon: Icon(
-                    Get.isDarkMode
-                        ? Icons.wb_sunny_outlined
-                        : Icons.dark_mode_outlined,
-                  ),
-                  onPressed: () => settings.isDarkMode = !settings.isDarkMode,
-                ),
+                Obx(() {
+                  final mode = SettingsService.themeModeRx.value;
+                  return IconButton(
+                    tooltip: switch (mode) {
+                      AppThemeModeSetting.light => '白天模式，点按切换黑夜',
+                      AppThemeModeSetting.dark => '黑夜模式，点按跟随系统',
+                      AppThemeModeSetting.system => '跟随系统，点按切换白天',
+                    },
+                    icon: Icon(switch (mode) {
+                      AppThemeModeSetting.light => Icons.wb_sunny_outlined,
+                      AppThemeModeSetting.dark => Icons.dark_mode_outlined,
+                      AppThemeModeSetting.system =>
+                        Icons.brightness_auto_outlined,
+                    }),
+                    onPressed: settings.cycleThemeMode,
+                  );
+                }),
                 const SettingsButton(),
                 SizedBox(height: bottomPadding > 0 ? bottomPadding : 8.0),
               ],
@@ -240,12 +246,12 @@ class WideSidebar extends StatelessWidget {
                       SearchButton(iconColor: onAppBar),
                       SettingsButton(iconColor: onAppBar),
                       IconButton(
-                        tooltip: '快捷键与键鼠指南 (? / F1)',
+                        tooltip: '快捷键与键鼠指南',
                         icon: Icon(Icons.keyboard_outlined, color: onAppBar),
                         onPressed: showShortcutCheatSheetDialog,
                       ),
                       IconButton(
-                        tooltip: '收起侧边栏 (Ctrl+B)',
+                        tooltip: '收起侧边栏',
                         icon: Icon(Icons.menu_open, color: onAppBar),
                         onPressed: () => settings.wideSidebarExpanded = false,
                       ),
@@ -279,13 +285,12 @@ class WideSidebar extends StatelessWidget {
                     const ForumGroupToggleAllButton(
                       visualDensity: VisualDensity.compact,
                     ),
-                    if (client.isReady.value)
-                      const IconButton(
-                        visualDensity: VisualDensity.compact,
-                        tooltip: '版块排序与显隐管理',
-                        icon: Icon(Icons.swap_vert, size: 20.0),
-                        onPressed: AppRoutes.toReorderForums,
-                      ),
+                    const IconButton(
+                      visualDensity: VisualDensity.compact,
+                      tooltip: '版块排序与显隐管理',
+                      icon: Icon(Icons.swap_vert, size: 20.0),
+                      onPressed: AppRoutes.toReorderForums,
+                    ),
                   ],
                 ),
               ),
@@ -302,7 +307,6 @@ class WideSidebar extends StatelessWidget {
                 child: const Row(
                   mainAxisAlignment: MainAxisAlignment.spaceAround,
                   children: [
-                    Flexible(child: SponsorButton()),
                     Flexible(child: HistoryButton()),
                     Flexible(child: FeedButton()),
                   ],
@@ -448,7 +452,7 @@ class _WideTabsPopoverContent extends StatelessWidget {
                   if (stacks.canReopenClosedTab)
                     IconButton(
                       visualDensity: VisualDensity.compact,
-                      tooltip: '恢复已关闭标签页 (Ctrl+Shift+T)',
+                      tooltip: '恢复已关闭标签页',
                       icon: const Icon(Icons.restore, size: 18.0),
                       onPressed: () {
                         _reopenClosedWideTab();
@@ -457,7 +461,7 @@ class _WideTabsPopoverContent extends StatelessWidget {
                     ),
                   IconButton(
                     visualDensity: VisualDensity.compact,
-                    tooltip: '新建标签页 (Ctrl+T)',
+                    tooltip: '新建标签页',
                     icon: const Icon(Icons.add, size: 19.0),
                     onPressed: () {
                       _openNewDefaultWideTab();
@@ -589,7 +593,7 @@ class _CompactTabLabel extends StatelessWidget {
   }
 }
 
-/// 宽屏顶部多标签栏 + 一键切换「主从分栏 / 多列瀑布流」按钮
+/// 宽屏顶部多标签页栏 + 一键切换「主从分栏 / 多列瀑布流」按钮
 class WideTabBar extends StatefulWidget {
   static const double height = 42.0;
 
@@ -636,19 +640,19 @@ class _WideTabBarState extends State<WideTabBar> {
       items: [
         CursorContextMenuItem(
           icon: Icons.add_box_outlined,
-          label: '新建标签页 (Ctrl+T)',
+          label: '新建标签页',
           onTap: _openNewDefaultWideTab,
         ),
         if (stacks.canReopenClosedTab)
           CursorContextMenuItem(
             icon: Icons.restore,
-            label: '恢复已关闭标签页 (Ctrl+Shift+T)',
+            label: '恢复已关闭标签页',
             onTap: _reopenClosedWideTab,
           ),
         if (stacks.length > 1)
           CursorContextMenuItem(
             icon: Icons.close,
-            label: '关闭此标签页 (Ctrl+W)',
+            label: '关闭此标签页',
             dividerBefore: true,
             onTap: () => _closeWideTab(index),
           ),
@@ -717,7 +721,7 @@ class _WideTabBarState extends State<WideTabBar> {
             ),
             IconButton(
               visualDensity: VisualDensity.compact,
-              tooltip: '新建标签页 (Ctrl+T)',
+              tooltip: '新建标签页',
               icon: const Icon(Icons.add, size: 19.0),
               onPressed: _openNewDefaultWideTab,
             ),
@@ -942,8 +946,8 @@ class WideLayoutModeToggleButton extends StatelessWidget {
       return IconButton(
         visualDensity: VisualDensity.compact,
         tooltip: isSplitMode
-            ? '当前：主从分栏（Ctrl+\\ 切换为多列瀑布流）'
-            : '当前：多列瀑布流（Ctrl+\\ 切换为主从分栏）',
+            ? '主从分栏'
+            : '多列瀑布流',
         icon: Icon(
           isSplitMode
               ? Icons.vertical_split_outlined
@@ -1056,7 +1060,7 @@ class EmptyDetailPane extends StatelessWidget {
                     borderRadius: BorderRadius.circular(20.0),
                   ),
                   child: Text(
-                    '从左侧列表选择任意串开始并排阅读',
+                    '选择左侧的串开始阅读',
                     style: theme.textTheme.bodyMedium?.copyWith(
                       color: hintColor,
                       fontWeight: FontWeight.w500,
@@ -1082,12 +1086,6 @@ class EmptyDetailPane extends StatelessWidget {
                       label: const Text('查看岛内公告'),
                     ),
                   ],
-                ),
-                const SizedBox(height: 14.0),
-                Text(
-                  '拖拽中间分隔线可调节分栏宽度 · 打开串后底部即可直接快捷回复并在右侧展开表情栏',
-                  style: theme.textTheme.bodySmall?.copyWith(color: hintColor),
-                  textAlign: TextAlign.center,
                 ),
               ],
             ),

@@ -7,7 +7,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_swipe_detector/flutter_swipe_detector.dart';
 import 'package:get/get.dart';
-import 'package:showcaseview/showcaseview.dart';
 
 import '../data/models/controller.dart';
 import '../data/models/draft.dart';
@@ -15,6 +14,7 @@ import '../data/models/forum.dart';
 import '../data/services/blacklist.dart';
 import '../data/services/draft.dart';
 import '../data/services/emoticon.dart';
+import '../data/services/font_pack.dart';
 import '../data/services/forum.dart';
 import '../data/services/persistent.dart';
 import '../data/services/settings.dart';
@@ -38,6 +38,7 @@ import '../widgets/composer_panel.dart';
 import '../widgets/drawer.dart';
 import '../widgets/edit_post.dart';
 import '../widgets/feed.dart';
+import '../widgets/font_pack_tile.dart';
 import '../widgets/forum.dart';
 import '../widgets/guide.dart';
 import '../widgets/history.dart';
@@ -81,8 +82,6 @@ abstract class PostListController extends ChangeNotifier {
   static final Rx<ScrollDirection> _scrollDirection = Rx(ScrollDirection.idle);
 
   static final RxBool _scrollingDown = false.obs;
-
-  static double _latestAppBarHeight = PostListAppBar.height;
 
   static VoidCallback? _showAppBar;
 
@@ -134,7 +133,9 @@ abstract class PostListController extends ChangeNotifier {
 
   final Rxn<ScrollController> _scrollController = Rxn(null);
 
-  final RxDouble _appBarHeight = _latestAppBarHeight.obs;
+  // 新列表（首次点进串）标题栏全显，列表初始偏移 -height 正好留出顶部空间，
+  // 不能继承上一个列表的半隐藏高度，否则标题栏显示动画会压住首楼。
+  final RxDouble _appBarHeight = PostListAppBar.height.obs;
 
   PostListType get postListType;
 
@@ -155,7 +156,6 @@ abstract class PostListController extends ChangeNotifier {
   set appBarHeight(double height) {
     final height_ = height.clamp(0.0, PostListAppBar.height);
     _appBarHeight.value = height_;
-    _latestAppBarHeight = height_;
   }
 
   bool get isThread => postListType.isThread;
@@ -294,8 +294,6 @@ Widget _buildTitleForController(PostListController controller) {
 }
 
 Widget _buildBodyWidgetForController(PostListController controller) {
-  final settings = SettingsService.to;
-  final hasBeenDarkMode = settings.isDarkModeRx;
   final postListType = controller.postListType;
 
   late final Widget body;
@@ -319,15 +317,16 @@ Widget _buildBodyWidgetForController(PostListController controller) {
       break;
   }
 
-  return Obx(
-    () {
-      final theme = Get.theme;
+  // 背景色走 Theme.of 跟着主题重建。以前用响应式深浅色标记触发
+  // 重建再读全局主题，系统切换时容易在主题过渡动画中间帧读到
+  // 插值出来的背景色，动画结束之后也没有新的触发把它刷回最终色。
+  return Builder(
+    builder: (context) {
+      final theme = Theme.of(context);
 
       return Material(
-        color: hasBeenDarkMode.value
-            ? (postListType.isThreadType
-                ? theme.cardColor
-                : theme.scaffoldBackgroundColor)
+        color: theme.brightness == Brightness.dark && postListType.isThreadType
+            ? theme.cardColor
             : theme.scaffoldBackgroundColor,
         child: body,
       );
@@ -405,7 +404,7 @@ class PostListAppBar extends StatelessWidget implements PreferredSizeWidget {
         actions: [
           if (isWide && (kIsWeb || GetPlatform.isDesktop))
             IconButton(
-              tooltip: '刷新 (F5 / Ctrl+R)',
+              tooltip: '刷新',
               icon: const Icon(Icons.refresh, size: 20.0),
               onPressed: () {
                 if (controller.isThreadType) {
@@ -417,7 +416,7 @@ class PostListAppBar extends StatelessWidget implements PreferredSizeWidget {
             ),
           if ((isSplitPane || isWide) && controller.canPost)
             IconButton(
-              tooltip: controller.isThreadType ? '回复本串 (R)' : '在此版块发串 (N)',
+              tooltip: controller.isThreadType ? '回复本串' : '在此版块发串',
               icon: Icon(
                 controller.isThreadType
                     ? Icons.reply_outlined
@@ -634,14 +633,21 @@ class _AnimatedAppBarState extends State<_AnimatedAppBar>
     }
   }
 
-  void _updateController([double? preHeight]) {
+  /// 切换列表后恢复目标列表自己的标题栏高度。
+  /// 顶部附近取目标高度与滚动位置对应的高度较大者，
+  /// 避免标题栏全显时压住列表顶部内容。
+  void _updateController([double? targetHeight]) {
     WidgetsBinding.instance.addPostFrameCallback((timeStamp) {
-      if ((_scrollController?.hasClients ?? false) && preHeight != null) {
-        final position = _scrollController!.position;
-        final offset = position.pixels - position.minScrollExtent;
+      if (targetHeight != null) {
+        if (_scrollController?.hasClients ?? false) {
+          final position = _scrollController!.position;
+          final offset = position.pixels - position.minScrollExtent;
 
-        if (offset >= 0.0 && offset <= PostListAppBar.height) {
-          _height = max(preHeight, PostListAppBar.height - offset);
+          _height = (offset >= 0.0 && offset <= PostListAppBar.height)
+              ? max(targetHeight, PostListAppBar.height - offset)
+              : targetHeight;
+        } else {
+          _height = targetHeight;
         }
       }
 
@@ -758,8 +764,7 @@ class _AnimatedAppBarState extends State<_AnimatedAppBar>
     }
 
     if (widget.controller != oldWidget.controller) {
-      _show();
-      _updateController(oldWidget.controller.appBarHeight);
+      _updateController(widget.controller.appBarHeight);
     }
   }
 
@@ -771,7 +776,6 @@ class _AnimatedAppBarState extends State<_AnimatedAppBar>
     _scrollController = null;
     _animationController.removeListener(_setHeight);
     _animationController.dispose();
-    PostListController._latestAppBarHeight = PostListAppBar.height;
     WidgetsBinding.instance.addPostFrameCallback(
         (timeStamp) => ControllerStacksService.to.resetAppBarHeight());
 
@@ -1721,7 +1725,7 @@ class _TabNavigatorHostState extends State<_TabNavigatorHost> {
                 hasTopTabBar: widget.hasTopTabBar,
               ),
             ],
-            onPopPage: (route, result) => route.didPop(result),
+            onDidRemovePage: (page) {},
           );
         }
 
@@ -1747,14 +1751,10 @@ class _TabNavigatorHostState extends State<_TabNavigatorHost> {
                 hasTopTabBar: widget.hasTopTabBar,
               ),
           ],
-          onPopPage: (route, result) {
-            if (!route.didPop(result)) {
-              return false;
-            }
-            if (route.settings is _PostListPage) {
+          onDidRemovePage: (page) {
+            if (page is _PostListPage) {
               stacks.recordPopFromGesture(index);
             }
-            return true;
           },
         );
       },
@@ -1860,21 +1860,19 @@ class _SaveDraftDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        actionsPadding:
-            const EdgeInsets.only(left: 10.0, right: 10.0, bottom: 10.0),
+        contentPadding: const EdgeInsets.fromLTRB(20.0, 18.0, 20.0, 8.0),
+        buttonPadding: const EdgeInsets.symmetric(horizontal: 4.0),
         actionsAlignment: MainAxisAlignment.spaceBetween,
         content: ConstrainedBox(
-          constraints:
-              const BoxConstraints(maxWidth: AppResponsive.dialogMaxWidth),
-          child: (controller.hasText && controller.isImagePainted)
+          constraints: const BoxConstraints(
+              maxWidth: AppResponsive.dialogContentMaxWidth),
+          child: controller.isImagePainted
               ? const Text('保存草稿或图片？')
-              : (controller.hasText
-                  ? const Text('保存草稿？')
-                  : const Text('保存图片？')),
+              : const Text('保存草稿？'),
         ),
         actions: [
           if (canPost)
-            TextButton(
+            OutlinedButton(
                 onPressed: () => Get.back<bool>(result: false),
                 child: const Text('返回')),
           TextButton(
@@ -1884,23 +1882,17 @@ class _SaveDraftDialog extends StatelessWidget {
             TextButton(
               onPressed: () async {
                 await saveImageData(controller.imageData!);
-
-                if (!controller.hasText) {
-                  Get.back<bool>(result: true);
-                }
+                showToast('图片已保存');
               },
-              child: controller.hasText ? const Text('保存图片') : const Text('保存'),
+              child: const Text('保存图片'),
             ),
-          if (controller.hasText)
-            TextButton(
+          if (controller.hasText || controller.imageData != null)
+            ElevatedButton(
               onPressed: () async {
                 await PostDraftListService.to
                     .addDraft(PostDraftData.fromController(controller));
                 showToast('已保存为草稿');
-
-                if (!controller.isImagePainted) {
-                  Get.back<bool>(result: true);
-                }
+                Get.back<bool>(result: true);
               },
               child: controller.isImagePainted
                   ? const Text('保存草稿')
@@ -1996,10 +1988,15 @@ class _WideEditPostDialog extends StatelessWidget {
           );
 
     return Dialog(
+      // 发串弹窗按编辑区需要单独放宽，不走普通弹窗的 360 上限。
+      constraints: const BoxConstraints(
+          minWidth: 0.0,
+          maxWidth: AppResponsive.wideComposerDualPaneMaxWidth),
       insetPadding:
           const EdgeInsets.symmetric(horizontal: 24.0, vertical: 24.0),
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14.0)),
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppTheme.dialogRadius)),
       child: SizedBox(
         width: dialogWidth,
         height: dialogHeight,
@@ -2053,7 +2050,7 @@ class EditPostBottomSheetController extends BottomSheetController {
   final Map<int, Map<PostListController, _WaterfallWideThreadHostState>>
       _inlineThreadHosts = {};
 
-  /// 当前已展开「常驻发新串面板」的标签页 keyId 集合（按标签页隔离，避免跨标签误藏 FAB）
+  /// 当前已展开「常驻发新串面板」的标签页 keyId 集合（按标签页隔离，避免跨标签页误藏 FAB）
   final RxSet<int> _splitDockedComposerTabs = <int>{}.obs;
 
   /// 小屏/瀑布流切到大屏或分栏时待接管的草稿（若目标宿主尚未完成首帧挂载，挂载后立刻接管）
@@ -2716,7 +2713,7 @@ class _PostListFloatingButtonState extends State<_PostListFloatingButton> {
           heroTag: null,
           tooltip: _hasBottomSheet
               ? '收起'
-              : (activeController.isThreadType ? '回复 (R)' : '发串 (N)'),
+              : (activeController.isThreadType ? '回复' : '发串'),
           onPressed: () {
             if (data.isKeyboardVisible && _hasBottomSheet) {
               FocusManager.instance.primaryFocus?.unfocus();
@@ -2739,8 +2736,10 @@ class _PostListFloatingButtonState extends State<_PostListFloatingButton> {
                               PostListController.isScrollingDown))) &&
                   activeController.canPost)
               ? Padding(
-                  padding:
-                      EdgeInsets.only(bottom: _hasBottomSheet ? _diameter : 0.0),
+                  // 发串面板打开时把收起按钮抬高，避免压在面板顶栏的
+                  // 全屏按钮旁边造成误触。
+                  padding: EdgeInsets.only(
+                      bottom: _hasBottomSheet ? _diameter + 32.0 : 0.0),
                   child: FloatingButtonGuide(floatingButton),
                 )
               : const SizedBox.shrink(),
@@ -2779,14 +2778,12 @@ class _PostListViewState extends State<PostListView>
   static EditPostBottomSheetController get _editPostBSController =>
       BottomSheetController.editPostController;
 
-  ShowCaseWidgetState? _showCaseState;
-
   bool? _lastIsWideViewport;
   bool? _lastCanSplit;
 
   void _startShowCase(List<GlobalKey> guides) {
-    if (mounted && guides.isNotEmpty) {
-      _showCaseState?.startShowCase(guides);
+    if (mounted) {
+      Guide.start(guides);
     }
   }
 
@@ -2846,6 +2843,107 @@ class _PostListViewState extends State<PostListView>
     }
   }
 
+  /// 首次启动选择字体：默认系统字体，可改用内置字体（下载字体包）。
+  Future<void> _showFontChoiceDialog() async {
+    if (!mounted || !SettingsService.needsFontChoice) {
+      return;
+    }
+    bool useBuiltinFont = false;
+    final bool? confirmed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => StatefulBuilder(
+        builder: (context, setState) => AlertDialog(
+          title: const Text('选择字体'),
+          titlePadding: const EdgeInsets.fromLTRB(20.0, 18.0, 20.0, 0.0),
+          contentPadding: const EdgeInsets.fromLTRB(12.0, 8.0, 20.0, 0.0),
+          buttonPadding: const EdgeInsets.symmetric(horizontal: 4.0),
+          content: SizedBox(
+            width: 200,
+            child: RadioGroup<bool>(
+              groupValue: useBuiltinFont,
+              onChanged: (value) =>
+                  setState(() => useBuiltinFont = value ?? false),
+              child: const Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  RadioListTile<bool>(
+                    title: Text('系统字体'),
+                    value: false,
+                    dense: true,
+                    visualDensity: VisualDensity.compact,
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                  RadioListTile<bool>(
+                    title: Text('内置字体'),
+                    value: true,
+                    dense: true,
+                    visualDensity: VisualDensity.compact,
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            ElevatedButton(
+              onPressed: () => Navigator.of(context).pop(true),
+              child: const Text('确定'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true) {
+      return;
+    }
+    await SettingsService.to.saveFontChoice(useBuiltinFont);
+    if (useBuiltinFont && mounted) {
+      final ok = await ensureFontPack(context);
+      if (!ok) {
+        showToast('字体包下载失败，可在设置里重试');
+      }
+    }
+    AppTheme.updatePostTextStyles();
+    Get.forceAppUpdate();
+  }
+
+  /// 老用户已选内置字体但字体包还没下载时，启动提示下载一次。
+  Future<void> _promptFontPackDownload() async {
+    if (!mounted ||
+        SettingsService.needsFontChoice ||
+        !SettingsService.isFixMissingFont ||
+        FontPackService.instance.isReady) {
+      return;
+    }
+    final sizeText = formatFontPackSize(FontPackManifest.sizeBytes);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('下载字体包'),
+        content: Text(sizeText.isEmpty
+            ? '内置字体改为按需下载，下载完成前先用系统字体。'
+            : '内置字体改为按需下载（$sizeText），下载完成前先用系统字体。'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('以后再说'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('下载'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) {
+      final ok = await ensureFontPack(context);
+      if (!ok) {
+        showToast('字体包下载失败，可在设置里重试');
+      }
+    }
+  }
+
   @override
   void didChangeMetrics() => PersistentDataService.to.updateKeyboardHeight();
 
@@ -2854,6 +2952,16 @@ class _PostListViewState extends State<PostListView>
     super.initState();
 
     WidgetsBinding.instance.addObserver(this);
+    if (SettingsService.needsFontChoice) {
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => _showFontChoiceDialog());
+    } else {
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => _promptFontPackDownload());
+    }
+    if (SettingsService.isShowGuide) {
+      Guide.register(onFinish: _showCase);
+    }
     DesktopInteractionHub.instance.onEscapeSplitPanel =
         _editPostBSController.handleSplitEscape;
   }
@@ -2864,6 +2972,7 @@ class _PostListViewState extends State<PostListView>
         _editPostBSController.handleSplitEscape) {
       DesktopInteractionHub.instance.onEscapeSplitPanel = null;
     }
+    Guide.unregister();
     WidgetsBinding.instance.removeObserver(this);
 
     super.dispose();
@@ -2887,7 +2996,7 @@ class _PostListViewState extends State<PostListView>
     return Obx(() {
       return PopScope(
         canPop: canPop.value,
-        onPopInvoked: (didPop) {
+        onPopInvokedWithResult: (didPop, result) {
           if (!didPop) {
             if (Navigator.canPop(context)) {
               Get.back();
@@ -2912,7 +3021,6 @@ class _PostListViewState extends State<PostListView>
           }
         },
         child: LayoutBuilder(builder: (context, constraints) {
-              final theme = Theme.of(context);
               final media = MediaQuery.of(context);
               PostListView.padding = Rx(media.padding);
               PostListView.viewPadding = Rx(media.viewPadding);
@@ -3072,10 +3180,12 @@ class _PostListViewState extends State<PostListView>
                                   hasTopTabBar: showTopTabBar,
                                 ),
                               if (effectiveTop > 0.0)
-                                Container(
-                                  width: double.infinity,
-                                  height: effectiveTop,
-                                  color: theme.primaryColor,
+                                Builder(
+                                  builder: (context) => Container(
+                                    width: double.infinity,
+                                    height: effectiveTop,
+                                    color: Theme.of(context).primaryColor,
+                                  ),
                                 ),
                             ],
                           ),
@@ -3112,15 +3222,7 @@ class _PostListViewState extends State<PostListView>
                         bottomSheetHeight: bottomSheetHeight),
                   );
 
-                  return (!useDockedSidebar && SettingsService.isShowGuide)
-                      ? ShowCaseWidget(
-                          onFinish: _showCase,
-                          builder: (context) {
-                            _showCaseState = ShowCaseWidget.of(context);
-
-                            return scaffold;
-                          })
-                      : scaffold;
+                  return scaffold;
                 } else {
                   return Material(
                     child: Center(

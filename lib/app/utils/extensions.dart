@@ -220,7 +220,7 @@ extension DateTimeExtension on DateTime {
 }
 
 extension FontWeightExtension on FontWeight {
-  int toInt() => index + 1;
+  int toInt() => value ~/ 100;
 
   int toCssStyle() => toInt() * 100;
 

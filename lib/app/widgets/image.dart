@@ -15,6 +15,7 @@ import '../data/services/settings.dart';
 import '../modules/image.dart';
 import '../modules/paint.dart';
 import '../routes/routes.dart';
+import '../utils/file_picker_os.dart';
 import '../utils/extensions.dart';
 import '../utils/image.dart';
 import '../utils/navigation.dart';
@@ -144,25 +145,25 @@ class _LargeImageDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textStyle = Theme.of(context).textTheme.titleMedium;
+    final textStyle = Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0);
 
     return SimpleDialog(
       children: [
-        SimpleDialogOption(
+        SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
           onPressed: () {
             postListBack();
             toImage();
           },
           child: Text('查看', style: textStyle),
         ),
-        SimpleDialogOption(
+        SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
           onPressed: () async {
             postListBack();
             await savePostImage(post);
           },
           child: Text('保存', style: textStyle),
         ),
-        SimpleDialogOption(
+        SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
           onPressed: () async {
             postListBack();
             final data = await loadImage(post);
@@ -176,14 +177,14 @@ class _LargeImageDialog extends StatelessWidget {
           },
           child: Text('涂鸦', style: textStyle),
         ),
-        SimpleDialogOption(
+        SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
           onPressed: () {
             postListBack();
             rotate();
           },
           child: Text('旋转', style: textStyle),
         ),
-        SimpleDialogOption(
+        SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
           onPressed: () {
             postListBack();
             mirror();
@@ -538,26 +539,19 @@ Future<void> pickImage(ValueSetter<String> onPickImage) async {
 
   if (image.hasStoragePermission && image.hasPhotoLibraryPermission) {
     try {
-      final file = await FilePicker.pickFile(
+      final file = await pickFileOsFirst(
         dialogTitle: 'xdnmb',
         initialDirectory: GetPlatform.isDesktop ? data.pictureDirectory : null,
         type: GetPlatform.isIOS ? FileType.image : FileType.custom,
         allowedExtensions:
             GetPlatform.isIOS ? null : ['gif', 'jpeg', 'jpg', 'png'],
-        windowsOptions: const WindowsOptions(lockParentWindow: true),
-        linuxOptions: const LinuxOptions(lockParentWindow: true),
       );
 
       if (file != null) {
-        final path = file.path;
-        if (path != null) {
-          if (GetPlatform.isDesktop) {
-            data.pictureDirectory = p.dirname(path);
-          }
-          onPickImage(path);
-        } else {
-          showToast('无法获取图片具体路径');
+        if (GetPlatform.isDesktop) {
+          data.pictureDirectory = p.dirname(file.path);
         }
+        onPickImage(file.path);
       }
     } catch (e) {
       showToast('选取图片失败：$e');
@@ -585,7 +579,7 @@ Future<void> pickImageBytes(ValueSetter<PickedImageResult> onPick) async {
 
   if (image.hasStoragePermission && image.hasPhotoLibraryPermission) {
     try {
-      final file = await FilePicker.pickFile(
+      final file = await pickFileOsFirst(
         dialogTitle: '霞岛EX',
         initialDirectory:
             (!kIsWeb && GetPlatform.isDesktop) ? data.pictureDirectory : null,
@@ -593,8 +587,6 @@ Future<void> pickImageBytes(ValueSetter<PickedImageResult> onPick) async {
         allowedExtensions: (!kIsWeb && GetPlatform.isIOS)
             ? null
             : ['gif', 'jpeg', 'jpg', 'png'],
-        windowsOptions: const WindowsOptions(lockParentWindow: true),
-        linuxOptions: const LinuxOptions(lockParentWindow: true),
       );
 
       if (file != null) {
@@ -602,12 +594,10 @@ Future<void> pickImageBytes(ValueSetter<PickedImageResult> onPick) async {
         String? path;
         if (!kIsWeb) {
           path = file.path;
-          if (path != null && GetPlatform.isDesktop) {
+          if (GetPlatform.isDesktop) {
             data.pictureDirectory = p.dirname(path);
           }
-          if (path != null) {
-            bytes = await readLocalFileBytes(path);
-          }
+          bytes = await readLocalFileBytes(path);
         }
         bytes ??= await file.readAsBytes();
         onPick(PickedImageResult(name: file.name, bytes: bytes, path: path));
@@ -641,8 +631,10 @@ class PickImageBytes extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IconButton(
+        // 与输入栏其他图标按钮一致：compact 密度下 40 高，图标 21。
+        visualDensity: VisualDensity.compact,
         tooltip: '加载图片',
         onPressed: () => pickImageBytes(onPickImage),
-        icon: const Icon(Icons.image),
+        icon: const Icon(Icons.image, size: 21.0),
       );
 }

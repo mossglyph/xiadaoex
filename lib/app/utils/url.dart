@@ -7,7 +7,6 @@ import 'package:xdnmb_api/xdnmb_api.dart';
 
 import '../data/services/forum.dart';
 import '../routes/routes.dart';
-import '../widgets/dialog.dart';
 import '../widgets/forum.dart';
 import '../widgets/reference.dart';
 import '../widgets/thread.dart';
@@ -17,32 +16,28 @@ import 'regex.dart';
 import 'toast.dart';
 
 abstract class Urls {
-  static const String appSource = 'https://github.com/orzogc/xdnmb';
+  static const String appSource = 'https://github.com/mossglyph/xiadaoex';
 
-  static const String authorSponsor = 'https://afdian.net/a/orzogc';
-
-  static const String xdnmbSponsor = 'https://afdian.net/a/nmbxd';
+  static const String appFeedback =
+      'https://github.com/mossglyph/xiadaoex/issues';
 
   static const String appLatestVersion =
-      'https://nmb.ovear.info/orzogc/version.json';
-
-  static const String appUpdateMessage =
-      'https://nmb.ovear.info/orzogc/message.json';
+      'https://api.github.com/repos/mossglyph/xiadaoex/releases/latest';
 
   static const String appLatestRelease =
-      'https://github.com/orzogc/xdnmb/releases/latest';
+      'https://github.com/mossglyph/xiadaoex/releases/latest';
 
   static const String appArmeabiv7aApk =
-      'https://nmb.ovear.info/orzogc/xdnmb-latest-armeabi-v7a.apk';
+      'https://github.com/mossglyph/xiadaoex/releases/latest';
 
   static const String appArm64Apk =
-      'https://nmb.ovear.info/orzogc/xdnmb-latest-arm64-v8a.apk';
+      'https://github.com/mossglyph/xiadaoex/releases/latest';
 
   static const String appX8664Apk =
-      'https://nmb.ovear.info/orzogc/xdnmb-latest-x86_64.apk';
+      'https://github.com/mossglyph/xiadaoex/releases/latest';
 
   static const String appFullApk =
-      'https://nmb.ovear.info/orzogc/xdnmb-latest-full.apk';
+      'https://github.com/mossglyph/xiadaoex/releases/latest';
 
   static String? forumUrl(
       {required int forumId, bool isTimeline = false, int? page}) {
@@ -148,7 +143,9 @@ void parseUrl({
             final id = queries['postId'].tryParseInt();
             if (id != null) {
               if (openInBackgroundTab) {
-                ReferenceCache.getOrFetch(id).then((refData) {
+                ReferenceCache.getOrFetch(id,
+                        priority: ReferenceLoadPriority.high)
+                    .then((refData) {
                   final targetMainId = refData.data.mainPostId;
                   if (targetMainId != null) {
                     openNewTabBackground(
@@ -166,21 +163,19 @@ void parseUrl({
                     );
                     showToast('已在新标签页后台打开 ${targetMainId.toPostNumber()}');
                   } else {
-                    postListDialog(Center(
-                        child: ReferenceCard(
-                            postId: id,
-                            mainPostId: mainPostId,
-                            poUserHash: poUserHash)));
+                    tryOpenReferenceDialog(
+                        postId: id,
+                        mainPostId: mainPostId,
+                        poUserHash: poUserHash);
                   }
                 }).catchError((_) {
                   showToast('获取引用 ${id.toPostNumber()} 失败');
                 });
               } else {
-                postListDialog(Center(
-                    child: ReferenceCard(
-                        postId: id,
-                        mainPostId: mainPostId,
-                        poUserHash: poUserHash)));
+                tryOpenReferenceDialog(
+                    postId: id,
+                    mainPostId: mainPostId,
+                    poUserHash: poUserHash);
               }
             } else {
               debugPrint('未知的引用链接：$url');

@@ -56,8 +56,10 @@ class _AppBarPopupMenuButton extends StatelessWidget {
     final blacklist = BlacklistService.to;
 
     return PopupMenuButton(
+      icon: Icon(Icons.more_vert,
+          color: Theme.of(context).colorScheme.onPrimary),
       itemBuilder: (context) => [
-        PopupMenuItem(
+        PopupMenuItem(height: 40.0, 
           onTap: () => WidgetsBinding.instance.addPostFrameCallback(
             (timeStamp) {
               switch (index) {
@@ -305,7 +307,10 @@ class BlacklistView extends StatefulWidget {
 
   static const int _userIndex = 2;
 
-  const BlacklistView({super.key});
+  /// 宽屏设置主从分栏中嵌入右侧时为 true，不显示返回按钮。
+  final bool embedded;
+
+  const BlacklistView({super.key, this.embedded = false});
 
   @override
   State<BlacklistView> createState() => _BlacklistViewState();
@@ -341,36 +346,78 @@ class _BlacklistViewState extends State<BlacklistView> {
   }
 
   @override
-  Widget build(BuildContext context) => Obx(
-        () => Scaffold(
-          appBar: AppBar(
-            title: _AppBarTitle(index: _index.value),
-            actions: [
-              _AppBarPopupMenuButton(index: _index.value, refresh: _refresh),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    // 分类行与顶栏同色：浅色红底白字，深色灰底浅字，
+    // 不在白色主体上另起一套颜色。
+    final barColor =
+        theme.appBarTheme.backgroundColor ?? theme.colorScheme.primary;
+    final barForeground = theme.colorScheme.onPrimary;
+
+    PageViewTabBar tabBar() => PageViewTabBar(
+          pageController: _pageController,
+          initialIndex: 0,
+          indicatorColor: barForeground,
+          labelColor: barForeground,
+          unselectedLabelColor: barForeground.withValues(alpha: 0.7),
+          onIndex: (index) {
+            if (_index.value != index) {
+              _pageController.animateToPage(
+                index,
+                duration: PageViewTabBar.animationDuration,
+                curve: Curves.easeIn,
+              );
+            }
+          },
+          tabs: const [
+            Tab(text: '版块'),
+            Tab(text: '串号'),
+            Tab(text: '饼干'),
+          ],
+        );
+
+    return Obx(
+      () => Scaffold(
+        // 窄屏和独立路由：标题、分类切换、清空菜单都在红色顶栏里。
+        // 宽屏嵌入设置右侧时没有自己的顶栏，分类行以同色条带出现在主体顶部，
+        // 三种打开方式的分类切换和清空入口都不会丢。
+        appBar: widget.embedded
+            ? null
+            : AppBar(
+                title: _AppBarTitle(index: _index.value),
+                actions: [
+                  _AppBarPopupMenuButton(
+                      index: _index.value, refresh: _refresh),
+                ],
+                bottom: tabBar(),
+              ),
+        body: ResponsivePageBody(
+          maxWidth: widget.embedded ? double.infinity : 760.0,
+          child: Column(
+            children: [
+              if (widget.embedded)
+                Material(
+                  color: barColor,
+                  child: Row(
+                    children: [
+                      Expanded(child: tabBar()),
+                      _AppBarPopupMenuButton(
+                          index: _index.value, refresh: _refresh),
+                    ],
+                  ),
+                ),
+              Expanded(
+                child: PageView.builder(
+                  controller: _pageController,
+                  itemCount: 3,
+                  itemBuilder: (context, index) =>
+                      _Body(index: index, refresh: _refresh),
+                ),
+              ),
             ],
-            bottom: PageViewTabBar(
-              pageController: _pageController,
-              initialIndex: 0,
-              onIndex: (index) {
-                if (_index.value != index) {
-                  _pageController.animateToPage(
-                    index,
-                    duration: PageViewTabBar.animationDuration,
-                    curve: Curves.easeIn,
-                  );
-                }
-              },
-              tabs: const [Tab(text: '版块'), Tab(text: '串号'), Tab(text: '饼干')],
-            ),
-          ),
-          body: ResponsivePageBody(
-            child: PageView.builder(
-              controller: _pageController,
-              itemCount: 3,
-              itemBuilder: (context, index) =>
-                  _Body(index: index, refresh: _refresh),
-            ),
           ),
         ),
-      );
+      ),
+    );
+  }
 }

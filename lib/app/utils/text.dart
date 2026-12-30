@@ -100,7 +100,7 @@ TextSpan getHiddenText({
     final bool revealed = hiddenText.isRevealed;
     final TextStyle overrideStyle = TextStyle(
       decoration: revealed ? null : TextDecoration.lineThrough,
-      decorationColor: revealed ? null : (hiddenColor ?? AppTheme.textColor),
+      decorationColor: revealed ? null : (hiddenColor ?? AppTheme.textColorOf(context)),
       decorationThickness: revealed ? null : (size.height + 5.0),
     );
 
@@ -206,7 +206,7 @@ TextSpan getHiddenText({
     textStyle: textStyle,
     overrodeTextStyle: TextStyle(
       decoration: TextDecoration.lineThrough,
-      decorationColor: hiddenColor ?? AppTheme.textColor,
+      decorationColor: hiddenColor ?? AppTheme.textColorOf(context),
       decorationThickness: size.height + 5.0,
     ),
   );

@@ -21,7 +21,7 @@ class _RestoreTabs extends StatelessWidget {
     return ListenBuilder(
       listenable: settings.isRestoreTabsListenable,
       builder: (context, child) => SwitchListTile(
-        title: const Text('应用启动后恢复标签页'),
+        title: const Text('启动时恢复标签页'),
         value: settings.isRestoreTabs,
         onChanged: (value) => settings.isRestoreTabs = value,
       ),
@@ -41,10 +41,10 @@ class _InitialForum extends StatelessWidget {
       listenable: settings.initialForumListenable,
       builder: (context, child) => ListTile(
         title: Text(
-          '应用启动后显示的版块',
+          '启动显示版块',
           style: TextStyle(
             color:
-                settings.isRestoreTabs ? AppTheme.inactiveSettingColor : null,
+                settings.isRestoreTabs ? AppTheme.inactiveSettingColorOf(context) : null,
           ),
         ),
         trailing: TextButton(
@@ -66,7 +66,7 @@ class _InitialForum extends StatelessWidget {
               textStyle: TextStyle(
                   color: settings.isRestoreTabs
                       ? Colors.grey
-                      : AppTheme.highlightColor),
+                      : AppTheme.highlightColorOf(context)),
               maxLines: 1,
             ),
           ),
@@ -106,9 +106,49 @@ class _ShowLargeImageInPost extends StatelessWidget {
     return ListenBuilder(
       listenable: settings.showLargeImageInPostListenable,
       builder: (context, child) => SwitchListTile(
-          title: const Text("点击略缩图直接在串内展示大图"),
+          title: const Text('点击缩略图展示大图'),
           value: settings.showLargeImageInPost,
           onChanged: (value) => settings.showLargeImageInPost = value),
+    );
+  }
+}
+
+class _ReferenceExpandDepth extends StatelessWidget {
+  // ignore: unused_element
+  const _ReferenceExpandDepth();
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = SettingsService.to;
+    final textStyle = Theme.of(context).textTheme.bodyMedium;
+
+    return ListTile(
+      title: const Text('引用展开层数'),
+      trailing: ListenBuilder(
+        listenable: settings.referenceExpandDepthListenable,
+        builder: (context, child) => DropdownButton<int>(
+          value: settings.referenceExpandDepth,
+          alignment: Alignment.centerRight,
+          underline: const SizedBox.shrink(),
+          icon: const SizedBox.shrink(),
+          style: textStyle,
+          onChanged: (value) {
+            if (value != null) {
+              settings.referenceExpandDepth = value;
+            }
+          },
+          items: [
+            for (int depth = SettingsService.minReferenceExpandDepth;
+                depth <= SettingsService.maxReferenceExpandDepth;
+                depth++)
+              DropdownMenuItem<int>(
+                value: depth,
+                alignment: Alignment.centerRight,
+                child: Text('$depth 层'),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -142,7 +182,7 @@ class _AutoJump extends StatelessWidget {
     final textStyle = Theme.of(context).textTheme.bodyMedium;
 
     return ListTile(
-      title: const Text('打开串时自动跳转到最近浏览的页数和位置'),
+      title: const Text('打开串跳转到上次位置'),
       trailing: ListenBuilder(
         listenable: settings.jumpToLastBrowseSettingListenable,
         builder: (context, child) => DropdownButton<int>(
@@ -190,7 +230,7 @@ class _AfterPostRefresh extends StatelessWidget {
     return ListenBuilder(
       listenable: settings.isAfterPostRefreshListenable,
       builder: (context, child) => SwitchListTile(
-        title: const Text('发表新串后自动刷新页面'),
+        title: const Text('发串后自动刷新'),
         value: settings.isAfterPostRefresh,
         onChanged: (value) => settings.isAfterPostRefresh = value,
       ),
@@ -209,7 +249,7 @@ class _DismissibleTab extends StatelessWidget {
     return ListenBuilder(
       listenable: settings.dismissibleTabListenable,
       builder: (context, child) => SwitchListTile(
-        title: const Text('在标签页列表中滑动标签可以关闭标签页'),
+        title: const Text('滑动关闭标签页'),
         value: settings.dismissibleTab,
         onChanged: (value) => settings.dismissibleTab = value,
       ),
@@ -247,7 +287,7 @@ class _ForbidDuplicatedPosts extends StatelessWidget {
     return ListenBuilder(
       listenable: settings.forbidDuplicatedPostsListenable,
       builder: (context, child) => SwitchListTile(
-        title: const Text('时间线和版块过滤重复的串'),
+        title: const Text('过滤重复串'),
         value: settings.forbidDuplicatedPosts,
         onChanged: (value) => settings.forbidDuplicatedPosts = value,
       ),
@@ -317,7 +357,7 @@ class _FeedId extends StatelessWidget {
           [UserService.to.browseCookieListenable, settings.feedIdListenable]),
       builder: (context, child) {
         final textStyle = TextStyle(
-            color: settings.useHtmlFeed ? AppTheme.inactiveSettingColor : null);
+            color: settings.useHtmlFeed ? AppTheme.inactiveSettingColorOf(context) : null);
 
         return ListTile(
           // autocorrect: false
@@ -345,12 +385,11 @@ class _UseHtmlFeed extends StatelessWidget {
           [user.browseCookieListenable, settings.useHtmlFeedListenable]),
       builder: (context, child) => SwitchListTile(
         title: Text(
-          '使用跟浏览饼干绑定的网页版订阅',
+          '使用网页版订阅',
           style: TextStyle(
-            color: !user.hasBrowseCookie ? AppTheme.inactiveSettingColor : null,
+            color: !user.hasBrowseCookie ? AppTheme.inactiveSettingColorOf(context) : null,
           ),
         ),
-        subtitle: const Text('使用网页版订阅会导致无法显示最后回复时间'),
         value: settings.useHtmlFeed,
         onChanged: user.hasBrowseCookie
             ? (value) => settings.useHtmlFeed = value
@@ -361,18 +400,25 @@ class _UseHtmlFeed extends StatelessWidget {
 }
 
 class BasicSettingsView extends StatelessWidget {
-  const BasicSettingsView({super.key});
+  /// 宽屏设置主从分栏中嵌入右侧时为 true，不显示返回按钮。
+  final bool embedded;
+
+  const BasicSettingsView({super.key, this.embedded = false});
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('基本设置')),
+        appBar: embedded ? null : AppBar(
+            automaticallyImplyLeading: !embedded,
+            title: const Text('基本设置')),
         body: ResponsivePageBody(
+          maxWidth: embedded ? double.infinity : 760.0,
           child: ListView(
             children: const [
               _RestoreTabs(),
               _InitialForum(),
               _ShowImage(),
               _ShowLargeImageInPost(),
+              _ReferenceExpandDepth(),
               _Watermark(),
               _AutoJump(),
               _AfterPostRefresh(),

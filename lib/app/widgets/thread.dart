@@ -26,7 +26,6 @@ import '../utils/toast.dart';
 import '../utils/url.dart';
 import 'anchored_popover.dart';
 import 'bilistview.dart';
-import 'desktop_interactions.dart';
 import 'dialog.dart';
 import 'edit_post.dart';
 import 'forum_name.dart';
@@ -251,12 +250,12 @@ class _ThreadDialog extends StatelessWidget {
         title: Text(post.toPostNumber()),
         children: [
           if (!post.isTipType)
-            SimpleDialogOption(
+            SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
               onPressed: () {
                 _replyPost(controller, post.id);
                 postListBack();
               },
-              child: Text('回复', style: Theme.of(context).textTheme.titleMedium),
+              child: Text('回复', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0)),
             ),
           if (!post.isTipType) Report(post.id),
           if (!post.isTipType && controller.mainPost != null)
@@ -313,15 +312,15 @@ class ThreadAppBarPopupMenuButton extends StatelessWidget {
       return PopupMenuButton(
         itemBuilder: (context) => [
           if (mainPost != null && mainPost.forumId != null)
-            PopupMenuItem(
+            PopupMenuItem(height: 40.0, 
               onTap: () => showForumRuleDialog(mainPost.forumId!),
               child: const Text('版规'),
             ),
-          PopupMenuItem(
+          PopupMenuItem(height: 40.0, 
               onTap: () => BottomSheetController.editPostController
                   .showForPostList(controller),
               child: const Text('回复')),
-          PopupMenuItem(
+          PopupMenuItem(height: 40.0, 
             onTap: () async {
               try {
                 await client.xdnmbAddFeed(postId);
@@ -333,7 +332,7 @@ class ThreadAppBarPopupMenuButton extends StatelessWidget {
             },
             child: const Text('订阅'),
           ),
-          PopupMenuItem(
+          PopupMenuItem(height: 40.0, 
             onTap: () => WidgetsBinding.instance.addPostFrameCallback(
               (timeStamp) => AppRoutes.toEditPost(
                 postListType: PostListType.forum,
@@ -344,7 +343,7 @@ class ThreadAppBarPopupMenuButton extends StatelessWidget {
             ),
             child: const Text('举报'),
           ),
-          PopupMenuItem(
+          PopupMenuItem(height: 40.0, 
             onTap: () async {
               await Clipboard.setData(ClipboardData(
                   text: Urls.threadUrl(
@@ -355,13 +354,13 @@ class ThreadAppBarPopupMenuButton extends StatelessWidget {
             child: const Text('分享'),
           ),
           if (controller.isThread && !isBlockedPost && !isBlockedUser)
-            PopupMenuItem(
+            PopupMenuItem(height: 40.0, 
               onTap: () => AppRoutes.toOnlyPoThread(
                   mainPostId: postId, mainPost: mainPost),
               child: const Text('只看Po'),
             ),
           if (settings.addDeleteFeedInThread)
-            PopupMenuItem(
+            PopupMenuItem(height: 40.0, 
               onTap: () => postListDialog(ConfirmCancelDialog(
                 content: '确定取消订阅 ${postId.toPostNumber()} ？',
                 onConfirm: () async {
@@ -381,7 +380,7 @@ class ThreadAppBarPopupMenuButton extends StatelessWidget {
             ),
           if (((mainPost != null && !mainPost.isAdmin) || mainPost == null) &&
               !isBlockedPost)
-            PopupMenuItem(
+            PopupMenuItem(height: 40.0, 
               onTap: () => postListDialog(
                 ConfirmCancelDialog(
                   content: '确定屏蔽主串 ${postId.toPostNumber()} ？',
@@ -397,7 +396,7 @@ class ThreadAppBarPopupMenuButton extends StatelessWidget {
               child: const Text('屏蔽主串'),
             ),
           if (mainPost != null && !mainPost.isAdmin && !isBlockedUser)
-            PopupMenuItem(
+            PopupMenuItem(height: 40.0, 
               onTap: () => postListDialog(ConfirmCancelDialog(
                 content: '确定屏蔽Po饼干 ${mainPost.userHash} ？',
                 onConfirm: () async {
@@ -411,19 +410,19 @@ class ThreadAppBarPopupMenuButton extends StatelessWidget {
               child: const Text('屏蔽Po饼干'),
             ),
           if (controller.isOnlyPoThread && !isBlockedPost && !isBlockedUser)
-            PopupMenuItem(
+            PopupMenuItem(height: 40.0, 
               onTap: () =>
                   AppRoutes.toThread(mainPostId: postId, mainPost: mainPost),
               child: const Text('取消只看Po'),
             ),
           if (mainPost != null)
-            PopupMenuItem(
+            PopupMenuItem(height: 40.0, 
               onTap: () =>
                   postListDialog(AddOrReplacePostTagDialog(post: mainPost)),
-              child: const Text('添加主串标签'),
+              child: const Text('添加主串标记'),
             ),
           if (isBlockedPost)
-            PopupMenuItem(
+            PopupMenuItem(height: 40.0, 
               onTap: () async {
                 await blacklist.unblockPost(postId);
                 controller.refresh();
@@ -432,7 +431,7 @@ class ThreadAppBarPopupMenuButton extends StatelessWidget {
               child: const Text('取消屏蔽主串'),
             ),
           if (isBlockedUser)
-            PopupMenuItem(
+            PopupMenuItem(height: 40.0, 
               onTap: () async {
                 await blacklist.unblockUser(mainPost.userHash);
                 controller.refresh();
@@ -441,7 +440,7 @@ class ThreadAppBarPopupMenuButton extends StatelessWidget {
               child: const Text('取消屏蔽Po饼干'),
             ),
           if (!isBlockedPost && !isBlockedUser)
-            PopupMenuItem(
+            PopupMenuItem(height: 40.0, 
               onTap: () {
                 openNewTab(controller.copyPage());
 
@@ -449,7 +448,7 @@ class ThreadAppBarPopupMenuButton extends StatelessWidget {
               },
               child: const Text('在新标签页打开'),
             ),
-          PopupMenuItem(
+          PopupMenuItem(height: 40.0, 
             onTap: () async {
               await Clipboard.setData(
                   ClipboardData(text: postId.toPostReference()));
@@ -458,7 +457,7 @@ class ThreadAppBarPopupMenuButton extends StatelessWidget {
             child: const Text('复制主串串号引用'),
           ),
           if (!isBlockedPost && !isBlockedUser)
-            PopupMenuItem(
+            PopupMenuItem(height: 40.0, 
               onTap: () {
                 openNewTabBackground(controller.copyPage());
 
@@ -743,30 +742,6 @@ class _ThreadBodyState extends State<ThreadBody> {
         post: post,
         page: postWithPage.page,
       ),
-      hoverActions: !post.isTipType
-          ? [
-              HoverQuickAction(
-                icon: Icons.reply_outlined,
-                tooltip: '引用回复 ${post.id.toPostNumber()}',
-                onTap: () => _replyPost(_controller, post.id),
-              ),
-              HoverQuickAction(
-                icon: Icons.tag,
-                tooltip: '复制串号引用',
-                onTap: () async {
-                  await Clipboard.setData(
-                      ClipboardData(text: post.id.toPostReference()));
-                  showToast('已复制 ${post.id.toPostReference()}');
-                },
-              ),
-              HoverQuickAction(
-                icon: Icons.label_outline,
-                tooltip: '添加标签',
-                onTap: () =>
-                    postListDialog(AddOrReplacePostTagDialog(post: post)),
-              ),
-            ]
-          : null,
       mouseCursor: SystemMouseCursors.basic,
       hoverColor: theme.colorScheme.onSurface.withValues(
         alpha: theme.brightness == Brightness.dark ? 0.05 : 0.035,
@@ -1082,7 +1057,7 @@ void _showThreadContextMenu({
       if (!post.isTipType)
         CursorContextMenuItem(
           icon: Icons.label_outline,
-          label: '添加标签',
+          label: '添加标记',
           onTap: () => postListDialog(AddOrReplacePostTagDialog(post: post)),
         ),
       if (!post.isTipType)

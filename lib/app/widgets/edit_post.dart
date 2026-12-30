@@ -18,7 +18,6 @@ import '../data/models/post.dart';
 import '../data/models/reply.dart';
 import '../data/services/draft.dart';
 import '../data/services/forum.dart';
-import '../data/services/image.dart';
 import '../data/services/persistent.dart';
 import '../data/services/settings.dart';
 import '../data/services/stack.dart';
@@ -58,6 +57,13 @@ typedef InsertTextCallback = void Function(String text, [int? offset]);
 
 typedef SetPostListCallback = void Function(
     PostList postList, int? forumId, String? poUserHash);
+
+/// 输入栏单行控件的统一高度。
+///
+/// compact IconButton 的高度是 40，而输入框胶囊和饼干按钮在桌面端
+/// compact 密度下只有 32，底部对齐的 Row 里中心会差 4 像素。
+/// 整栏控件统一到这个高度，单行时中心一致，多行时按钮与最后一行对齐。
+const double _composerControlHeight = 40.0;
 
 /// 发串/回串编辑器的承载布局模式
 enum EditPostLayoutMode {
@@ -130,11 +136,11 @@ class _ForumName extends StatelessWidget {
                 icon: Icon(
                   Icons.forum_outlined,
                   size: 15.0,
-                  color: AppTheme.highlightColor,
+                  color: AppTheme.highlightColorOf(context),
                 ),
                 label: ForumNameText(
                   forumName: forumName,
-                  textStyle: TextStyle(color: AppTheme.highlightColor),
+                  textStyle: TextStyle(color: AppTheme.highlightColorOf(context)),
                   maxLines: 1,
                 ),
               )
@@ -690,7 +696,7 @@ class _AttachDeviceInfo extends StatelessWidget {
           ),
           const Flexible(child: Text('附加应用和设备信息')),
           const SizedBox(width: 5),
-          const QuestionTooltip(message: '提供这些信息以便开发者更好地解决问题'),
+          const QuestionTooltip(message: '附带设备信息帮助排查'),
         ],
       );
 }
@@ -897,6 +903,10 @@ class _CookieListState extends State<_CookieList> {
             children: [
               for (final cookie in user.xdnmbCookies)
                 ListTile(
+                  dense: true,
+                  visualDensity: VisualDensity.compact,
+                  contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 20.0, vertical: 2.0),
                   tileColor: cookie.userHash == user.postCookie?.userHash
                       ? theme.focusColor
                       : null,
@@ -907,7 +917,8 @@ class _CookieListState extends State<_CookieList> {
                       Text(cookie.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: cookie.color)),
+                          style:
+                              TextStyle(color: cookie.color, fontSize: 15.0)),
                       if (cookie.name == widget.poUserHash)
                         Tag(
                             text: (snapshot.connectionState ==
@@ -984,7 +995,10 @@ class _CookieButton extends StatelessWidget {
                       ? theme.colorScheme.primary.withValues(alpha: 0.14)
                       : null,
                   padding: const EdgeInsets.symmetric(horizontal: 8.0),
-                  minimumSize: const Size(0, 34),
+                  minimumSize: const Size(0, _composerControlHeight),
+                  // 桌面端主题密度是 compact，会把 minimumSize 再缩掉 8，
+                  // 饼干胶囊实际只有 32 高，所以这里固定标准密度保住统一高度。
+                  visualDensity: VisualDensity.standard,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 onPressed: () {
@@ -1025,6 +1039,12 @@ class _CookieButton extends StatelessWidget {
             },
           )
         : TextButton(
+            style: TextButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 8.0),
+              minimumSize: const Size(0, _composerControlHeight),
+              visualDensity: VisualDensity.standard,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
             onPressed: () => AppRoutes.toUser(),
             child: const Text(
               '没有饼干',
@@ -1320,31 +1340,20 @@ class _PostSubmitter {
         }
       },
       onError: (e) async {
-        final message = GetPlatform.isIOS
-            ? '图片保存在相册'
-            : '图片保存在 ${ImageService.savePath} ';
-        if (title.isNotEmpty || name.isNotEmpty || content.isNotEmpty) {
+        if (title.isNotEmpty ||
+            name.isNotEmpty ||
+            content.isNotEmpty ||
+            imageData != null) {
           await PostDraftListService.to.addDraft(PostDraftData(
             title: title.isNotEmpty ? title : null,
             name: name.isNotEmpty ? name : null,
             content: content.isNotEmpty ? content : null,
+            imageData: imageData,
+            isWatermark: imageData != null ? isWatermark : null,
           ));
-
-          if (isPainted &&
-              imageData != null &&
-              await saveImageData(imageData)) {
-            showToast('发串失败，内容已保存为草稿，$message：${exceptionMessage(e)}');
-          } else {
-            showToast('发串失败，内容已保存为草稿：${exceptionMessage(e)}');
-          }
+          showToast('发串失败，内容已保存为草稿：${exceptionMessage(e)}');
         } else {
-          if (isPainted &&
-              imageData != null &&
-              await saveImageData(imageData)) {
-            showToast('发串失败，$message：${exceptionMessage(e)}');
-          } else {
-            showToast('发串失败：${exceptionMessage(e)}');
-          }
+          showToast('发串失败：${exceptionMessage(e)}');
         }
       },
     );
@@ -1506,7 +1515,7 @@ class InlineThreadComposerController extends ChangeNotifier {
   bool isAttachDeviceInfo = true;
   bool isExpanded = false;
 
-  /// 当前右侧第 4 栏展开的标签；为 null 表示右侧常驻面板收起
+  /// 当前右侧第 4 栏展开的标签页；为 null 表示右侧常驻面板收起
   ComposerPanelTab? dockedPanelTab;
 
   /// 模式切换前若已主动将草稿写入缓存，卸载时跳过重复覆盖，避免旧实例覆盖新实例输入
@@ -1760,6 +1769,12 @@ class InlineThreadComposerController extends ChangeNotifier {
     contentController.text = draft.content ?? '';
     contentController.selection =
         TextSelection.collapsed(offset: contentController.text.length);
+    if (draft.hasImage) {
+      setImage(bytes: draft.imageData, path: null);
+      if (draft.isWatermark != null) {
+        isWatermark = draft.isWatermark!;
+      }
+    }
     isExpanded =
         titleController.text.isNotEmpty || nameController.text.isNotEmpty;
     contentFocusNode.requestFocus();
@@ -1770,17 +1785,29 @@ class InlineThreadComposerController extends ChangeNotifier {
     if (draft.content?.isNotEmpty ?? false) {
       insertText(draft.content!);
     }
+    if (draft.hasImage && imageData == null && imagePath == null) {
+      setImage(bytes: draft.imageData, path: null);
+      if (draft.isWatermark != null) {
+        isWatermark = draft.isWatermark!;
+      }
+      notifyListeners();
+    }
   }
 
   void saveCurrentDraft() {
     final title = titleController.text;
     final name = nameController.text;
     final content = contentController.text;
-    if (title.isNotEmpty || name.isNotEmpty || content.isNotEmpty) {
+    if (title.isNotEmpty ||
+        name.isNotEmpty ||
+        content.isNotEmpty ||
+        imageData != null) {
       PostDraftListService.to.addDraft(PostDraftData(
         title: title.isNotEmpty ? title : null,
         name: name.isNotEmpty ? name : null,
         content: content.isNotEmpty ? content : null,
+        imageData: imageData,
+        isWatermark: imageData != null ? isWatermark : null,
       ));
       showToast('已保存为草稿');
     } else {
@@ -2004,7 +2031,7 @@ class _InlineThreadComposerBarState extends State<InlineThreadComposerBar> {
                             style: theme.textTheme.bodyMedium,
                             decoration: const InputDecoration(
                               isDense: true,
-                              hintText: '标题（可选）',
+                              hintText: '标题',
                               contentPadding: EdgeInsets.symmetric(
                                 horizontal: 8.0,
                                 vertical: 6.0,
@@ -2019,7 +2046,7 @@ class _InlineThreadComposerBarState extends State<InlineThreadComposerBar> {
                             style: theme.textTheme.bodyMedium,
                             decoration: const InputDecoration(
                               isDense: true,
-                              hintText: '名称（可选）',
+                              hintText: '名称',
                               contentPadding: EdgeInsets.symmetric(
                                 horizontal: 8.0,
                                 vertical: 6.0,
@@ -2050,7 +2077,7 @@ class _InlineThreadComposerBarState extends State<InlineThreadComposerBar> {
                         IconButton(
                           visualDensity: VisualDensity.compact,
                           tooltip: '全屏编辑',
-                          icon: const Icon(Icons.open_in_new, size: 18.0),
+                          icon: const Icon(Icons.fullscreen, size: 20.0),
                           onPressed: _c.openFullPage,
                         ),
                       ],
@@ -2097,7 +2124,7 @@ class _InlineThreadComposerBarState extends State<InlineThreadComposerBar> {
                   children: [
                     IconButton(
                       visualDensity: VisualDensity.compact,
-                      tooltip: _c.isExpanded ? '收起更多选项' : '展开标题/名称/草稿/画板',
+                      tooltip: _c.isExpanded ? '收起' : '展开更多',
                       color: _c.isExpanded ? theme.colorScheme.primary : null,
                       icon: Icon(
                         _c.isExpanded
@@ -2116,7 +2143,12 @@ class _InlineThreadComposerBarState extends State<InlineThreadComposerBar> {
                     const SizedBox(width: 2.0),
                     Expanded(
                       child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxHeight: 156.0),
+                        // 桌面端 compact 密度会把输入框实际高度缩到 32，
+                        // 用最小高度把胶囊保住统一的 40，与图标按钮同高。
+                        constraints: const BoxConstraints(
+                          minHeight: _composerControlHeight,
+                          maxHeight: 156.0,
+                        ),
                         child: TextField(
                           controller: _c.contentController,
                           focusNode: _c.contentFocusNode,
@@ -2127,16 +2159,21 @@ class _InlineThreadComposerBarState extends State<InlineThreadComposerBar> {
                           decoration: InputDecoration(
                             isDense: true,
                             hintText: _c.threadId != null
-                                ? '回复 ${_c.threadId!.toPostNumber()}… (Ctrl+Enter 发送)'
+                                ? '回复 ${_c.threadId!.toPostNumber()}…'
                                 : '输入回复内容…',
                             hintStyle: theme.textTheme.bodyMedium?.copyWith(
                               color: theme.hintColor,
                             ),
+                            // 窄屏下提示文字只占一行，避免胶囊被撑高错位。
+                            hintMaxLines: 1,
                             filled: true,
                             fillColor: fillColor,
+                            // 单行文字高约 14，上下各 13 正好凑满统一的
+                            // 40 高度，与相邻图标按钮同高同中心；多行时
+                            // 最后一行中心也落在底部 40 区域的中心。
                             contentPadding: const EdgeInsets.symmetric(
                               horizontal: 12.0,
-                              vertical: 9.0,
+                              vertical: 13.0,
                             ),
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(18.0),
@@ -2189,7 +2226,7 @@ class _InlineThreadComposerBarState extends State<InlineThreadComposerBar> {
                         tooltip: widget.canDockRightPanel
                             ? (dockedTab == ComposerPanelTab.emoticons
                                 ? '收起右侧表情面板'
-                                : '表情与字符画（悬停预览 / 点击常驻右侧）')
+                                : '表情与字符画')
                             : '表情与字符画',
                         color: (dockedTab == ComposerPanelTab.emoticons ||
                                 isPeeking)
@@ -2211,7 +2248,7 @@ class _InlineThreadComposerBarState extends State<InlineThreadComposerBar> {
                     ),
                     IconButton(
                       visualDensity: VisualDensity.compact,
-                      tooltip: '发送 (Ctrl+Enter)',
+                      tooltip: '发送',
                       color: canSend
                           ? (isDark
                               ? AppTheme.colorDark
@@ -2447,7 +2484,7 @@ class _EditPostState extends State<EditPost> {
   /// 手机底部抽屉模式下是否展示底部颜文字面板
   final RxBool _showMobileEmoticon = false.obs;
 
-  /// 宽屏双栏模式下右侧常驻面板当前标签（null = 收起）
+  /// 宽屏双栏模式下右侧常驻面板当前标签页（null = 收起）
   late final Rxn<ComposerPanelTab> _wideSideTab;
 
   EditPostCallback? _registeredCallback;
@@ -2525,11 +2562,16 @@ class _EditPostState extends State<EditPost> {
     final name = _nameController.text;
     final content = _contentController.text;
 
-    if (title.isNotEmpty || name.isNotEmpty || content.isNotEmpty) {
+    if (title.isNotEmpty ||
+        name.isNotEmpty ||
+        content.isNotEmpty ||
+        _imageData.value != null) {
       PostDraftListService.to.addDraft(PostDraftData(
         title: title.isNotEmpty ? title : null,
         name: name.isNotEmpty ? name : null,
         content: content.isNotEmpty ? content : null,
+        imageData: _imageData.value,
+        isWatermark: _imageData.value != null ? _isWatermark.value : null,
       ));
       showToast('已保存为草稿');
     } else {
@@ -2543,6 +2585,12 @@ class _EditPostState extends State<EditPost> {
     _contentController.text = draft.content ?? '';
     _contentController.selection =
         TextSelection.collapsed(offset: _contentController.text.length);
+    if (draft.hasImage) {
+      _insertImage(draft.imageData!);
+      if (draft.isWatermark != null) {
+        _isWatermark.value = draft.isWatermark!;
+      }
+    }
     _isExpanded.value =
         _titleController.text.isNotEmpty || _nameController.text.isNotEmpty;
     _contentFocusNode.requestFocus();
@@ -2551,6 +2599,14 @@ class _EditPostState extends State<EditPost> {
   void _appendDraft(PostDraftData draft) {
     if (draft.content?.isNotEmpty ?? false) {
       _insertText(draft.content!);
+    }
+    if (draft.hasImage &&
+        _imageData.value == null &&
+        _imagePath.value == null) {
+      _insertImage(draft.imageData!);
+      if (draft.isWatermark != null) {
+        _isWatermark.value = draft.isWatermark!;
+      }
     }
   }
 
@@ -2855,7 +2911,7 @@ class _EditPostState extends State<EditPost> {
                     icon: const Icon(Icons.more_horiz, size: 20.0),
                   ),
                   const SizedBox(width: 4.0),
-                  Flexible(
+                  Expanded(
                     child: _ForumName(
                       postListType: _postList.value.postListType,
                       forumId: _forumId.value,
@@ -2876,7 +2932,6 @@ class _EditPostState extends State<EditPost> {
                       ),
                     ),
                   ],
-                  const Spacer(),
                   Builder(
                     builder: (btnCtx) => IconButton(
                       visualDensity: VisualDensity.compact,
@@ -2897,7 +2952,7 @@ class _EditPostState extends State<EditPost> {
                       _mode == EditPostLayoutMode.dockedPane)
                     IconButton(
                       visualDensity: VisualDensity.compact,
-                      tooltip: '在独立页面中编辑',
+                      tooltip: '全屏编辑',
                       onPressed: () async {
                         final result = await AppRoutes.toEditPost(
                           postListType: _postList.value.postListType,
@@ -2940,8 +2995,11 @@ class _EditPostState extends State<EditPost> {
                           }
                         }
                       },
-                      icon: const Icon(Icons.open_in_new, size: 19.0),
+                      icon: const Icon(Icons.fullscreen, size: 21.0),
                     ),
+                  // 全屏与右侧的侧栏/关闭按钮拉开距离，避免误触关闭。
+                  if (useDualPane || widget.onClose != null)
+                    const SizedBox(width: 8.0),
                   if (useDualPane)
                     IconButton(
                       visualDensity: VisualDensity.compact,
@@ -2987,139 +3045,180 @@ class _EditPostState extends State<EditPost> {
                 final lineHeight = getLineHeight(context, 'A啊', textStyle);
                 // autocorrect: true
 
-                return SingleChildScrollViewWithScrollbar(
-                  child: Obx(
-                    () => Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (_isExpanded.value) ...[
-                          if (constraints.maxWidth >= 420.0)
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: TextField(
-                                    controller: _titleController,
-                                    style: textStyle,
-                                    decoration: const InputDecoration(
-                                      isDense: true,
-                                      hintText: '标题（可选）',
-                                    ),
-                                  ),
+                final compact = AppResponsive.isCompact(context);
+                return Obx(() {
+                  final headerFields = <Widget>[
+                    if (_isExpanded.value) ...[
+                      if (constraints.maxWidth >= 420.0)
+                        Row(
+                          children: [
+                            Expanded(
+                              child: TextField(
+                                controller: _titleController,
+                                style: textStyle,
+                                decoration: const InputDecoration(
+                                  isDense: true,
+                                  hintText: '标题',
                                 ),
-                                const SizedBox(width: 12.0),
-                                Expanded(
-                                  child: TextField(
-                                    controller: _nameController,
-                                    style: textStyle,
-                                    decoration: const InputDecoration(
-                                      isDense: true,
-                                      hintText: '名称（可选）',
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            )
-                          else ...[
-                            TextField(
-                              controller: _titleController,
-                              style: textStyle,
-                              decoration: const InputDecoration(
-                                isDense: true,
-                                hintText: '标题',
                               ),
                             ),
-                            TextField(
-                              controller: _nameController,
-                              style: textStyle,
-                              decoration: const InputDecoration(
-                                isDense: true,
-                                hintText: '名称',
+                            const SizedBox(width: 12.0),
+                            Expanded(
+                              child: TextField(
+                                controller: _nameController,
+                                style: textStyle,
+                                decoration: const InputDecoration(
+                                  isDense: true,
+                                  hintText: '名称',
+                                ),
                               ),
                             ),
                           ],
-                          const SizedBox(height: 8.0),
-                        ],
-                        if (_postList.value.postListType.isForum &&
-                            _forumId.value == EditPost.dutyRoomId) ...[
-                          _ReportReason(
-                            reportReason: _reportReason.value,
-                            onReportReason: (text) =>
-                                _reportReason.value = text,
+                        )
+                      else ...[
+                        TextField(
+                          controller: _titleController,
+                          style: textStyle,
+                          decoration: const InputDecoration(
+                            isDense: true,
+                            hintText: '标题',
                           ),
-                          const SizedBox(height: 6.0),
-                        ],
+                        ),
+                        TextField(
+                          controller: _nameController,
+                          style: textStyle,
+                          decoration: const InputDecoration(
+                            isDense: true,
+                            hintText: '名称',
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 8.0),
+                    ],
+                    if (_postList.value.postListType.isForum &&
+                        _forumId.value == EditPost.dutyRoomId) ...[
+                      _ReportReason(
+                        reportReason: _reportReason.value,
+                        onReportReason: (text) =>
+                            _reportReason.value = text,
+                      ),
+                      const SizedBox(height: 6.0),
+                    ],
+                  ];
+
+                  Widget contentField({required bool expands}) {
+                    return TextField(
+                      controller: _contentController,
+                      focusNode: _contentFocusNode,
+                      style: textStyle,
+                      expands: expands,
+                      maxLines: null,
+                      minLines: expands
+                          ? null
+                          : max(
+                              ((constraints.maxHeight -
+                                          (_isExpanded.value ? 64.0 : 28.0)) ~/
+                                      max(lineHeight, 16.0)),
+                              4,
+                            ),
+                      textAlignVertical: TextAlignVertical.top,
+                      decoration: InputDecoration(
+                        isDense: true,
+                        contentPadding: const EdgeInsets.all(12.0),
+                        hintText: '正文',
+                        filled: true,
+                        fillColor: fillColor,
+                        enabledBorder: border,
+                        focusedBorder: OutlineInputBorder(
+                          borderSide: BorderSide(
+                            color: theme.colorScheme.primary.withValues(
+                              alpha: 0.55,
+                            ),
+                          ),
+                          borderRadius: BorderRadius.circular(10.0),
+                        ),
+                      ),
+                    );
+                  }
+
+                  final image =
+                      (_imagePath.value != null || _imageData.value != null)
+                      ? _Image(
+                          maxWidth: constraints.maxWidth / 3.0,
+                          maxHeight: max(120.0, constraints.maxHeight - 40.0),
+                          imagePath: _imagePath.value,
+                          imageData: _imageData.value,
+                          isWatermark: _isWatermark.value,
+                          imageConfig: _imageConfig.value,
+                          onCancel: () {
+                            _imagePath.value = null;
+                            _imageData.value = null;
+                            _imageConfig.value = null;
+                          },
+                          onWatermark: (v) => _isWatermark.value = v,
+                          onImageConfig: (cfg) =>
+                              _imageConfig.value = cfg,
+                          onLoadImageFile: (bytes) =>
+                              _imageData.value = bytes,
+                          onPaintImage: _insertImage,
+                          onImageDimensions: (w, h) {
+                            _imageWidth = w;
+                            _imageHeight = h;
+                          },
+                          onOpenImageSettings: (btnCtx) =>
+                              _toggleWideSideTab(
+                                btnCtx,
+                                ComposerPanelTab.image,
+                                useDualPane: useDualPane,
+                              ),
+                        )
+                      : null;
+
+                  if (compact) {
+                    // 窄屏正文框填满可用高度，框下不留死空高，
+                    // 长文在框内滚动。
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ...headerFields,
+                        Expanded(
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (image != null) ...[
+                                Align(
+                                  alignment: Alignment.topLeft,
+                                  child: image,
+                                ),
+                                const SizedBox(width: 8.0),
+                              ],
+                              Expanded(child: contentField(expands: true)),
+                            ],
+                          ),
+                        ),
+                      ],
+                    );
+                  }
+
+                  return SingleChildScrollViewWithScrollbar(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ...headerFields,
                         Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            if (_imagePath.value != null ||
-                                _imageData.value != null) ...[
-                              _Image(
-                                maxWidth: constraints.maxWidth / 3.0,
-                                maxHeight: max(120.0, constraints.maxHeight - 40.0),
-                                imagePath: _imagePath.value,
-                                imageData: _imageData.value,
-                                isWatermark: _isWatermark.value,
-                                imageConfig: _imageConfig.value,
-                                onCancel: () {
-                                  _imagePath.value = null;
-                                  _imageData.value = null;
-                                  _imageConfig.value = null;
-                                },
-                                onWatermark: (v) => _isWatermark.value = v,
-                                onImageConfig: (cfg) =>
-                                    _imageConfig.value = cfg,
-                                onLoadImageFile: (bytes) =>
-                                    _imageData.value = bytes,
-                                onPaintImage: _insertImage,
-                                onImageDimensions: (w, h) {
-                                  _imageWidth = w;
-                                  _imageHeight = h;
-                                },
-                                onOpenImageSettings: (btnCtx) =>
-                                    _toggleWideSideTab(
-                                  btnCtx,
-                                  ComposerPanelTab.image,
-                                  useDualPane: useDualPane,
-                                ),
-                              ),
+                            if (image != null) ...[
+                              image,
                               const SizedBox(width: 8.0),
                             ],
-                            Expanded(
-                              child: TextField(
-                                controller: _contentController,
-                                focusNode: _contentFocusNode,
-                                style: textStyle,
-                                maxLines: null,
-                                minLines: max(
-                                  ((constraints.maxHeight -
-                                              (_isExpanded.value ? 64.0 : 28.0)) ~/
-                                          max(lineHeight, 16.0)),
-                                  4,
-                                ),
-                                textAlignVertical: TextAlignVertical.top,
-                                decoration: InputDecoration(
-                                  isDense: true,
-                                  contentPadding: const EdgeInsets.all(12.0),
-                                  hintText: '正文 (Ctrl+Enter 发送)',
-                                  filled: true,
-                                  fillColor: fillColor,
-                                  enabledBorder: border,
-                                  focusedBorder: OutlineInputBorder(
-                                    borderSide: BorderSide(
-                                      color: theme.colorScheme.primary
-                                          .withValues(alpha: 0.55),
-                                    ),
-                                    borderRadius: BorderRadius.circular(10.0),
-                                  ),
-                                ),
-                              ),
-                            ),
+                            Expanded(child: contentField(expands: false)),
                           ],
                         ),
                       ],
                     ),
-                  ),
-                );
+                  );
+                });
               },
             ),
           ),
@@ -3140,7 +3239,10 @@ class _EditPostState extends State<EditPost> {
                 _isMobileBottomSheet && _showMobileEmoticon.value;
 
             return Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4.0),
+              // 窄屏去掉工具栏上下留白，整栏只剩按钮本身的 40 高。
+              padding: AppResponsive.isCompact(context)
+                  ? EdgeInsets.zero
+                  : const EdgeInsets.symmetric(vertical: 4.0),
               child: Row(
                 children: [
                   Expanded(
@@ -3166,7 +3268,7 @@ class _EditPostState extends State<EditPost> {
                             childBuilder: (btnCtx, isPeeking) => IconButton(
                               visualDensity: VisualDensity.compact,
                               tooltip: useDualPane
-                                  ? '表情与字符画（悬停预览 / 点击展开右侧栏）'
+                                  ? '表情与字符画'
                                   : '表情与字符画',
                               color: (activeTab == ComposerPanelTab.emoticons ||
                                       mobileEmoticonActive ||
@@ -3245,7 +3347,7 @@ class _EditPostState extends State<EditPost> {
                   ),
                   IconButton(
                     visualDensity: VisualDensity.compact,
-                    tooltip: '发送 (Ctrl+Enter)',
+                    tooltip: '发送',
                     color: isDark
                         ? AppTheme.colorDark
                         : theme.colorScheme.primary,
@@ -3358,7 +3460,8 @@ class _EditPostState extends State<EditPost> {
             if (!_showMobileEmoticon.value &&
                 !data.isKeyboardVisible &&
                 padding.bottom > 0.0)
-              SizedBox(height: padding.bottom),
+              // 图标下只留 8 的手势区缓冲，不再整段垫安全区空高。
+              SizedBox(height: min(padding.bottom, 8.0)),
           ],
         );
       }),

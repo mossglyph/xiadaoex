@@ -17,6 +17,12 @@ class PageViewTabBar extends StatefulWidget implements PreferredSizeWidget {
 
   final Color? indicatorColor;
 
+  /// 分类文字颜色。默认沿用顶栏上的白色；
+  /// 分类条不在顶栏里时传入与分类条底色配套的前景色。
+  final Color? labelColor;
+
+  final Color? unselectedLabelColor;
+
   /// [PageViewTabBar] 的 index 变化时调用，参数是 index
   final ValueChanged<int> onIndex;
 
@@ -39,6 +45,8 @@ class PageViewTabBar extends StatefulWidget implements PreferredSizeWidget {
       required this.pageController,
       required this.initialIndex,
       this.indicatorColor,
+      this.labelColor,
+      this.unselectedLabelColor,
       required this.onIndex,
       required this.tabs});
 
@@ -107,6 +115,8 @@ class _PageViewTabBarState extends State<PageViewTabBar>
   Widget build(BuildContext context) => TabBar(
       controller: _controller,
       indicatorColor: widget.indicatorColor,
+      labelColor: widget.labelColor,
+      unselectedLabelColor: widget.unselectedLabelColor,
       indicatorWeight: PageViewTabBar.indicatorWeight,
       tabs: widget.tabs);
 }

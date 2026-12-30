@@ -23,6 +23,7 @@ import '../utils/emoticons.dart';
 import '../utils/extensions.dart';
 import '../utils/history.dart';
 import '../utils/image.dart';
+import '../utils/responsive.dart';
 import '../utils/text.dart';
 import '../utils/theme.dart';
 import '../utils/toast.dart';
@@ -36,7 +37,7 @@ import 'tag.dart';
 /// 颜文字插入回调，[offset] 为光标偏移量
 typedef ComposerInsertTextCallback = void Function(String text, [int? offset]);
 
-/// Telegram 风格右侧常驻/悬浮发串辅助面板的功能标签
+/// Telegram 风格右侧常驻/悬浮发串辅助面板的功能标签页
 enum ComposerPanelTab {
   emoticons,
   tools,
@@ -336,7 +337,7 @@ class _EmoticonPickerViewState extends State<EmoticonPickerView> {
   OverlayEntry? _asciiPreviewEntry;
   Timer? _asciiPreviewExitTimer;
 
-  /// 自定义标签内联添加/编辑状态
+  /// 自定义颜文字内联添加/编辑状态
   bool _editingCustom = false;
   EmoticonData? _editingTarget;
   final GlobalKey<FormState> _customFormKey = GlobalKey<FormState>();
@@ -475,7 +476,7 @@ class _EmoticonPickerViewState extends State<EmoticonPickerView> {
                     maxHeight: previewRect.height,
                   ),
                   child: TelegramPopoverSurface(
-                    borderRadius: 12.0,
+                    borderRadius: 10.0,
                     child: Padding(
                       padding: const EdgeInsets.all(12.0),
                       child: Column(
@@ -745,9 +746,6 @@ class _EmoticonPickerViewState extends State<EmoticonPickerView> {
   }) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
-    final chipBg = isDark
-        ? Colors.white.withValues(alpha: 0.05)
-        : Colors.black.withValues(alpha: 0.035);
     final hoverBg = theme.colorScheme.primary.withValues(
       alpha: isDark ? 0.25 : 0.12,
     );
@@ -756,7 +754,8 @@ class _EmoticonPickerViewState extends State<EmoticonPickerView> {
       width: width,
       height: height,
       child: _HoverableChip(
-        backgroundColor: chipBg,
+        // 静止状态不要框和背景，只在悬停时高亮
+        backgroundColor: Colors.transparent,
         hoverColor: hoverBg,
         padding: const EdgeInsets.symmetric(horizontal: 6.0, vertical: 4.0),
         alignment: Alignment.center,
@@ -914,11 +913,6 @@ class _EmoticonPickerViewState extends State<EmoticonPickerView> {
     bool isCustom = false,
   }) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final cardBg = isDark
-        ? Colors.white.withValues(alpha: 0.05)
-        : Colors.black.withValues(alpha: 0.035);
-    final borderColor = theme.dividerColor.withValues(alpha: 0.3);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -945,8 +939,9 @@ class _EmoticonPickerViewState extends State<EmoticonPickerView> {
                         _scheduleHideAsciiPreview(item);
                       }
                     },
+                    // 静止状态不要边框卡片，只留内容，悬停时靠 InkWell 高亮
                     child: Material(
-                      color: cardBg,
+                      color: Colors.transparent,
                       borderRadius: BorderRadius.circular(10.0),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(10.0),
@@ -956,17 +951,8 @@ class _EmoticonPickerViewState extends State<EmoticonPickerView> {
                               ClipboardData(text: item.text));
                           showToast('已复制 ${item.name}');
                         },
-                        child: Container(
+                        child: Padding(
                           padding: const EdgeInsets.all(8.0),
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(10.0),
-                            border: Border.all(
-                              color: _hoveredAsciiArt == item
-                                  ? theme.colorScheme.primary
-                                      .withValues(alpha: 0.65)
-                                  : borderColor,
-                            ),
-                          ),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             mainAxisSize: MainAxisSize.min,
@@ -1222,13 +1208,6 @@ class _EmoticonPickerViewState extends State<EmoticonPickerView> {
                     style: theme.textTheme.bodyMedium
                         ?.copyWith(color: theme.hintColor),
                   ),
-                  const SizedBox(height: 4.0),
-                  Text(
-                    '点击任意颜文字或字符画即可自动记录在这里',
-                    style: theme.textTheme.bodySmall
-                        ?.copyWith(color: theme.hintColor),
-                    textAlign: TextAlign.center,
-                  ),
                 ],
               ),
             ),
@@ -1450,7 +1429,11 @@ class _EmoticonPickerViewState extends State<EmoticonPickerView> {
             if (!_editingCustom) _buildCategoryBar(context),
             const Divider(height: 1.0, thickness: 0.8),
             Expanded(child: _buildBody(context)),
-            if (!_editingCustom && widget.showQuickFormatBar)
+            // 窄屏底部工具栏已有防剧透与全角空格，面板底部不再重复；
+            // 宽屏保留这一行。
+            if (!_editingCustom &&
+                widget.showQuickFormatBar &&
+                !AppResponsive.isCompact(context))
               _buildQuickFormatBar(context),
           ],
         );
@@ -1849,6 +1832,18 @@ class ComposerDraftsPanel extends StatelessWidget {
                                         ?.copyWith(fontSize: 13.0),
                                   ),
                                 ),
+                              if (draft.hasImage)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 6.0),
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(8.0),
+                                    child: Image.memory(
+                                      draft.imageData!,
+                                      height: 90.0,
+                                      fit: BoxFit.cover,
+                                    ),
+                                  ),
+                                ),
                               const SizedBox(height: 6.0),
                               Row(
                                 children: [
@@ -2145,7 +2140,7 @@ class ComposerForumPanel extends StatefulWidget {
 
 class _ComposerForumPanelState extends State<ComposerForumPanel> {
   final TextEditingController _searchController = TextEditingController();
-  final Set<int> _collapsedGroupIds = <int>{};
+  final Set<String> _collapsedGroupIds = <String>{};
   String _query = '';
 
   @override
@@ -2166,8 +2161,7 @@ class _ComposerForumPanelState extends State<ComposerForumPanel> {
     }
 
     final forumService = ForumListService.to;
-    final sections = forumService.groupSectionsFor(
-      forumService.forums,
+    final entries = forumService.treeEntriesFor(
       onlyForum: true,
     );
     final trimmed = _query.trim().toLowerCase();
@@ -2221,8 +2215,155 @@ class _ComposerForumPanelState extends State<ComposerForumPanel> {
           child: ListView(
             padding: const EdgeInsets.symmetric(vertical: 6.0, horizontal: 8.0),
             children: [
-              for (final section in sections) ...[
-                () {
+              for (final entry in entries)
+                switch (entry) {
+                  ForumTreeFavoritesEntry(:final forums) => () {
+                  final filteredForums = trimmed.isEmpty
+                      ? forums
+                      : forums.where((f) {
+                          final plain =
+                              htmlToPlainText(context, f.forumDisplayName)
+                                  .toLowerCase();
+                          return plain.contains(trimmed) ||
+                              f.name.toLowerCase().contains(trimmed);
+                        }).toList();
+                  if (filteredForums.isEmpty) return const SizedBox.shrink();
+
+                  final collapsed = trimmed.isEmpty &&
+                      _collapsedGroupIds.contains('__favorites__');
+
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      InkWell(
+                        borderRadius: BorderRadius.circular(8.0),
+                        onTap: () => setState(() {
+                          if (!_collapsedGroupIds.remove('__favorites__')) {
+                            _collapsedGroupIds.add('__favorites__');
+                          }
+                        }),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8.0,
+                            vertical: 6.0,
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.star,
+                                size: 14.0,
+                                color: isDark
+                                    ? Colors.amber.shade400
+                                    : Colors.amber.shade800,
+                              ),
+                              const SizedBox(width: 4.0),
+                              Expanded(
+                                child: Text(
+                                  '收藏',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              Icon(
+                                collapsed
+                                    ? Icons.chevron_right
+                                    : Icons.expand_more,
+                                size: 18.0,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      if (!collapsed)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6.0),
+                          child: Wrap(
+                            spacing: 6.0,
+                            runSpacing: 6.0,
+                            children: [
+                              for (final forum in filteredForums)
+                                _HoverableChip(
+                                  backgroundColor:
+                                      forum.id == widget.selectedForumId
+                                          ? theme.colorScheme.primary
+                                              .withValues(alpha: 0.16)
+                                          : (isDark
+                                              ? Colors.white
+                                                  .withValues(alpha: 0.05)
+                                              : Colors.black
+                                                  .withValues(alpha: 0.035)),
+                                  hoverColor: theme.colorScheme.primary
+                                      .withValues(alpha: 0.14),
+                                  onTap: () => widget.onSelect(forum),
+                                  child: ForumName(
+                                    forumId: forum.id,
+                                    isTimeline: forum.isTimeline,
+                                    textStyle:
+                                        theme.textTheme.bodyMedium?.copyWith(
+                                      fontSize: 13.0,
+                                      fontWeight:
+                                          forum.id == widget.selectedForumId
+                                              ? FontWeight.w700
+                                              : null,
+                                    ),
+                                    maxLines: 1,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  );
+                    }(),
+                  ForumTreeRootEntry(:final forum) => () {
+                      if (trimmed.isNotEmpty) {
+                        final plain =
+                            htmlToPlainText(context, forum.forumDisplayName)
+                                .toLowerCase();
+                        if (!plain.contains(trimmed) &&
+                            !forum.name.toLowerCase().contains(trimmed)) {
+                          return const SizedBox.shrink();
+                        }
+                      }
+                      return Padding(
+                        padding: const EdgeInsets.only(
+                            left: 8.0, top: 2.0, bottom: 6.0),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: _HoverableChip(
+                            backgroundColor:
+                                forum.id == widget.selectedForumId
+                                    ? theme.colorScheme.primary
+                                        .withValues(alpha: 0.16)
+                                    : (isDark
+                                        ? Colors.white
+                                            .withValues(alpha: 0.05)
+                                        : Colors.black
+                                            .withValues(alpha: 0.035)),
+                            hoverColor: theme.colorScheme.primary
+                                .withValues(alpha: 0.14),
+                            onTap: () => widget.onSelect(forum),
+                            child: ForumName(
+                              forumId: forum.id,
+                              isTimeline: forum.isTimeline,
+                              textStyle:
+                                  theme.textTheme.bodyMedium?.copyWith(
+                                fontSize: 13.0,
+                                fontWeight:
+                                    forum.id == widget.selectedForumId
+                                        ? FontWeight.w700
+                                        : null,
+                              ),
+                              maxLines: 1,
+                            ),
+                          ),
+                        ),
+                      );
+                    }(),
+                  ForumTreeGroupEntry(:final section) => () {
                   final filteredForums = trimmed.isEmpty
                       ? section.forums
                       : section.forums.where((f) {
@@ -2315,8 +2456,8 @@ class _ComposerForumPanelState extends State<ComposerForumPanel> {
                         ),
                     ],
                   );
-                }(),
-              ],
+                    }(),
+                },
             ],
           ),
         ),
@@ -2488,6 +2629,22 @@ class _ComposerImagePanelState extends State<ComposerImagePanel> {
           onChanged: (v) {
             cfg.quality = v.round();
             _applyConfig(cfg);
+          },
+        ),
+        FutureBuilder<int>(
+          key: ValueKey(
+              '${widget.imageData!.lengthInBytes}-${cfg.quality}-${cfg.mirror}-${cfg.rotate}'),
+          future: getImage(widget.imageData!, cfg.copy())
+              .then((image) => image.data.length),
+          builder: (context, snapshot) {
+            final original = formatImageBytes(widget.imageData!.lengthInBytes);
+            final compressed = snapshot.hasData
+                ? formatImageBytes(snapshot.data!)
+                : '计算中';
+            return Text(
+              '$original → $compressed / 上限 2 MB',
+              style: theme.textTheme.bodySmall,
+            );
           },
         ),
       ],

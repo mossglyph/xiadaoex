@@ -237,8 +237,6 @@ class PersistentDataService extends GetxService {
   void clearRecentEmoticons() {
     recentEmoticons = const <String>[];
   }
-
-  // TODO: 可以移除 flutter_keyboard_visibility？
   @override
   void onInit() async {
     super.onInit();

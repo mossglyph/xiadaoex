@@ -77,14 +77,13 @@ class InputDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        contentPadding:
-            const EdgeInsets.symmetric(vertical: 10.0, horizontal: 20.0),
-        actionsPadding: const EdgeInsets.only(bottom: 10.0),
-        actionsAlignment: MainAxisAlignment.spaceAround,
+        titlePadding: const EdgeInsets.fromLTRB(20.0, 18.0, 20.0, 0.0),
+        contentPadding: const EdgeInsets.fromLTRB(20.0, 14.0, 20.0, 8.0),
+        buttonPadding: const EdgeInsets.symmetric(horizontal: 4.0),
         title: title,
         content: ConstrainedBox(
-          constraints:
-              const BoxConstraints(maxWidth: AppResponsive.dialogMaxWidth),
+          constraints: const BoxConstraints(
+              maxWidth: AppResponsive.dialogContentMaxWidth),
           child: SingleChildScrollViewWithScrollbar(child: content),
         ),
         actions: actions,
@@ -108,6 +107,9 @@ class ConfirmCancelDialog extends StatelessWidget {
 
   final String? cancelText;
 
+  /// 长文本内容走宽档，和公告、版规同一档宽度。
+  final bool wide;
+
   const ConfirmCancelDialog(
       {super.key,
       this.title,
@@ -117,22 +119,28 @@ class ConfirmCancelDialog extends StatelessWidget {
       this.onConfirm,
       this.onCancel,
       this.confirmText,
-      this.cancelText})
+      this.cancelText,
+      this.wide = false})
       : assert(titleWidget == null || title == null),
         assert(contentWidget == null || content == null);
 
   @override
   Widget build(BuildContext context) {
-    final fontSize = Theme.of(context).textTheme.titleMedium?.fontSize;
-
     return AlertDialog(
-      actionsPadding:
-          const EdgeInsets.only(left: 10.0, right: 10.0, bottom: 10.0),
+      constraints: wide
+          ? const BoxConstraints(
+              minWidth: 272.0, maxWidth: AppResponsive.wideDialogMaxWidth)
+          : null,
+      titlePadding: const EdgeInsets.fromLTRB(20.0, 18.0, 20.0, 0.0),
+      contentPadding: const EdgeInsets.fromLTRB(20.0, 14.0, 20.0, 8.0),
+      buttonPadding: const EdgeInsets.symmetric(horizontal: 4.0),
       title: titleWidget ?? (title != null ? Text(title!) : null),
       content: (content != null || contentWidget != null)
           ? ConstrainedBox(
-              constraints:
-                  const BoxConstraints(maxWidth: AppResponsive.dialogMaxWidth),
+              constraints: BoxConstraints(
+                  maxWidth: wide
+                      ? AppResponsive.wideDialogContentMaxWidth
+                      : AppResponsive.dialogContentMaxWidth),
               child: SingleChildScrollViewWithScrollbar(
                   child: contentWidget ?? Text(content!)),
             )
@@ -140,16 +148,14 @@ class ConfirmCancelDialog extends StatelessWidget {
       actions: (onConfirm != null || onCancel != null)
           ? [
               if (onCancel != null)
-                TextButton(
+                OutlinedButton(
                   onPressed: onCancel!,
-                  child: Text(cancelText ?? '取消',
-                      style: TextStyle(fontSize: fontSize)),
+                  child: Text(cancelText ?? '取消'),
                 ),
               if (onConfirm != null)
-                TextButton(
+                ElevatedButton(
                   onPressed: onConfirm!,
-                  child: Text(confirmText ?? '确定',
-                      style: TextStyle(fontSize: fontSize)),
+                  child: Text(confirmText ?? '确定'),
                 ),
             ]
           : null,
@@ -204,9 +210,11 @@ class _NoticeDialogState extends State<NoticeDialog> {
     final maxContentHeight = MediaQuery.sizeOf(context).height * 0.58;
 
     return AlertDialog(
-      actionsPadding:
-          const EdgeInsets.only(left: 20.0, right: 20.0, bottom: 16.0),
-      contentPadding: const EdgeInsets.fromLTRB(24.0, 12.0, 24.0, 8.0),
+      constraints: const BoxConstraints(
+          minWidth: 272.0, maxWidth: AppResponsive.wideDialogMaxWidth),
+      titlePadding: const EdgeInsets.fromLTRB(20.0, 18.0, 20.0, 0.0),
+      contentPadding: const EdgeInsets.fromLTRB(20.0, 14.0, 20.0, 8.0),
+      buttonPadding: const EdgeInsets.symmetric(horizontal: 4.0),
       title: ListenBuilder(
           listenable: data.noticeDateListenable,
           builder: (context, child) => data.noticeDate != null
@@ -214,7 +222,7 @@ class _NoticeDialogState extends State<NoticeDialog> {
               : const Text('公告')),
       content: ConstrainedBox(
         constraints: BoxConstraints(
-          maxWidth: AppResponsive.dialogMaxWidth,
+          maxWidth: AppResponsive.wideDialogContentMaxWidth,
           maxHeight: maxContentHeight,
         ),
         child: SingleChildScrollViewWithScrollbar(
@@ -249,8 +257,8 @@ class _NoticeDialogState extends State<NoticeDialog> {
       ),
       actions: [
         ConstrainedBox(
-          constraints:
-              const BoxConstraints(maxWidth: AppResponsive.dialogMaxWidth),
+          constraints: const BoxConstraints(
+              maxWidth: AppResponsive.wideDialogContentMaxWidth),
           child: Row(
             mainAxisAlignment: widget.showCheckbox
                 ? MainAxisAlignment.spaceBetween
@@ -280,17 +288,14 @@ class _NoticeDialogState extends State<NoticeDialog> {
                     ],
                   ),
                 ),
-              TextButton(
+              ElevatedButton(
                 onPressed: () {
                   if (widget.showCheckbox) {
                     settings.showNotice = !isChecked.value;
                   }
                   postListBack();
                 },
-                child: Text(
-                  '确定',
-                  style: TextStyle(fontSize: textStyle?.fontSize),
-                ),
+                child: const Text('确定'),
               ),
             ],
           ),
@@ -406,7 +411,11 @@ class _ForumRuleDialogState extends State<ForumRuleDialog> {
         final forum = forums.forum(widget.forumId);
 
         return AlertDialog(
-          actionsPadding: const EdgeInsets.only(right: 20.0, bottom: 16.0),
+          constraints: const BoxConstraints(
+              minWidth: 272.0, maxWidth: AppResponsive.wideDialogMaxWidth),
+          titlePadding: const EdgeInsets.fromLTRB(20.0, 18.0, 20.0, 0.0),
+          contentPadding: const EdgeInsets.fromLTRB(20.0, 14.0, 20.0, 8.0),
+          buttonPadding: const EdgeInsets.symmetric(horizontal: 4.0),
           title: forum != null
               ? ForumName(
                   forumId: forum.id,
@@ -416,7 +425,7 @@ class _ForumRuleDialogState extends State<ForumRuleDialog> {
               : const Text('版规'),
           content: ConstrainedBox(
             constraints: BoxConstraints(
-              maxWidth: AppResponsive.dialogMaxWidth,
+              maxWidth: AppResponsive.wideDialogContentMaxWidth,
               maxHeight: MediaQuery.sizeOf(context).height * 0.62,
             ),
             child: SingleChildScrollViewWithScrollbar(
@@ -446,14 +455,9 @@ class _ForumRuleDialogState extends State<ForumRuleDialog> {
             ),
           ),
           actions: [
-            TextButton(
+            ElevatedButton(
               onPressed: () => postListBack(),
-              child: Text(
-                '确定',
-                style: TextStyle(
-                  fontSize: Theme.of(context).textTheme.titleMedium?.fontSize,
-                ),
-              ),
+              child: const Text('确定'),
             ),
           ],
         );
@@ -461,8 +465,6 @@ class _ForumRuleDialogState extends State<ForumRuleDialog> {
     );
   }
 }
-
-// TODO: SimpleDialog 自动显示 scrollbar
 class NewTab extends StatelessWidget {
   final int mainPostId;
 
@@ -483,7 +485,7 @@ class NewTab extends StatelessWidget {
       this.text});
 
   @override
-  Widget build(BuildContext context) => SimpleDialogOption(
+  Widget build(BuildContext context) => SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
         onPressed: () {
           final controller = ThreadController(
               id: mainPostId,
@@ -496,7 +498,7 @@ class NewTab extends StatelessWidget {
         },
         child: Text(
           text ?? '在新标签页打开',
-          style: Theme.of(context).textTheme.titleMedium,
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0),
         ),
       );
 }
@@ -521,7 +523,7 @@ class NewTabBackground extends StatelessWidget {
       this.text});
 
   @override
-  Widget build(BuildContext context) => SimpleDialogOption(
+  Widget build(BuildContext context) => SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
         onPressed: () {
           final controller = ThreadController(
               id: mainPostId,
@@ -534,7 +536,7 @@ class NewTabBackground extends StatelessWidget {
         },
         child: Text(
           text ?? '在新标签页后台打开',
-          style: Theme.of(context).textTheme.titleMedium,
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0),
         ),
       );
 }
@@ -547,7 +549,7 @@ class CopyPostReference extends StatelessWidget {
   const CopyPostReference(this.postId, {super.key, this.text});
 
   @override
-  Widget build(BuildContext context) => SimpleDialogOption(
+  Widget build(BuildContext context) => SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
         onPressed: () async {
           await Clipboard.setData(
               ClipboardData(text: postId.toPostReference()));
@@ -556,7 +558,7 @@ class CopyPostReference extends StatelessWidget {
         },
         child: Text(
           text ?? '复制串号引用',
-          style: Theme.of(context).textTheme.titleMedium,
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0),
         ),
       );
 }
@@ -567,7 +569,7 @@ class CopyPostContent extends StatelessWidget {
   const CopyPostContent(this.post, {super.key});
 
   @override
-  Widget build(BuildContext context) => SimpleDialogOption(
+  Widget build(BuildContext context) => SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
         onPressed: () async {
           await Clipboard.setData(
               ClipboardData(text: htmlToPlainText(context, post.content)));
@@ -576,7 +578,7 @@ class CopyPostContent extends StatelessWidget {
               : '已复制串的内容');
           postListBack();
         },
-        child: Text('复制串的内容', style: Theme.of(context).textTheme.titleMedium),
+        child: Text('复制串的内容', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0)),
       );
 }
 
@@ -586,7 +588,7 @@ class Report extends StatelessWidget {
   const Report(this.postId, {super.key});
 
   @override
-  Widget build(BuildContext context) => SimpleDialogOption(
+  Widget build(BuildContext context) => SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
         onPressed: () {
           postListBack();
           AppRoutes.toEditPost(
@@ -596,7 +598,7 @@ class Report extends StatelessWidget {
             content: '${postId.toPostReference()}\n',
           );
         },
-        child: Text('举报', style: Theme.of(context).textTheme.titleMedium),
+        child: Text('举报', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0)),
       );
 }
 
@@ -608,7 +610,7 @@ class BlockPost extends StatelessWidget {
   const BlockPost({super.key, required this.postId, this.onBlock});
 
   @override
-  Widget build(BuildContext context) => SimpleDialogOption(
+  Widget build(BuildContext context) => SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
         onPressed: () async {
           final result = await postListDialog<bool>(ConfirmCancelDialog(
             content: '确定屏蔽串号 ${postId.toPostNumber()} ？',
@@ -624,7 +626,7 @@ class BlockPost extends StatelessWidget {
             postListBack();
           }
         },
-        child: Text('屏蔽串号', style: Theme.of(context).textTheme.titleMedium),
+        child: Text('屏蔽串号', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0)),
       );
 }
 
@@ -636,7 +638,7 @@ class BlockUser extends StatelessWidget {
   const BlockUser({super.key, required this.userHash, this.onBlock});
 
   @override
-  Widget build(BuildContext context) => SimpleDialogOption(
+  Widget build(BuildContext context) => SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
         onPressed: () async {
           final result = await postListDialog<bool>(ConfirmCancelDialog(
             // autocorrect: false
@@ -654,7 +656,7 @@ class BlockUser extends StatelessWidget {
             postListBack();
           }
         },
-        child: Text('屏蔽饼干', style: Theme.of(context).textTheme.titleMedium),
+        child: Text('屏蔽饼干', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0)),
       );
 }
 
@@ -675,7 +677,7 @@ class SharePost extends StatelessWidget {
       this.postId});
 
   @override
-  Widget build(BuildContext context) => SimpleDialogOption(
+  Widget build(BuildContext context) => SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
         onPressed: () async {
           await Clipboard.setData(ClipboardData(
               text: Urls.threadUrl(
@@ -688,7 +690,7 @@ class SharePost extends StatelessWidget {
           showToast('已复制串 ${mainPostId.toPostNumber()} 链接');
           postListBack();
         },
-        child: Text('分享', style: Theme.of(context).textTheme.titleMedium),
+        child: Text('分享', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0)),
       );
 }
 
@@ -700,7 +702,7 @@ class AddOrEditTag extends StatelessWidget {
   const AddOrEditTag({super.key, this.editedTag, this.onAdded});
 
   @override
-  Widget build(BuildContext context) => SimpleDialogOption(
+  Widget build(BuildContext context) => SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
         onPressed: () async {
           final result = await postListDialog<bool>(
               _AddOrEditTagDialog(editedTag: editedTag, onAdded: onAdded));
@@ -709,8 +711,8 @@ class AddOrEditTag extends StatelessWidget {
             postListBack();
           }
         },
-        child: Text('${editedTag == null ? '添加' : '修改'}标签',
-            style: Theme.of(context).textTheme.titleMedium),
+        child: Text('${editedTag == null ? '添加' : '修改'}标记',
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0)),
       );
 }
 
@@ -720,13 +722,13 @@ class DeleteTag extends StatelessWidget {
   const DeleteTag(this.tag, {super.key});
 
   @override
-  Widget build(BuildContext context) => SimpleDialogOption(
+  Widget build(BuildContext context) => SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
         onPressed: () async {
           final result = await postListDialog<bool>(ConfirmCancelDialog(
             contentWidget: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('确定删除标签'),
+                const Text('确定删除标记'),
                 Flexible(child: Tag.fromTagData(tag: tag)),
                 const Text('？'),
               ].withSpaceBetween(width: 5.0),
@@ -734,7 +736,7 @@ class DeleteTag extends StatelessWidget {
             onConfirm: () async {
               await TagService.to.deleteTag(tag.id);
 
-              showToast('删除标签 ${tag.name} 成功');
+              showToast('删除标记 ${tag.name} 成功');
               postListBack<bool>(result: true);
             },
             onCancel: () => postListBack<bool>(result: false),
@@ -744,7 +746,7 @@ class DeleteTag extends StatelessWidget {
             postListBack();
           }
         },
-        child: Text('删除标签', style: Theme.of(context).textTheme.titleMedium),
+        child: Text('删除标记', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0)),
       );
 }
 
@@ -759,7 +761,7 @@ class AddOrReplacePostTag extends StatelessWidget {
       {super.key, required this.post, this.replacedTag, this.onDeleteTag});
 
   @override
-  Widget build(BuildContext context) => SimpleDialogOption(
+  Widget build(BuildContext context) => SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
         onPressed: () async {
           final result = await postListDialog<bool>(AddOrReplacePostTagDialog(
               post: post, repacedTag: replacedTag, onDeleteTag: onDeleteTag));
@@ -769,8 +771,8 @@ class AddOrReplacePostTag extends StatelessWidget {
           }
         },
         child: Text(
-          '${replacedTag == null ? '添加' : '替换'}标签',
-          style: Theme.of(context).textTheme.titleMedium,
+          '${replacedTag == null ? '添加' : '替换'}标记',
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0),
         ),
       );
 }
@@ -786,13 +788,13 @@ class DeletePostTag extends StatelessWidget {
       {super.key, required this.postId, required this.tag, this.onDelete});
 
   @override
-  Widget build(BuildContext context) => SimpleDialogOption(
+  Widget build(BuildContext context) => SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
         onPressed: () async {
           final result = await postListDialog<bool>(ConfirmCancelDialog(
             contentWidget: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text('确定删除串的标签'),
+                const Text('确定删除串的标记'),
                 Flexible(child: Tag.fromTagData(tag: tag)),
                 const Text('？'),
               ].withSpaceBetween(width: 5.0),
@@ -802,8 +804,8 @@ class DeletePostTag extends StatelessWidget {
               onDelete?.call(tag.id);
 
               showToast(postId.isNormalPost
-                  ? '删除串 ${postId.toPostNumber()} 的标签 ${tag.name}'
-                  : '删除串的标签 ${tag.name}');
+                  ? '删除串 ${postId.toPostNumber()} 的标记 ${tag.name}'
+                  : '删除串的标记 ${tag.name}');
               postListBack<bool>(result: true);
             },
             onCancel: () => postListBack<bool>(result: false),
@@ -813,7 +815,7 @@ class DeletePostTag extends StatelessWidget {
             postListBack();
           }
         },
-        child: Text('删除标签', style: Theme.of(context).textTheme.titleMedium),
+        child: Text('删除标记', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0)),
       );
 }
 
@@ -823,9 +825,9 @@ class ToTaggedPostList extends StatelessWidget {
   const ToTaggedPostList(this.tagId, {super.key});
 
   @override
-  Widget build(BuildContext context) => SimpleDialogOption(
+  Widget build(BuildContext context) => SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
         onPressed: () => AppRoutes.toTaggedPostList(tagId: tagId),
-        child: Text('查询标签', style: Theme.of(context).textTheme.titleMedium),
+        child: Text('查询标记', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0)),
       );
 }
 
@@ -835,15 +837,15 @@ class NewTabToTaggedPostList extends StatelessWidget {
   const NewTabToTaggedPostList(this.tag, {super.key});
 
   @override
-  Widget build(BuildContext context) => SimpleDialogOption(
+  Widget build(BuildContext context) => SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
         onPressed: () {
           final controller = TaggedPostListController(id: tag.id, page: 1);
           postListBack();
           openNewTab(controller);
-          showToast('已在新标签页查询标签 ${tag.name}');
+          showToast('已在新标签页查询标记 ${tag.name}');
         },
         child:
-            Text('在新标签页查询标签', style: Theme.of(context).textTheme.titleMedium),
+            Text('在新标签页查询标记', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0)),
       );
 }
 
@@ -853,16 +855,16 @@ class NewTabBackgroundToTaggedPostList extends StatelessWidget {
   const NewTabBackgroundToTaggedPostList(this.tag, {super.key});
 
   @override
-  Widget build(BuildContext context) => SimpleDialogOption(
+  Widget build(BuildContext context) => SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
         onPressed: () {
           final controller = TaggedPostListController(id: tag.id, page: 1);
           openNewTabBackground(controller);
-          showToast('已在新标签页后台查询标签 ${tag.name}');
+          showToast('已在新标签页后台查询标记 ${tag.name}');
           postListBack();
         },
         child: Text(
-          '在新标签页后台查询标签',
-          style: Theme.of(context).textTheme.titleMedium,
+          '在新标签页后台查询标记',
+          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0),
         ),
       );
 }
@@ -887,23 +889,23 @@ class ApplyImageDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => AlertDialog(
-        actionsPadding:
-            const EdgeInsets.only(left: 10.0, right: 10.0, bottom: 10.0),
+        contentPadding: const EdgeInsets.fromLTRB(20.0, 18.0, 20.0, 8.0),
+        buttonPadding: const EdgeInsets.symmetric(horizontal: 4.0),
         actionsAlignment: MainAxisAlignment.spaceBetween,
         content: ConstrainedBox(
-          constraints:
-              const BoxConstraints(maxWidth: AppResponsive.dialogMaxWidth),
+          constraints: const BoxConstraints(
+              maxWidth: AppResponsive.dialogContentMaxWidth),
           child: onApply != null ? const Text('应用图片？') : const Text('保存图片？'),
         ),
         actions: [
-          TextButton(onPressed: onCancel, child: const Text('取消')),
+          OutlinedButton(onPressed: onCancel, child: const Text('取消')),
           TextButton(
               onPressed: onNotSave,
               child: onApply != null ? const Text('不应用') : const Text('不保存')),
           if (onSave != null)
-            TextButton(onPressed: onSave, child: const Text('保存')),
+            ElevatedButton(onPressed: onSave, child: const Text('保存')),
           if (onApply != null)
-            TextButton(onPressed: onApply, child: const Text('应用')),
+            ElevatedButton(onPressed: onApply, child: const Text('应用')),
         ],
       );
 }
@@ -997,36 +999,6 @@ class NumRangeDialog<T extends num> extends StatelessWidget {
   }
 }
 
-class RewardQRCode extends StatelessWidget {
-  const RewardQRCode({super.key});
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-        actionsPadding: const EdgeInsets.only(right: 20.0, bottom: 16.0),
-        title: const Text('微信赞赏码'),
-        content: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 320.0, maxHeight: 360.0),
-          child: const Image(
-            image: AssetImage('assets/image/reward_qrcode.png'),
-            fit: BoxFit.contain,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () async {
-              final data = await DefaultAssetBundle.of(context)
-                  .load('assets/image/reward_qrcode.png');
-              await saveImageData(
-                  data.buffer.asUint8List(), 'reward_qrcode.png');
-
-              Get.back();
-            },
-            child: const Text('保存'),
-          ),
-        ],
-      );
-}
-
 class EditCookieDialog extends StatelessWidget {
   final CookieData cookie;
 
@@ -1086,14 +1058,14 @@ class EditCookieNote extends StatelessWidget {
   const EditCookieNote(this.cookie, {super.key});
 
   @override
-  Widget build(BuildContext context) => SimpleDialogOption(
+  Widget build(BuildContext context) => SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
         onPressed: () async {
           if (await Get.dialog<bool>(EditCookieDialog(cookie: cookie)) ??
               false) {
             Get.back();
           }
         },
-        child: Text('编辑饼干备注', style: Theme.of(context).textTheme.titleMedium),
+        child: Text('编辑饼干备注', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0)),
       );
 }
 
@@ -1103,7 +1075,7 @@ class SetCookieColor extends StatelessWidget {
   const SetCookieColor(this.cookie, {super.key});
 
   @override
-  Widget build(BuildContext context) => SimpleDialogOption(
+  Widget build(BuildContext context) => SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
         onPressed: () async {
           Color? color;
           final result = await Get.dialog<bool>(ConfirmCancelDialog(
@@ -1128,7 +1100,7 @@ class SetCookieColor extends StatelessWidget {
             Get.back();
           }
         },
-        child: Text('设置饼干颜色', style: Theme.of(context).textTheme.titleMedium),
+        child: Text('设置饼干颜色', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0)),
       );
 }
 
@@ -1167,7 +1139,7 @@ class _SetTagColorState extends State<_SetTagColor> {
         contentBackgroundColor: theme.cardColor,
         contentPadding: EdgeInsets.zero,
       ),
-      title: Text('设置标签颜色', style: theme.textTheme.titleMedium),
+      title: Text('设置标记颜色', style: theme.textTheme.titleMedium),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: widget.children,
@@ -1230,17 +1202,17 @@ class _AddOrEditTagDialog extends StatelessWidget {
               : const SizedBox.shrink()),
           TextFormField(
             key: _formKey,
-            decoration: const InputDecoration(labelText: '标签'),
+            decoration: const InputDecoration(labelText: '标记'),
             initialValue: _tagName.value,
             onChanged: (value) => _tagName.value = value,
             onSaved: (newValue) => _tagName.value = newValue,
             validator: (value) => (value == null || value.isEmpty)
-                ? '请输入标签名字'
+                ? '请输入标记名称'
                 : (((editedTag == null && tagService.tagNameExists(value)) ||
                         (editedTag != null &&
                             value != editedTag!.name &&
                             tagService.tagNameExists(value)))
-                    ? '已存在该标签名字'
+                    ? '已存在该标记名称'
                     : null),
           ),
           const SizedBox(height: 5.0),
@@ -1296,16 +1268,16 @@ class _AddOrEditTagDialog extends StatelessWidget {
                         name: _tagName.value,
                         backgroundColor: _backgroundColor,
                         textColor: _textColor))) {
-                      showToast('修改标签 ${editedTag?.name} 失败');
+                      showToast('修改标记 ${editedTag?.name} 失败');
 
                       return;
                     }
                   }
 
-                  showToast('$_text标签 $_name 成功');
+                  showToast('$_text标记 $_name 成功');
                   postListBack<bool>(result: true);
                 } catch (e) {
-                  showToast('$_text标签 $_name 失败：$e');
+                  showToast('$_text标记 $_name 失败：$e');
                 }
               }
             }
@@ -1371,8 +1343,8 @@ class _AddOrReplacePostTagDialogState extends State<AddOrReplacePostTagDialog> {
       : null;
 
   String get _text => _replacedTag == null
-      ? '添加标签 ${_controller.text} '
-      : '替换标签 ${_replacedTag?.name} 为 ${_controller.text} ';
+      ? '添加标记 ${_controller.text} '
+      : '替换标记 ${_replacedTag?.name} 为 ${_controller.text} ';
 
   void _onTextChanged({String? text, TagData? tag}) {
     assert((text != null && tag == null) || (text == null && tag != null));
@@ -1431,13 +1403,13 @@ class _AddOrReplacePostTagDialogState extends State<AddOrReplacePostTagDialog> {
           TextFormField(
             key: _formKey,
             controller: _controller,
-            decoration: const InputDecoration(labelText: '标签'),
+            decoration: const InputDecoration(labelText: '标记'),
             onChanged: (value) => _onTextChanged(text: value),
             validator: (value) => (value == null || value.isEmpty)
-                ? '请输入标签名字'
+                ? '请输入标记名称'
                 : ((_replacedTag != null &&
                         _replacedTag!.name == _controller.text)
-                    ? '同一个标签'
+                    ? '同一个标记'
                     : null),
           ),
           const SizedBox(height: 5.0),
@@ -1575,7 +1547,7 @@ class SavedPostDialog extends StatelessWidget {
   Widget build(BuildContext context) => SimpleDialog(
         title: _hasPostId ? Text(post.toPostNumber()) : null,
         children: [
-          SimpleDialogOption(
+          SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
             onPressed: () async {
               if (confirmDelete) {
                 final result = await postListDialog<bool>(ConfirmCancelDialog(
@@ -1593,7 +1565,7 @@ class SavedPostDialog extends StatelessWidget {
                 postListBack();
               }
             },
-            child: Text('删除', style: Theme.of(context).textTheme.titleMedium),
+            child: Text('删除', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0)),
           ),
           if (_hasMainPostId)
             SharePost(
@@ -1601,7 +1573,7 @@ class SavedPostDialog extends StatelessWidget {
               page: page,
               postId: _hasNonMainPostId ? post.id : null,
             ),
-          if (children != null) ...children!,
+          ...?children,
           AddOrReplacePostTag(post: post),
           if (_hasPostId) CopyPostReference(post.id),
           CopyPostContent(post),
@@ -1688,14 +1660,14 @@ class SearchDialog extends StatelessWidget {
             postListDialog(const ConfirmCancelDialog(
               // autocorrect: false
               contentWidget: Text.rich(TextSpan(
-                text: "搜索内容尽量不要是HTML标签和样式相关字符串，比如'font'、'color'、'br'。\n通配符 ",
+                text: "避免搜 HTML 标签/样式词，如 'font'、'color'、'br'。\n通配符 ",
                 children: [
                   TextSpan(
                     children: [
                       TextSpan(text: '*', style: AppTheme.boldRed),
-                      TextSpan(text: ' 匹配零个或多个任意字符。\n通配符 '),
+                      TextSpan(text: ' 匹配零个或多个字符。\n通配符 '),
                       TextSpan(text: '?', style: AppTheme.boldRed),
-                      TextSpan(text: ' 匹配任意一个字符，通常汉字包含三个或四个字符。'),
+                      TextSpan(text: ' 匹配一个字符（汉字通常 3-4 个字符）。'),
                     ],
                   ),
                 ],

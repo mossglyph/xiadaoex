@@ -1,11 +1,11 @@
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../data/services/image.dart';
 import '../data/services/settings.dart';
-import '../routes/routes.dart';
+import '../utils/debug_log.dart';
+import '../utils/file_picker_os.dart';
 import '../utils/image.dart';
 import '../utils/responsive.dart';
 import '../utils/toast.dart';
@@ -29,8 +29,7 @@ class _SaveImagePath extends StatelessWidget {
             : null,
         onTap: () async {
           try {
-            // ignore: deprecated_member_use
-            final path = await FilePicker.getDirectoryPath(
+            final path = await getDirectoryPathOsFirst(
               // autocorrect: false
               dialogTitle: 'X岛',
               // autocorrect: true
@@ -66,7 +65,6 @@ class _CacheImageCount extends StatelessWidget {
       listenable: settings.cacheImageCountListenable,
       builder: (context, child) => ListTile(
         title: const Text('缓存图片存储数量'),
-        subtitle: const Text('更改后需要重启应用'),
         trailing: Text('${settings.cacheImageCount}'),
         onTap: () async {
           final n = await Get.dialog<int>(NumRangeDialog<int>(
@@ -96,26 +94,6 @@ class _ClearImageCache extends StatelessWidget {
           showToast('清除图片缓存成功');
         },
       );
-}
-
-class _FollowPlatformBrightness extends StatelessWidget {
-  // ignore: unused_element
-  const _FollowPlatformBrightness();
-
-  @override
-  Widget build(BuildContext context) {
-    final settings = SettingsService.to;
-
-    return ListenBuilder(
-      listenable: settings.followPlatformBrightnessListenable,
-      builder: (context, child) => SwitchListTile(
-        title: const Text('白天/黑夜模式跟随系统设置'),
-        subtitle: const Text('更改后需要重启应用'),
-        value: settings.followPlatformBrightness,
-        onChanged: (value) => settings.followPlatformBrightness = value,
-      ),
-    );
-  }
 }
 
 class _AddBlueIslandEmoticons extends StatelessWidget {
@@ -148,7 +126,7 @@ class _RestoreForumPage extends StatelessWidget {
     return ListenBuilder(
       listenable: settings.restoreForumPageListenable,
       builder: (context, child) => SwitchListTile(
-        title: const Text('恢复标签页时恢复时间线和版块的页数'),
+        title: const Text('恢复标签页页数'),
         value: settings.restoreForumPage,
         onChanged: (value) => settings.restoreForumPage = value,
       ),
@@ -167,7 +145,7 @@ class _AddDeleteFeedInThread extends StatelessWidget {
     return ListenBuilder(
       listenable: settings.addDeleteFeedInThreadListenable,
       builder: (context, child) => SwitchListTile(
-        title: const Text('串页面右上角菜单增加取消订阅选项'),
+        title: const Text('串菜单显示取消订阅'),
         value: settings.addDeleteFeedInThread,
         onChanged: (value) => settings.addDeleteFeedInThread = value,
       ),
@@ -186,7 +164,7 @@ class _LongPressButtonToOpenNewTab extends StatelessWidget {
     return ListenBuilder(
       listenable: settings.longPressButtonToOpenNewTabListenable,
       builder: (context, child) => SwitchListTile(
-        title: const Text('长按历史或订阅/标签按钮会在新标签页打开对应页面'),
+        title: const Text('长按历史/订阅按钮新标签页打开'),
         value: settings.longPressButtonToOpenNewTab,
         onChanged: (value) => settings.longPressButtonToOpenNewTab = value,
       ),
@@ -205,9 +183,8 @@ class _MaxPagesEachTab extends StatelessWidget {
     return ListenBuilder(
       listenable: settings.maxPagesEachTabListenable,
       builder: (context, child) => ListTile(
-        title: const Text('每个标签页同时保持状态的最多页数'),
+        title: const Text('每标签页保留页数上限'),
         // autocorrect: false
-        subtitle: const Text('仅单栏与瀑布流页面栈生效（主从分栏不受限）；设为较小数值可减少内存占用，0为无限制'),
         // autocorrect: true
         trailing: Text('${settings.maxPagesEachTab}'),
         onTap: () async {
@@ -234,7 +211,7 @@ class _ImageDisposeDistance extends StatelessWidget {
     return ListenBuilder(
       listenable: settings.imageDisposeDistanceListenable,
       builder: (context, child) => ListTile(
-        title: const Text('非适应模式下移动未放大的图片导致返回的最小距离'),
+        title: const Text('未放大图片滑动返回距离'),
         trailing: Text('${settings.imageDisposeDistance}'),
         onTap: () async {
           final n = await Get.dialog<int>(NumRangeDialog<int>(
@@ -263,7 +240,7 @@ class _FixedImageDisposeRatio extends StatelessWidget {
     return ListenBuilder(
       listenable: settings.fixedImageDisposeRatioListenable,
       builder: (context, child) => ListTile(
-        title: const Text('适应模式下移动未缩放的大图导致返回的最小距离占屏幕高度或宽度的比例'),
+        title: const Text('大图滑动返回距离比例'),
         trailing: Text('${settings.fixedImageDisposeRatio}'),
         onTap: () async {
           final ratio = await Get.dialog<double>(NumRangeDialog<double>(
@@ -281,26 +258,6 @@ class _FixedImageDisposeRatio extends StatelessWidget {
   }
 }
 
-class _FixMissingFont extends StatelessWidget {
-  // ignore: unused_element
-  const _FixMissingFont();
-
-  @override
-  Widget build(BuildContext context) {
-    final settings = SettingsService.to;
-
-    return ListenBuilder(
-      listenable: settings.fixMissingFontListenable,
-      builder: (context, child) => SwitchListTile(
-        title: const Text('使用内置思源黑体'),
-        subtitle: const Text('默认启用完整 CJK 思源黑体与颜文字回退字体，关闭则使用系统默认字体，更改后需要重启应用'),
-        value: settings.fixMissingFont,
-        onChanged: (value) => settings.fixMissingFont = value,
-      ),
-    );
-  }
-}
-
 class _ShowGuide extends StatelessWidget {
   // ignore: unused_element
   const _ShowGuide();
@@ -312,8 +269,7 @@ class _ShowGuide extends StatelessWidget {
     return ListenBuilder(
       listenable: settings.showGuideListenable,
       builder: (context, child) => SwitchListTile(
-        title: const Text('下一次启动应用时显示用户指导'),
-        subtitle: const Text('仅窄屏单栏模式生效，更改后需要重启应用'),
+        title: const Text('下次启动显示用户指导'),
         value: settings.rawShowGuide,
         onChanged: (value) => settings.showGuide = value,
       ),
@@ -321,27 +277,112 @@ class _ShowGuide extends StatelessWidget {
   }
 }
 
+class _DebugLog extends StatefulWidget {
+  const _DebugLog();
+
+  @override
+  State<_DebugLog> createState() => _DebugLogState();
+}
+
+class _DebugLogState extends State<_DebugLog> {
+  bool _selecting = false;
+
+  /// 选日志文件夹，选好并确认能写才返回 true，取消或失败返回 false。
+  Future<bool> _selectLogFolder(SettingsService settings) async {
+    if (_selecting) return false;
+    _selecting = true;
+    try {
+      if (!await requestFolderWritePermission()) {
+        showToast('没有存储权限无法选择日志文件夹');
+        return false;
+      }
+      final path = await getDirectoryPathOsFirst(
+        dialogTitle: '日志文件夹',
+        initialDirectory: settings.debugLogFolderPath,
+      );
+      if (path == null) return false;
+      if (GetPlatform.isAndroid && path == '/') {
+        showToast('获取日志文件夹失败');
+        return false;
+      }
+      await DebugLog.switchFolder(path);
+      settings.debugLogFolderPath = path;
+      DebugLog.log('日志文件夹已设置');
+      showToast('日志文件夹已设置');
+      return true;
+    } catch (e) {
+      showToast('设置日志文件夹失败：$e');
+      return false;
+    } finally {
+      _selecting = false;
+      if (mounted) setState(() {});
+    }
+  }
+
+  Future<void> _onSwitchChanged(SettingsService settings, bool value) async {
+    // 没选日志文件夹时打开开关先选文件夹，取消或失败开关保持关闭；
+    // 已经选过文件夹时直接生效，关闭开关不清除已选文件夹。
+    if (SettingsService.debugLogNeedsFolder(
+        turningOn: value,
+        isWeb: kIsWeb,
+        folderPath: settings.debugLogFolderPath)) {
+      if (await _selectLogFolder(settings)) {
+        settings.debugLogEnabled = true;
+      }
+      return;
+    }
+    settings.debugLogEnabled = value;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = SettingsService.to;
+
+    return ListenBuilder(
+      listenable: settings.debugLogListenable,
+      builder: (context, child) => Column(
+        children: [
+          SwitchListTile(
+            title: const Text('调试日志'),
+            value: settings.debugLogEnabled,
+            onChanged: (value) => _onSwitchChanged(settings, value),
+          ),
+          if (!kIsWeb)
+            ListTile(
+              title: const Text('日志文件夹'),
+              subtitle: settings.debugLogFolderPath != null
+                  ? Text(settings.debugLogFolderPath!)
+                  : null,
+              onTap: () => _selectLogFolder(settings),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class AdvancedSettingsView extends StatelessWidget {
-  const AdvancedSettingsView({super.key});
+  /// 宽屏设置主从分栏中嵌入右侧时为 true，不显示返回按钮。
+  final bool embedded;
+
+  const AdvancedSettingsView({super.key, this.embedded = false});
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(
+        appBar: embedded ? null : AppBar(
+          automaticallyImplyLeading: !embedded,
           title: const Text('高级设置'),
         ),
         body: ResponsivePageBody(
+          maxWidth: embedded ? double.infinity : 760.0,
           child: ListView(
             children: [
-              const ListTile(
-                  title: Text('网络设置'), onTap: AppRoutes.toNetworkSettings),
               if (!kIsWeb &&
                   !(GetPlatform.isIOS || GetPlatform.isMacOS) &&
                   ImageService.to.hasStoragePermission)
                 const _SaveImagePath(),
               if (!kIsWeb) const _CacheImageCount(),
               const _ClearImageCache(),
-              if (GetPlatform.isMobile || GetPlatform.isMacOS)
-                const _FollowPlatformBrightness(),
               const _AddBlueIslandEmoticons(),
               const _RestoreForumPage(),
               const _AddDeleteFeedInThread(),
@@ -349,8 +390,8 @@ class AdvancedSettingsView extends StatelessWidget {
               const _MaxPagesEachTab(),
               const _ImageDisposeDistance(),
               const _FixedImageDisposeRatio(),
-              const _FixMissingFont(),
               const _ShowGuide(),
+              const _DebugLog(),
             ],
           ),
         ),

@@ -11,15 +11,13 @@ class TopCenterLoadingText extends StatelessWidget {
         child: LoadingText(),
       );
 }
-
-// TODO: 加载语录
 class LoadingText extends StatelessWidget {
   const LoadingText({super.key});
 
   @override
   Widget build(BuildContext context) {
     final textStyle = AppTheme.postContentTextStyle.merge(TextStyle(
-      color: AppTheme.specialTextColor,
+      color: AppTheme.specialTextColorOf(context),
       fontWeight: FontWeight.bold,
     ));
 

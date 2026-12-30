@@ -1,175 +1,67 @@
-import 'dart:ui';
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
-import 'package:image_painter/image_painter.dart';
+import 'package:pro_image_editor/pro_image_editor.dart';
 
 import '../utils/image.dart';
 import '../utils/toast.dart';
 import '../widgets/color.dart';
-import '../widgets/dialog.dart';
-import '../widgets/image.dart';
-
-class _Text implements TextDelegate {
-  @override
-  String get arrow => '箭头';
-
-  @override
-  String get changeBrushSize => '大小';
-
-  @override
-  String get changeColor => '颜色';
-
-  @override
-  String get changeMode => '模式';
-
-  @override
-  String get circle => '圆圈';
-
-  @override
-  String get clearAllProgress => '清除全部涂鸦';
-
-  @override
-  String get dashLine => '虚线';
-
-  @override
-  String get done => '完成';
-
-  @override
-  String get drawing => '笔刷';
-
-  @override
-  String get line => '直线';
-
-  @override
-  String get noneZoom => '缩放';
-
-  @override
-  String get rectangle => '四边形';
-
-  @override
-  String get text => '文字';
-
-  @override
-  String get undo => '撤回';
-
-  @override
-  String get fill => '填充';
-
-  const _Text();
-}
-
-class _SaveImage extends StatelessWidget {
-  final VoidCallback saveImage;
-
-  // ignore: unused_element
-  const _SaveImage({required this.saveImage});
-
-  @override
-  Widget build(BuildContext context) => IconButton(
-        onPressed: saveImage,
-        icon: const Icon(Icons.save),
-      );
-}
-
-class _Confirm extends StatelessWidget {
-  /// 导出涂鸦，返回图片数据
-  final AsyncValueGetter<Uint8List?> exportImage;
-
-  // ignore: unused_element
-  const _Confirm({required this.exportImage});
-
-  @override
-  Widget build(BuildContext context) => IconButton(
-        onPressed: () async {
-          final data = await exportImage();
-          if (data != null) {
-            Get.back<Uint8List>(result: data);
-          } else {
-            showToast('导出图片数据失败');
-          }
-        },
-        icon: const Icon(Icons.check),
-      );
-}
-
-typedef _BuildPainter = Widget Function(Uint8List image);
-
-class _Canvas extends StatefulWidget {
-  final BoxConstraints constraints;
-
-  final _BuildPainter painter;
-
-  // ignore: unused_element
-  const _Canvas({required this.constraints, required this.painter});
-
-  @override
-  State<_Canvas> createState() => _CanvasState();
-}
-
-class _CanvasState extends State<_Canvas> {
-  late Future<Uint8List> _paint;
-
-  void _setPaint() => _paint = Future(() async {
-        debugPrint(
-            'blank image size: ${widget.constraints.maxWidth} ${widget.constraints.maxHeight - 52}');
-
-        final recorder = PictureRecorder();
-        final canvas = Canvas(recorder);
-        canvas.drawPaint(Paint()..color = Colors.white);
-        final image = await recorder.endRecording().toImage(
-            widget.constraints.maxWidth.floor(),
-            widget.constraints.maxHeight.floor() - 52);
-        final data = await image.toByteData(format: ImageByteFormat.png);
-
-        return data!.buffer.asUint8List();
-      });
-
-  @override
-  void initState() {
-    super.initState();
-
-    _setPaint();
-  }
-
-  @override
-  void didUpdateWidget(covariant _Canvas oldWidget) {
-    super.didUpdateWidget(oldWidget);
-
-    if (widget.constraints != oldWidget.constraints) {
-      _setPaint();
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => FutureBuilder<Uint8List>(
-        future: _paint,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.done &&
-              snapshot.hasError) {
-            showToast('加载空白图片出错：${snapshot.error!}');
-          }
-
-          if (snapshot.connectionState == ConnectionState.done &&
-              snapshot.hasData) {
-            return widget.painter(snapshot.data!);
-          }
-
-          return const SizedBox.shrink();
-        },
-      );
-}
 
 class PaintController extends GetxController {
   final Rxn<Uint8List> image;
 
   final bool canReturnImageData;
 
-  late GlobalKey<ImagePainterState> _painterKey;
+  /// pro_image_editor 点「完成」时会先回调 onImageEditingComplete，
+  /// 紧接着又回调 onCloseEditor。两边都 Get.back() 会连退两页，
+  /// 把调用方页面也弹掉，涂鸦结果就丢了。所以退页只允许一次。
+  bool _popped = false;
+
+  /// 生成失败时不退页，但要吞掉紧随其后的那次 onCloseEditor，
+  /// 让用户留在编辑器里重试。
+  bool _ignoreNextClose = false;
 
   PaintController([Uint8List? image, this.canReturnImageData = true])
       : image = Rxn(image);
+
+  @override
+  void onInit() {
+    super.onInit();
+    _popped = false;
+    _ignoreNextClose = false;
+  }
+
+  void _popOnce([Uint8List? result]) {
+    if (_popped) {
+      return;
+    }
+    _popped = true;
+    Get.back<Uint8List>(result: result);
+  }
+
+  Future<void> onEditingComplete(Uint8List editedBytes) async {
+    if (editedBytes.isEmpty) {
+      _ignoreNextClose = true;
+      showToast('生成涂鸦失败，请重试');
+      return;
+    }
+    if (canReturnImageData) {
+      _popOnce(editedBytes);
+    } else {
+      await saveImageData(editedBytes);
+      _popOnce();
+    }
+  }
+
+  void onEditorClose() {
+    if (_ignoreNextClose) {
+      _ignoreNextClose = false;
+      return;
+    }
+    _popOnce();
+  }
 }
 
 class PaintBinding implements Bindings {
@@ -184,96 +76,135 @@ class PaintBinding implements Bindings {
 class PaintView extends GetView<PaintController> {
   const PaintView({super.key});
 
-  Future<Uint8List?> _exportImage() async {
-    showToast('正在生成涂鸦');
-
-    return await controller._painterKey.currentState?.widget.controller
-        .exportImage();
+  Future<Uint8List> _blankImage(BuildContext context) async {
+    final size = MediaQuery.sizeOf(context);
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    canvas.drawPaint(Paint()..color = Colors.white);
+    final image = await recorder
+        .endRecording()
+        .toImage(size.width.floor(), size.height.floor());
+    final data = await image.toByteData(format: ui.ImageByteFormat.png);
+    return data!.buffer.asUint8List();
   }
 
-  Future<void> _saveImage() async {
-    final data = await _exportImage();
-    if (data != null) {
-      await saveImageData(data);
-    } else {
-      showToast('导出图片数据失败');
-    }
-  }
-
-  Widget _painter(Uint8List image) => ImagePainter.memory(image,
-      key: controller._painterKey,
-      controller: ImagePainterController(),
-      textDelegate: const _Text());
-
-  Widget _imagePainter() => _painter(controller.image.value!);
-
-  Widget _blankPainter() => LayoutBuilder(
-      builder: (context, constraints) =>
-          _Canvas(constraints: constraints, painter: _painter));
-
-  @override
-  Widget build(BuildContext context) => PopScope(
-        canPop: false,
-        onPopInvoked: (didPop) async {
-          if (didPop) {
-            return;
-          }
-
-          if (controller._painterKey.currentState?.isEdited ?? false) {
-            final result = await Get.dialog(ApplyImageDialog(
-              onApply: controller.canReturnImageData
-                  ? () async {
-                      final data = await _exportImage();
-                      if (data != null) {
-                        Get.back(result: data);
-                      } else {
-                        showToast('导出图片数据失败');
-                      }
-                    }
-                  : null,
-              onSave: !controller.canReturnImageData
-                  ? () async {
-                      Get.back(result: true);
-                      await _saveImage();
-                    }
-                  : null,
-              onCancel: () => Get.back(result: false),
-              onNotSave: () => Get.back(result: true),
-            ));
-
-            if (result is bool && result) {
-              Get.back<Uint8List>();
-            } else if (result is Uint8List) {
-              Get.back<Uint8List>(result: result);
-            }
-          } else {
-            Get.back<Uint8List>();
-          }
-        },
-        child: ColoredSafeArea(
-          child: Scaffold(
-            appBar: AppBar(
-              title: const Text('涂鸦'),
-              actions: [
-                PickImageBytes(onPickImage: (picked) {
-                  controller.image.value = picked.bytes;
-                }),
-                _SaveImage(saveImage: _saveImage),
-                if (controller.canReturnImageData)
-                  _Confirm(exportImage: _exportImage),
-              ],
+  Widget _editor(Uint8List bytes) => ProImageEditor.memory(
+        bytes,
+        callbacks: ProImageEditorCallbacks(
+          onImageEditingComplete: controller.onEditingComplete,
+          onCloseEditor: (_) => controller.onEditorClose(),
+        ),
+        configs: const ProImageEditorConfigs(
+          mainEditor: MainEditorConfigs(
+            tools: [
+              SubEditorMode.paint,
+              SubEditorMode.text,
+              SubEditorMode.cropRotate,
+              SubEditorMode.blur,
+            ],
+          ),
+          i18n: I18n(
+            cancel: '取消',
+            undo: '撤销',
+            redo: '重做',
+            done: '完成',
+            remove: '删除',
+            doneLoadingMsg: '正在生成图片',
+            importStateHistoryMsg: '正在初始化编辑器',
+            paintEditor: I18nPaintEditor(
+              moveAndZoom: '缩放',
+              bottomNavigationBarText: '涂鸦',
+              freestyle: '自由画',
+              freestyleArrowStart: '自由画（起点箭头）',
+              freestyleArrowEnd: '自由画（终点箭头）',
+              freestyleArrowStartEnd: '自由画（双向箭头）',
+              arrow: '箭头',
+              line: '直线',
+              rectangle: '矩形',
+              circle: '圆形',
+              dashLine: '虚线',
+              dashDotLine: '点划线',
+              hexagon: '六边形',
+              polygon: '多边形',
+              blur: '模糊',
+              pixelate: '马赛克',
+              custom1: '自定义 1',
+              custom2: '自定义 2',
+              custom3: '自定义 3',
+              lineWidth: '线宽',
+              eraser: '橡皮擦',
+              toggleFill: '切换填充',
+              changeOpacity: '调整不透明度',
+              undo: '撤销',
+              redo: '重做',
+              done: '完成',
+              back: '返回',
+              smallScreenMoreTooltip: '更多',
+              opacity: '不透明度',
+              color: '颜色',
+              strokeWidth: '线条粗细',
+              fill: '填充',
+              cancel: '取消',
             ),
-            body: Obx(
-              () {
-                // 为了可以读取图片
-                controller._painterKey = GlobalKey<ImagePainterState>();
-
-                return controller.image.value != null
-                    ? _imagePainter()
-                    : _blankPainter();
-              },
+            textEditor: I18nTextEditor(
+              inputHintText: '输入文字',
+              bottomNavigationBarText: '文字',
+              back: '返回',
+              done: '完成',
+              textAlign: '文字对齐',
+              fontScale: '字号',
+              backgroundMode: '背景模式',
+              smallScreenMoreTooltip: '更多',
+            ),
+            cropRotateEditor: I18nCropRotateEditor(
+              bottomNavigationBarText: '裁剪/旋转',
+              rotate: '旋转',
+              flip: '翻转',
+              tilt: '倾斜',
+              tiltRotate: '旋转',
+              tiltHorizontal: '水平',
+              tiltVertical: '垂直',
+              ratio: '比例',
+              back: '返回',
+              done: '完成',
+              cancel: '取消',
+              undo: '撤销',
+              redo: '重做',
+              smallScreenMoreTooltip: '更多',
+              reset: '重置',
+            ),
+            blurEditor: I18nBlurEditor(
+              bottomNavigationBarText: '模糊',
+              back: '返回',
+              done: '完成',
+            ),
+            layerInteraction: I18nLayerInteraction(
+              remove: '删除',
+              edit: '编辑',
+              rotateScale: '旋转与缩放',
+            ),
+            various: I18nVarious(
+              loadingDialogMsg: '请稍候…',
+              closeEditorWarningTitle: '关闭涂鸦？',
+              closeEditorWarningMessage: '确定要关闭吗？未保存的修改将会丢失。',
+              closeEditorWarningConfirmBtn: '确定',
+              closeEditorWarningCancelBtn: '取消',
             ),
           ),
         ),
+      );
+
+  @override
+  Widget build(BuildContext context) => ColoredSafeArea(
+        child: controller.image.value != null
+            ? _editor(controller.image.value!)
+            : FutureBuilder<Uint8List>(
+                future: _blankImage(context),
+                builder: (context, snapshot) => snapshot.hasData
+                    ? _editor(snapshot.data!)
+                    : const Scaffold(
+                        body: Center(child: CircularProgressIndicator()),
+                      ),
+              ),
       );
 }

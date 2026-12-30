@@ -41,6 +41,11 @@ class ForumData extends HiveObject implements ForumBase {
   @HiveField(9, defaultValue: false)
   bool isHidden;
 
+  /// 服务器给的显示顺序，小的在前面。恢复默认时按它排组内顺序，
+  /// 旧数据没有这一项时为 0，下一次同步版块列表时补上。
+  @HiveField(10, defaultValue: 0)
+  final int sort;
+
   bool get isForum => !isTimeline;
 
   bool get isDisplayed => !isHidden;
@@ -67,10 +72,11 @@ class ForumData extends HiveObject implements ForumBase {
       this.forumGroupId,
       this.isDeprecated = false,
       this.userDefinedName,
-      this.isHidden = false});
+      this.isHidden = false,
+      this.sort = 0});
 
   ForumData.fromTimeline(Timeline timeline,
-      {this.userDefinedName, this.isHidden = false})
+      {this.userDefinedName, this.isHidden = false, this.sort = 0})
       : id = timeline.id,
         name = timeline.name,
         displayName = timeline.displayName,
@@ -89,7 +95,8 @@ class ForumData extends HiveObject implements ForumBase {
         maxPage = forum.maxPage,
         isTimeline = false,
         forumGroupId = forum.forumGroupId,
-        isDeprecated = false;
+        isDeprecated = false,
+        sort = forum.sort;
 
   ForumData.fromHtmlForum(HtmlForum forum)
       : this(
@@ -119,7 +126,8 @@ class ForumData extends HiveObject implements ForumBase {
       forumGroupId: forumGroupId,
       isDeprecated: true,
       userDefinedName: userDefinedName,
-      isHidden: isHidden);
+      isHidden: isHidden,
+      sort: sort);
 
   Future<void> setUserDefinedName(String? name) async {
     userDefinedName = name;
@@ -141,7 +149,8 @@ class ForumData extends HiveObject implements ForumBase {
       forumGroupId: forumGroupId,
       isDeprecated: isDeprecated,
       userDefinedName: userDefinedName,
-      isHidden: isHidden);
+      isHidden: isHidden,
+      sort: sort);
 
   @override
   bool operator ==(Object other) =>
@@ -156,11 +165,12 @@ class ForumData extends HiveObject implements ForumBase {
           forumGroupId == other.forumGroupId &&
           isDeprecated == other.isDeprecated &&
           userDefinedName == other.userDefinedName &&
-          isHidden == other.isHidden);
+          isHidden == other.isHidden &&
+          sort == other.sort);
 
   @override
   int get hashCode => Object.hash(id, name, displayName, message, maxPage,
-      isTimeline, forumGroupId, isDeprecated, userDefinedName, isHidden);
+      isTimeline, forumGroupId, isDeprecated, userDefinedName, isHidden, sort);
 }
 
 @HiveType(typeId: 5)

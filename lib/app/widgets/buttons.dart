@@ -6,12 +6,10 @@ import '../data/services/settings.dart';
 import '../data/services/tag.dart';
 import '../routes/routes.dart';
 import '../utils/desktop_interaction.dart';
-import '../utils/icons.dart';
 import '../utils/navigation.dart';
 import '../utils/regex.dart';
 import '../utils/responsive.dart';
 import '../utils/toast.dart';
-import '../utils/url.dart';
 import 'anchored_popover.dart';
 import 'dialog.dart';
 import 'feed.dart';
@@ -20,32 +18,36 @@ import 'listenable.dart';
 import 'reference.dart';
 import 'size.dart';
 
+/// 外观模式按钮：白天 / 黑夜 / 跟随系统 点按循环。
+/// 图标显示当前模式，黑夜用空心月亮，不黑色填充。
 class DarkModeButton extends StatelessWidget {
-  static const Widget _whiteIcon = Icon(Icons.sunny, color: Colors.white);
-
-  static const Widget _blackIcon =
-      Icon(Icons.brightness_3, color: Colors.black);
-
   const DarkModeButton({super.key});
-
-  void _onTap() {
-    final settings = SettingsService.to;
-
-    settings.isDarkMode = !settings.isDarkMode;
-  }
 
   @override
   Widget build(BuildContext context) {
     final settings = SettingsService.to;
 
     return Obx(() {
-      // 确保模式完全改变后再重建
-      settings.isDarkModeRx.value;
+      final mode = SettingsService.themeModeRx.value;
+      final (icon, tooltip) = switch (mode) {
+        AppThemeModeSetting.light => (
+            Icons.wb_sunny_outlined,
+            '白天模式，点按切换黑夜'
+          ),
+        AppThemeModeSetting.dark => (
+            Icons.dark_mode_outlined,
+            '黑夜模式，点按跟随系统'
+          ),
+        AppThemeModeSetting.system => (
+            Icons.brightness_auto_outlined,
+            '跟随系统，点按切换白天'
+          ),
+      };
 
       return IconButton(
-        onPressed: _onTap,
-        tooltip: Get.isDarkMode ? '光来！' : '暗来！',
-        icon: Get.isDarkMode ? _whiteIcon : _blackIcon,
+        onPressed: settings.cycleThemeMode,
+        tooltip: tooltip,
+        icon: Icon(icon, color: Theme.of(context).colorScheme.onPrimary),
       );
     });
   }
@@ -168,7 +170,7 @@ class _SearchDialog extends StatelessWidget {
                 ),
                 DropdownMenuItem(
                   value: _tagIndex,
-                  child: Text('标签'),
+                  child: Text('标记'),
                 ),
               ],
             ),
@@ -213,7 +215,7 @@ class _SearchDialog extends StatelessWidget {
                                 : null)
                             : (_index.value == _tagIndex
                                 ? (!tagService.tagNameExists(value)
-                                    ? '标签不存在'
+                                    ? '标记不存在'
                                     : null)
                                 : null)),
                   ),
@@ -244,8 +246,7 @@ class _SearchDialog extends StatelessWidget {
                   final postId = Regex.getPostId(content!);
                   if (postId != null) {
                     Get.back<bool>(result: true);
-                    postListDialog(
-                        Center(child: ReferenceCard(postId: postId)));
+                    tryOpenReferenceDialog(postId: postId);
 
                     return;
                   } else {
@@ -261,7 +262,7 @@ class _SearchDialog extends StatelessWidget {
 
                     return;
                   } else {
-                    showToast('标签 $content 不存在');
+                    showToast('标记 $content 不存在');
                   }
 
                   return;
@@ -325,7 +326,7 @@ class SearchButton extends StatelessWidget {
   Widget build(BuildContext context) => IconButton(
       padding: iconPadding,
       onPressed: () => _onTap(context),
-      tooltip: '查询 (Ctrl+K / /)',
+      tooltip: '查询',
       icon: Icon(Icons.search, color: iconColor));
 }
 
@@ -376,7 +377,7 @@ class _SearchPopoverContentState extends State<_SearchPopoverContent> {
       final postId = Regex.getPostId(_content);
       if (postId != null) {
         widget.onClose(true);
-        postListDialog(Center(child: ReferenceCard(postId: postId)));
+        tryOpenReferenceDialog(postId: postId);
       } else {
         showToast('请输入串号');
       }
@@ -386,7 +387,7 @@ class _SearchPopoverContentState extends State<_SearchPopoverContent> {
         widget.onClose(true);
         AppRoutes.toTaggedPostList(tagId: tag.id);
       } else {
-        showToast('标签 $_content 不存在');
+        showToast('标记 $_content 不存在');
       }
     }
   }
@@ -421,7 +422,7 @@ class _SearchPopoverContentState extends State<_SearchPopoverContent> {
                 ),
                 segments: const [
                   ButtonSegment(value: _postIdIndex, label: Text('串号')),
-                  ButtonSegment(value: _tagIndex, label: Text('标签')),
+                  ButtonSegment(value: _tagIndex, label: Text('标记')),
                 ],
                 selected: {_index},
                 onSelectionChanged: (s) => setState(() {
@@ -460,7 +461,7 @@ class _SearchPopoverContentState extends State<_SearchPopoverContent> {
                   isDense: true,
                   hintText: _index == _postIdIndex
                       ? '输入串号或 >>No.xxx'
-                      : '输入或选择标签名称',
+                      : '输入或选择标记名称',
                 ),
                 onChanged: (v) => _content = v,
                 onSaved: (v) => _content = v ?? '',
@@ -471,7 +472,7 @@ class _SearchPopoverContentState extends State<_SearchPopoverContent> {
                         ? (Regex.getPostId(value) == null
                             ? '请输入串号或串号引用'
                             : null)
-                        : (!tagService.tagNameExists(value) ? '标签不存在' : null)),
+                        : (!tagService.tagNameExists(value) ? '标记不存在' : null)),
               ),
             ),
             optionsViewBuilder: (context, onSelected, options) =>
@@ -514,7 +515,7 @@ class SettingsButton extends StatelessWidget {
   Widget build(BuildContext context) => IconButton(
       padding: iconPadding,
       onPressed: _onTap,
-      tooltip: '设置 (Ctrl+,)',
+      tooltip: '设置',
       icon: Icon(Icons.settings, color: iconColor));
 }
 
@@ -657,106 +658,10 @@ class FeedButton extends StatelessWidget {
             : IconButton(
                 padding: iconPadding,
                 onPressed: _onTap,
-                tooltip: '订阅/标签',
+                tooltip: '订阅/标记',
                 icon: Icon(Icons.rss_feed, color: iconColor)),
       ),
     );
   }
 }
 
-class _SponsorDialog extends StatelessWidget {
-  // ignore: unused_element
-  const _SponsorDialog();
-
-  @override
-  Widget build(BuildContext context) {
-    final textStyle = Theme.of(context).textTheme.titleMedium;
-
-    return SimpleDialog(
-      children: [
-        SimpleDialogOption(
-          onPressed: () => Get.dialog(const RewardQRCode()),
-          child: Text('赞助客户端作者（微信赞赏码）', style: textStyle),
-        ),
-        SimpleDialogOption(
-          onPressed: () => launchURL(Urls.authorSponsor),
-          child: Text('赞助客户端作者（爱发电）', style: textStyle),
-        ),
-        SimpleDialogOption(
-          onPressed: () => launchURL(Urls.xdnmbSponsor),
-          // autocorrect: false
-          child: Text('赞助X岛揭示版官方', style: textStyle),
-          // autocorrect: true
-        ),
-      ],
-    );
-  }
-}
-
-class SponsorButton extends StatelessWidget {
-  final Color? iconColor;
-
-  final EdgeInsetsGeometry? iconPadding;
-
-  final VoidCallback? onTapPrelude;
-
-  const SponsorButton(
-      {super.key, this.iconColor, this.iconPadding, this.onTapPrelude});
-
-  void _onTap(BuildContext context) {
-    onTapPrelude?.call();
-
-    if (AppResponsive.isWide(context)) {
-      showAnchoredPopover<void>(
-        anchorContext: context,
-        width: 268.0,
-        maxHeight: 220.0,
-        placement: PopoverPlacement.above,
-        builder: (popoverContext) => Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              dense: true,
-              leading: const Icon(Icons.qr_code_2, size: 20.0),
-              title: const Text('赞助客户端作者（微信赞赏码）'),
-              onTap: () {
-                Navigator.of(popoverContext).pop();
-                Get.dialog(const RewardQRCode());
-              },
-            ),
-            ListTile(
-              dense: true,
-              leading: const Icon(Icons.favorite_outline, size: 20.0),
-              title: const Text('赞助客户端作者（爱发电）'),
-              onTap: () {
-                Navigator.of(popoverContext).pop();
-                launchURL(Urls.authorSponsor);
-              },
-            ),
-            ListTile(
-              dense: true,
-              leading: const Icon(Icons.public, size: 20.0),
-              // autocorrect: false
-              title: const Text('赞助X岛揭示版官方'),
-              // autocorrect: true
-              onTap: () {
-                Navigator.of(popoverContext).pop();
-                launchURL(Urls.xdnmbSponsor);
-              },
-            ),
-          ],
-        ),
-      );
-      return;
-    }
-
-    Get.dialog(const _SponsorDialog());
-  }
-
-  @override
-  Widget build(BuildContext context) => IconButton(
-      padding: iconPadding,
-      onPressed: () => _onTap(context),
-      tooltip: '赞助',
-      icon: Icon(AppIcons.heart, color: iconColor, size: 18.0));
-}

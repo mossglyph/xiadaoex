@@ -1,5 +1,5 @@
 abstract class Settings {
-  static const String isDarkMode = 'isDarkMode';
+  static const String themeMode = 'themeMode';
 
   static const String showNotice = 'showNotice';
 
@@ -37,8 +37,6 @@ abstract class Settings {
 
   static const String cacheImageCount = 'cacheImageCount';
 
-  static const String followPlatformBrightness = 'followPlatformBrightness';
-
   static const String addBlueIslandEmoticons = 'addBlueIslandEmoticons';
 
   static const String restoreForumPage = 'restoreForumPage';
@@ -55,6 +53,8 @@ abstract class Settings {
   static const String fixedImageDisposeRatio = 'fixedImageDisposeRatio';
 
   static const String fixMissingFont = 'fixMissingFont';
+
+  static const String fontChoiceMade = 'fontChoiceMade';
 
   static const String showGuide = 'showGuide';
 
@@ -119,4 +119,10 @@ abstract class Settings {
   static const String waterfallMaxLines = 'waterfallMaxLines';
 
   static const String enableDesktopHover = 'enableDesktopHover';
+
+  static const String referenceExpandDepth = 'referenceExpandDepth';
+
+  static const String debugLogEnabled = 'debugLogEnabled';
+
+  static const String debugLogFolderPath = 'debugLogFolderPath';
 }

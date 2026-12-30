@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
 import '../data/models/forum.dart';
+import '../data/models/forum_tree.dart';
 import '../data/services/forum.dart';
 import '../data/services/settings.dart';
 import '../data/services/stack.dart';
@@ -27,23 +28,22 @@ class _Dialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final textStyle = Theme.of(context).textTheme.titleMedium;
+    final textStyle = Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0);
     final client = XdnmbClientService.to;
     final forumName = htmlToPlainText(context, forum.forumDisplayName);
 
     return SimpleDialog(
       children: [
-        if (client.isReady.value)
-          SimpleDialogOption(
-            onPressed: () async {
-              Get.back(result: false);
+        SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
+          onPressed: () async {
+            Get.back(result: false);
 
-              AppRoutes.toReorderForums();
-            },
-            child: Text('版块管理', style: textStyle),
-          ),
+            AppRoutes.toReorderForums();
+          },
+          child: Text('版块管理', style: textStyle),
+        ),
         if (client.isReady.value)
-          SimpleDialogOption(
+          SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
             onPressed: () async {
               await ForumListService.to.hideForum(forum);
 
@@ -59,7 +59,7 @@ class _Dialog extends StatelessWidget {
             ),
           ),
         if (client.isReady.value)
-          SimpleDialogOption(
+          SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
             onPressed: () async {
               if (await Get.dialog<bool>(EditForumName(forum: forum)) ??
                   false) {
@@ -75,7 +75,7 @@ class _Dialog extends StatelessWidget {
               maxLines: 1,
             ),
           ),
-        SimpleDialogOption(
+        SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
           onPressed: () {
             final controller = ForumTypeController.fromForumData(forum: forum);
             openNewTab(controller);
@@ -91,7 +91,7 @@ class _Dialog extends StatelessWidget {
             maxLines: 1,
           ),
         ),
-        SimpleDialogOption(
+        SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
           onPressed: () {
             final controller = ForumTypeController.fromForumData(forum: forum);
             openNewTabBackground(controller);
@@ -113,52 +113,50 @@ class _Dialog extends StatelessWidget {
 }
 
 class _GroupDialog extends StatelessWidget {
-  final ForumGroupData group;
+  final ForumTreeGroup group;
 
   const _GroupDialog({required this.group});
 
   @override
   Widget build(BuildContext context) {
-    final textStyle = Theme.of(context).textTheme.titleMedium;
+    final textStyle = Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0);
     final forums = ForumListService.to;
-    final client = XdnmbClientService.to;
 
     return SimpleDialog(
       title: ForumNameText(
         forumName: group.name,
-        textStyle: Theme.of(context).textTheme.titleLarge,
+        textStyle: Theme.of(context).textTheme.titleLarge?.copyWith(fontSize: 17.0),
         maxLines: 1,
       ),
       children: [
-        SimpleDialogOption(
+        SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
           onPressed: () async {
             await forums.toggleGroupExpanded(group.id);
             Get.back();
           },
-          child: Text(group.isExpanded ? '收起此分组' : '展开此分组', style: textStyle),
+          child: Text(group.expanded ? '收起此分组' : '展开此分组', style: textStyle),
         ),
-        SimpleDialogOption(
+        SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
           onPressed: () async {
             await forums.setAllGroupsExpanded(true);
             Get.back();
           },
           child: Text('展开全部分组', style: textStyle),
         ),
-        SimpleDialogOption(
+        SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
           onPressed: () async {
             await forums.setAllGroupsExpanded(false);
             Get.back();
           },
           child: Text('收起全部分组', style: textStyle),
         ),
-        if (client.isReady.value)
-          SimpleDialogOption(
-            onPressed: () {
-              Get.back();
-              AppRoutes.toReorderForums();
-            },
-            child: Text('版块管理', style: textStyle),
-          ),
+        SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
+          onPressed: () {
+            Get.back();
+            AppRoutes.toReorderForums();
+          },
+          child: Text('版块管理', style: textStyle),
+        ),
       ],
     );
   }
@@ -263,6 +261,55 @@ class ForumList extends StatelessWidget {
 
               final item = items[index];
               switch (item) {
+                case ForumSidebarFavoritesHeader(:final expanded):
+                  final starColor = theme.brightness == Brightness.dark
+                      ? Colors.amber.shade400
+                      : Colors.amber.shade800;
+                  // 与分组标题同一套背景和字色，只多一颗星作为标记。
+                  return Material(
+                    color: theme.dividerColor.withValues(alpha: 0.05),
+                    child: InkWell(
+                      key: const ValueKey<String>('sidebarFavorites'),
+                      onTap: () => forums.toggleFavoritesExpanded(),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16.0,
+                          vertical: 10.0,
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.star, size: 18.0, color: starColor),
+                            const SizedBox(width: 8.0),
+                            Expanded(
+                              child: Text(
+                                '收藏',
+                                style:
+                                    (theme.textTheme.titleSmall ??
+                                            const TextStyle(fontSize: 14.0))
+                                        .copyWith(
+                                  color:
+                                      groupColor,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            AnimatedRotation(
+                              turns: expanded ? 0.0 : -0.25,
+                              duration: const Duration(milliseconds: 180),
+                              curve: Curves.easeOutCubic,
+                              child: Icon(
+                                Icons.expand_more,
+                                size: 20.0,
+                                color: groupColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
                 case ForumSidebarGroupHeader(
                     :final section,
                     :final isGuideTarget
@@ -273,24 +320,23 @@ class ForumList extends StatelessWidget {
                         highlightedForumId,
                         highlightedIsTimeline,
                       );
-                  final isCollapsedActive = !group.isExpanded && containsActive;
+                  final isCollapsedActive = !group.expanded && containsActive;
 
                   void openGroupMenu() {
                     Get.dialog(_GroupDialog(group: group));
                   }
 
                   void openGroupContextMenu(Offset pos) {
-                    final client = XdnmbClientService.to;
                     showCursorContextMenu(
                       context: context,
                       globalPosition: pos,
                       header: htmlToPlainText(context, group.name),
                       items: [
                         CursorContextMenuItem(
-                          icon: group.isExpanded
+                          icon: group.expanded
                               ? Icons.unfold_less
                               : Icons.unfold_more,
-                          label: group.isExpanded ? '收起此分组' : '展开此分组',
+                          label: group.expanded ? '收起此分组' : '展开此分组',
                           onTap: () => forums.toggleGroupExpanded(group.id),
                         ),
                         CursorContextMenuItem(
@@ -303,13 +349,12 @@ class ForumList extends StatelessWidget {
                           label: '收起全部分组',
                           onTap: () => forums.setAllGroupsExpanded(false),
                         ),
-                        if (client.isReady.value)
-                          CursorContextMenuItem(
-                            icon: Icons.swap_vert,
-                            label: '版块管理',
-                            dividerBefore: true,
-                            onTap: AppRoutes.toReorderForums,
-                          ),
+                        CursorContextMenuItem(
+                          icon: Icons.swap_vert,
+                          label: '版块管理',
+                          dividerBefore: true,
+                          onTap: AppRoutes.toReorderForums,
+                        ),
                       ],
                     );
                   }
@@ -345,7 +390,7 @@ class ForumList extends StatelessWidget {
                                 ),
                               ),
                               AnimatedRotation(
-                                turns: group.isExpanded ? 0.0 : -0.25,
+                                turns: group.expanded ? 0.0 : -0.25,
                                 duration: const Duration(milliseconds: 180),
                                 curve: Curves.easeOutCubic,
                                 child: Icon(
@@ -365,7 +410,12 @@ class ForumList extends StatelessWidget {
                       ? ForumListGuide(headerWidget)
                       : headerWidget;
 
-                case ForumSidebarForumTile(:final forum, :final isGuideTarget):
+                case ForumSidebarForumTile(
+                    :final forum,
+                    :final indent,
+                    :final isGuideTarget,
+                    :final inFavorites
+                  ):
                   Future<void> openForumMenu() async {
                     if (await Get.dialog<bool>(_Dialog(forum: forum)) ??
                         false) {
@@ -420,13 +470,12 @@ class ForumList extends StatelessWidget {
                               showToast('隐藏版块 $forumName');
                             },
                           ),
-                        if (client.isReady.value)
-                          CursorContextMenuItem(
-                            icon: Icons.swap_vert,
-                            label: '版块管理',
-                            dividerBefore: true,
-                            onTap: AppRoutes.toReorderForums,
-                          ),
+                        CursorContextMenuItem(
+                          icon: Icons.swap_vert,
+                          label: '版块管理',
+                          dividerBefore: true,
+                          onTap: AppRoutes.toReorderForums,
+                        ),
                       ],
                     );
                   }
@@ -441,6 +490,11 @@ class ForumList extends StatelessWidget {
                           (event.buttons & kMiddleMouseButton) != 0) {
                         final forumName =
                             htmlToPlainText(context, forum.forumDisplayName);
+                        DesktopInteractionHub.logClickDecision(
+                          path: 'forum_list middleClick',
+                          target: forumName,
+                          background: true,
+                        );
                         openNewTabBackground(
                           ForumTypeController.fromForumData(forum: forum),
                         );
@@ -448,14 +502,27 @@ class ForumList extends StatelessWidget {
                       }
                     },
                     child: GestureDetector(
-                      key: ValueKey<PostList>(PostList.fromForumData(forum)),
+                      key: inFavorites
+                          ? ValueKey<String>(
+                              'favoriteTile-${forum.id}-${forum.isTimeline}',
+                            )
+                          : ValueKey<PostList>(
+                              PostList.fromForumData(forum),
+                            ),
                       onSecondaryTapUp: (details) =>
                           openForumContextMenu(details.globalPosition),
                       child: ListTile(
-                        contentPadding:
-                            const EdgeInsets.only(left: 24.0, right: 16.0),
+                        contentPadding: EdgeInsets.only(
+                            left: indent ? 24.0 : 16.0, right: 16.0),
                         visualDensity: const VisualDensity(vertical: -1.0),
                         onTap: () {
+                          DesktopInteractionHub.logClickDecision(
+                            path: 'forum_list onTap',
+                            target: htmlToPlainText(
+                                context, forum.forumDisplayName),
+                            background:
+                                DesktopInteractionHub.isCtrlOrMetaPressed(),
+                          );
                           if (DesktopInteractionHub.isCtrlOrMetaPressed()) {
                             final forumName = htmlToPlainText(
                                 context, forum.forumDisplayName);

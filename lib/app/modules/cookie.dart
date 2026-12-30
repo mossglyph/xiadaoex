@@ -277,7 +277,7 @@ class _AddCookieForm extends StatelessWidget {
                   : null,
             ),
             TextFormField(
-              decoration: const InputDecoration(labelText: '备注（可不填）'),
+              decoration: const InputDecoration(labelText: '备注'),
               onSaved: (newValue) => note = newValue,
             ),
             // autocorrect: true
@@ -451,13 +451,13 @@ class _Cookie extends StatelessWidget {
 
     return ListTile(
       onLongPress: () {
-        final textStyle = theme.textTheme.titleMedium;
+        final textStyle = theme.textTheme.titleMedium?.copyWith(fontSize: 15.0);
 
         Get.dialog(
           SimpleDialog(
             children: [
               if (cookie.userHash != user.browseCookie?.userHash)
-                SimpleDialogOption(
+                SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
                   onPressed: () {
                     user.browseCookie = cookie.copy();
                     Get.back();
@@ -466,7 +466,7 @@ class _Cookie extends StatelessWidget {
                 ),
               EditCookieNote(cookie),
               SetCookieColor(cookie),
-              SimpleDialogOption(
+              SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
                 onPressed: () async {
                   if (await _deleteCookie() ?? false) {
                     Get.back();
@@ -522,7 +522,10 @@ class _Cookie extends StatelessWidget {
 }
 
 class CookieView extends StatefulWidget {
-  const CookieView({super.key});
+  /// 宽屏设置主从分栏中嵌入右侧时为 true，不显示返回按钮。
+  final bool embedded;
+
+  const CookieView({super.key, this.embedded = false});
 
   @override
   State<CookieView> createState() => _CookieViewState();
@@ -555,10 +558,12 @@ class _CookieViewState extends State<CookieView> {
     final user = UserService.to;
 
     return Scaffold(
-      appBar: AppBar(
+      appBar: widget.embedded ? null : AppBar(
+        automaticallyImplyLeading: !widget.embedded,
         title: const Text('饼干'),
       ),
       body: ResponsivePageBody(
+          maxWidth: widget.embedded ? double.infinity : 760.0,
         child: ListenBuilder(
           listenable: user.userCookieListenable,
         builder: (context, child) => ListView(

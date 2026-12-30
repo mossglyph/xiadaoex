@@ -8,7 +8,110 @@ import '../utils/theme.dart';
 import '../utils/toast.dart';
 import '../widgets/desktop_interactions.dart';
 import '../widgets/dialog.dart';
+import '../widgets/font_pack_tile.dart';
 import '../widgets/listenable.dart';
+
+/// 外观模式：白天 / 黑夜 / 跟随系统，只有一项，
+/// 直接放在界面基本设置里，不再单独占一个条目和页面。
+class _AppearanceMode extends StatelessWidget {
+  const _AppearanceMode();
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = SettingsService.to;
+    final textStyle = Theme.of(context).textTheme.bodyMedium;
+
+    return Obx(() {
+      final mode = SettingsService.themeModeRx.value;
+      return ListTile(
+        title: const Text('外观模式'),
+        trailing: DropdownButton<AppThemeModeSetting>(
+          value: mode,
+          alignment: Alignment.centerRight,
+          underline: const SizedBox.shrink(),
+          icon: const SizedBox.shrink(),
+          style: textStyle,
+          onChanged: (value) {
+            if (value != null) {
+              settings.themeModeSetting = value;
+            }
+          },
+          items: const [
+            DropdownMenuItem<AppThemeModeSetting>(
+              value: AppThemeModeSetting.light,
+              alignment: Alignment.centerRight,
+              child: Text('白天'),
+            ),
+            DropdownMenuItem<AppThemeModeSetting>(
+              value: AppThemeModeSetting.dark,
+              alignment: Alignment.centerRight,
+              child: Text('黑夜'),
+            ),
+            DropdownMenuItem<AppThemeModeSetting>(
+              value: AppThemeModeSetting.system,
+              alignment: Alignment.centerRight,
+              child: Text('跟随系统'),
+            ),
+          ],
+        ),
+      );
+    });
+  }
+}
+
+/// 字体二选一：系统字体 / 内置字体（按需下载字体包），
+/// 与首次启动弹窗同一选项，存储键和取值不变。
+class _FontChoice extends StatelessWidget {
+  const _FontChoice();
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = SettingsService.to;
+
+    return ListenBuilder(
+      listenable: settings.fixMissingFontListenable,
+      builder: (context, child) => ListTile(
+        title: const Text('字体'),
+        trailing: DropdownButton<bool>(
+          value: settings.fixMissingFont,
+          alignment: Alignment.centerRight,
+          underline: const SizedBox.shrink(),
+          icon: const SizedBox.shrink(),
+          style: Theme.of(context).textTheme.bodyMedium,
+          onChanged: (value) async {
+            if (value == null) {
+              return;
+            }
+            if (value) {
+              // 内置字体是按需下载的字体包，下好才切换，
+              // 失败保持系统字体。
+              final ok = await ensureFontPack(context);
+              if (!ok) {
+                showToast('字体包下载失败');
+                return;
+              }
+            }
+            await settings.saveFontChoice(value);
+            AppTheme.updatePostTextStyles();
+            Get.forceAppUpdate();
+          },
+          items: const [
+            DropdownMenuItem<bool>(
+              value: false,
+              alignment: Alignment.centerRight,
+              child: Text('系统字体'),
+            ),
+            DropdownMenuItem<bool>(
+              value: true,
+              alignment: Alignment.centerRight,
+              child: Text('内置字体'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 class _WideLayoutSettings extends StatelessWidget {
   const _WideLayoutSettings();
@@ -25,7 +128,6 @@ class _WideLayoutSettings extends StatelessWidget {
         children: [
           ListTile(
             title: const Text('宽屏主界面布局模式'),
-            subtitle: const Text('适用于安卓平板横屏、桌面端窗口与宽屏 H5'),
             trailing: DropdownButton<int>(
               value: settings.wideLayoutMode,
               alignment: Alignment.centerRight,
@@ -41,42 +143,38 @@ class _WideLayoutSettings extends StatelessWidget {
                 DropdownMenuItem<int>(
                   value: 0,
                   alignment: Alignment.centerRight,
-                  child: Text('主从分栏（左列表 + 右串详情）'),
+                  child: Text('主从分栏'),
                 ),
                 DropdownMenuItem<int>(
                   value: 1,
                   alignment: Alignment.centerRight,
-                  child: Text('多列瀑布流（网格卡片 + 居中阅读）'),
+                  child: Text('多列瀑布流'),
                 ),
               ],
             ),
           ),
           SwitchListTile(
-            title: const Text('宽屏显示顶部多标签栏'),
-            subtitle: const Text('支持全部标签页下拉预览、鼠标中键关闭与右键菜单管理'),
+            title: const Text('顶部多标签页栏'),
             value: settings.showWideTabBar,
             onChanged: (value) => settings.showWideTabBar = value,
           ),
           SwitchListTile(
-            title: const Text('宽屏展开左侧常驻导航栏'),
+            title: const Text('左侧常驻导航栏'),
             value: settings.wideSidebarExpanded,
             onChanged: (value) => settings.wideSidebarExpanded = value,
           ),
           SwitchListTile(
-            title: const Text('启用桌面端悬停交互'),
-            subtitle: const Text('鼠标悬停预览引用串、临时显影反白内容与卡片快捷操作（不影响触屏端）'),
+            title: const Text('桌面悬停交互'),
             value: settings.enableDesktopHover,
             onChanged: (value) => settings.enableDesktopHover = value,
           ),
           ListTile(
             title: const Text('快捷键与键鼠操作指南'),
-            subtitle: const Text('查看常用快捷键、鼠标前进后退与按住滚轮滚屏说明（? / F1）'),
             trailing: const Icon(Icons.keyboard_outlined, size: 20.0),
             onTap: showShortcutCheatSheetDialog,
           ),
           ListTile(
-            title: const Text('瀑布流单列卡片最大宽度'),
-            subtitle: const Text('仅多列瀑布流模式生效；居中限宽展示（最多 4 列），宽度越大同屏列数越少'),
+            title: const Text('瀑布流卡片最大宽度'),
             trailing: Text('${settings.waterfallMaxCardWidth.toInt()} px'),
             onTap: () async {
               final width = await Get.dialog<double>(NumRangeDialog<double>(
@@ -92,7 +190,6 @@ class _WideLayoutSettings extends StatelessWidget {
           ),
           ListTile(
             title: const Text('瀑布流卡片最大预览行数'),
-            subtitle: const Text('仅多列瀑布流模式生效；减少正文预览行数可降低信息密度'),
             trailing: Text('${settings.waterfallMaxLines} 行'),
             onTap: () async {
               final lines = await Get.dialog<int>(NumRangeDialog<int>(
@@ -107,12 +204,11 @@ class _WideLayoutSettings extends StatelessWidget {
             },
           ),
           ListTile(
-            title: const Text('重置主从分栏左右宽度比例'),
-            subtitle: const Text('仅主从分栏模式生效，恢复默认 42% / 58% 分栏比例'),
+            title: const Text('重置分栏宽度'),
             trailing: Text('${(settings.splitPaneRatio * 100).round()}%'),
             onTap: () {
               settings.splitPaneRatio = 0.42;
-              showToast('已恢复默认分栏宽度比例');
+              showToast('已重置分栏宽度');
             },
           ),
         ],
@@ -134,7 +230,6 @@ class _EndDrawerContent extends StatelessWidget {
       listenable: settings.endDrawerSettingListenable,
       builder: (context, child) => ListTile(
         title: const Text('右边侧边栏'),
-        subtitle: const Text('仅窄屏单栏模式生效，宽屏固定使用左侧常驻导航栏'),
         trailing: DropdownButton<int>(
           value: settings.endDrawerSetting,
           alignment: Alignment.centerRight,
@@ -175,8 +270,7 @@ class _AutoHideAppBar extends StatelessWidget {
     return ListenBuilder(
       listenable: settings.autoHideAppBarListenable,
       builder: (context, child) => SwitchListTile(
-        title: const Text('向下滑动时自动隐藏标题栏'),
-        subtitle: const Text('仅窄屏单栏模式生效，宽屏分栏与瀑布流下标题栏始终常驻'),
+        title: const Text('下滑隐藏标题栏'),
         value: settings.autoHideAppBar,
         onChanged: (value) => settings.autoHideAppBar = value,
       ),
@@ -197,7 +291,6 @@ class _FloatingButton extends StatelessWidget {
       listenable: settings.floatingButtonSettingListenable,
       builder: (context, child) => ListTile(
         title: const Text('右下角的悬浮球'),
-        subtitle: const Text('宽屏串详情已内置底部回复栏时自动隐藏，版块发串也可通过顶部按钮或快捷键 N 触发'),
         trailing: DropdownButton<int>(
           value: settings.floatingButtonSetting,
           alignment: Alignment.centerRight,
@@ -243,7 +336,7 @@ class _DrawerDragRatio extends StatelessWidget {
     return ListenBuilder(
       listenable: settings.drawerEdgeDragWidthRatioListenable,
       builder: (context, child) => ListTile(
-        title: const Text('划开侧边栏的范围占屏幕宽度的比例'),
+        title: const Text('侧边栏划开范围比例'),
         trailing: Text('${settings.drawerEdgeDragWidthRatio}'),
         onTap: () async {
           final ratio = await Get.dialog<double>(NumRangeDialog<double>(
@@ -273,7 +366,6 @@ class _TransparentSystemNavigationBar extends StatelessWidget {
       listenable: settings.transparentSystemNavigationBarListListenable,
       builder: (context, child) => SwitchListTile(
         title: const Text('系统底部导航栏透明化'),
-        subtitle: const Text('更改后需要重启应用'),
         value: settings.transparentSystemNavigationBar,
         onChanged: (value) => settings.transparentSystemNavigationBar = value,
       ),
@@ -293,7 +385,7 @@ class _ShowPoCookieTag extends StatelessWidget {
       listenable: settings.showPoCookieTagListenable,
       builder: (context, child) => SwitchListTile(
         // autocorrect: false
-        title: const Text('串内Po饼干左边显示Po标识'),
+        title: const Text('Po饼干显示Po标识'),
         // autocorrect: true
         value: settings.showPoCookieTag,
         onChanged: (value) => settings.showPoCookieTag = value,
@@ -357,7 +449,7 @@ class _ShowUserCookieNote extends StatelessWidget {
     return ListenBuilder(
       listenable: settings.showUserCookieNoteListenable,
       builder: (context, child) => SwitchListTile(
-        title: const Text('串饼干下方显示用户饼干的备注'),
+        title: const Text('饼干下方显示备注'),
         value: settings.showUserCookieNote,
         onChanged: (value) => settings.showUserCookieNote = value,
       ),
@@ -376,7 +468,7 @@ class _ShowUserCookieColor extends StatelessWidget {
     return ListenBuilder(
       listenable: settings.showUserCookieColorListenable,
       builder: (context, child) => SwitchListTile(
-        title: const Text('串饼干使用用户饼干的自定义颜色显示'),
+        title: const Text('饼干使用自定义颜色'),
         value: settings.showUserCookieColor,
         onChanged: (value) => settings.showUserCookieColor = value,
       ),
@@ -396,7 +488,6 @@ class _ShowRelativeTime extends StatelessWidget {
       listenable: settings.showRelativeTimeListenable,
       builder: (context, child) => SwitchListTile(
         title: const Text('串时间使用相对时间'),
-        subtitle: const Text('例如显示“几分钟前”而不是具体的时间'),
         value: settings.showRelativeTime,
         onChanged: (value) => settings.showRelativeTime = value,
       ),
@@ -417,9 +508,9 @@ class _ShowLatestPostTimeInFeed extends StatelessWidget {
       listenable: settings.showLatestPostTimeInFeedListenable,
       builder: (context, child) => ListTile(
         title: Text(
-          '订阅界面里的串显示最后回复时间',
+          '订阅显示最后回复时间',
           style: TextStyle(
-            color: settings.useHtmlFeed ? AppTheme.inactiveSettingColor : null,
+            color: settings.useHtmlFeed ? AppTheme.inactiveSettingColorOf(context) : null,
           ),
         ),
         trailing: DropdownButton<int>(
@@ -459,14 +550,24 @@ class _ShowLatestPostTimeInFeed extends StatelessWidget {
 }
 
 class BasicUISettingsView extends StatelessWidget {
-  const BasicUISettingsView({super.key});
+  /// 宽屏设置主从分栏中嵌入右侧时为 true，不显示返回按钮。
+  final bool embedded;
+
+  const BasicUISettingsView({super.key, this.embedded = false});
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: const Text('界面基本设置')),
+        appBar: embedded ? null : AppBar(
+            automaticallyImplyLeading: !embedded,
+            title: const Text('界面基本设置')),
         body: ResponsivePageBody(
+          maxWidth: embedded ? double.infinity : 760.0,
           child: ListView(
             children: [
+              const _AppearanceMode(),
+              const _FontChoice(),
+              const FontPackTile(),
+              const Divider(height: 10.0, thickness: 1.0),
               const _WideLayoutSettings(),
               const Divider(height: 10.0, thickness: 1.0),
               const _EndDrawerContent(),

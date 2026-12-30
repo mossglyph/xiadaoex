@@ -26,7 +26,6 @@ import '../utils/toast.dart';
 import '../utils/url.dart';
 import 'anchored_popover.dart';
 import 'bilistview.dart';
-import 'desktop_interactions.dart';
 import 'dialog.dart';
 import 'list_tile.dart';
 import 'listenable.dart';
@@ -55,7 +54,7 @@ class TaggedPostListController extends PostListController {
   @override
   PostListType get postListType => PostListType.taggedPostList;
 
-  /// 标签 ID
+  /// 标记 ID
   @override
   final int id;
 
@@ -162,7 +161,7 @@ class TaggedPostListAppBarPopupMenuButton extends StatelessWidget {
 
         return [
           if (tag != null)
-            PopupMenuItem(
+            PopupMenuItem(height: 40.0, 
               onTap: () => postListDialog(SearchDialog(
                 search: controller.search,
                 onSearch: (search) => controller._setSearch(search),
@@ -170,10 +169,10 @@ class TaggedPostListAppBarPopupMenuButton extends StatelessWidget {
               child: const Text('搜索'),
             ),
           if (tag != null && count != null && count > 0)
-            PopupMenuItem(
+            PopupMenuItem(height: 40.0, 
               onTap: () => postListDialog(ClearDialog(
-                text: '标签 ${tag.name} ',
-                textWidgetPrefix: '标签',
+                text: '标记 ${tag.name} ',
+                textWidgetPrefix: '标记',
                 textWidget: Tag.fromTagData(tag: tag),
                 onClear: controller._clear,
               )),
@@ -282,7 +281,7 @@ class _TaggedPostListItemState extends State<_TaggedPostListItem> {
   @override
   Widget build(BuildContext context) {
     final tagService = TagService.to;
-    final textStyle = Theme.of(context).textTheme.titleMedium;
+    final textStyle = Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 15.0);
 
     return FutureBuilder<void>(
       future: _getData,
@@ -362,39 +361,6 @@ class _TaggedPostListItemState extends State<_TaggedPostListItem> {
                             }
                           }
                         : null,
-                    hoverActions: [
-                      if (!_post.isPostHistory && _mainPostId != null)
-                        HoverQuickAction(
-                          icon: Icons.open_in_new,
-                          tooltip: '新标签页后台打开 (中键 / Ctrl+点击)',
-                          onTap: () {
-                            openNewTabBackground(ThreadController(
-                              id: _mainPostId!,
-                              page: _page ?? 1,
-                              jumpToId: jumpId,
-                            ));
-                            showToast(
-                              '已在新标签页后台打开 ${_mainPostId!.toPostNumber()}',
-                            );
-                          },
-                        ),
-                      if (_post.isNormalPost)
-                        HoverQuickAction(
-                          icon: Icons.tag,
-                          tooltip: '复制串号引用',
-                          onTap: () async {
-                            await Clipboard.setData(ClipboardData(
-                                text: _post.id.toPostReference()));
-                            showToast('已复制 ${_post.id.toPostReference()}');
-                          },
-                        ),
-                      HoverQuickAction(
-                        icon: Icons.label_outline,
-                        tooltip: '添加标签',
-                        onTap: () => postListDialog(
-                            AddOrReplacePostTagDialog(post: _post)),
-                      ),
-                    ],
                     onSecondaryTapUp: (post, pos) => _showTaggedContextMenu(
                       context: context,
                       globalPosition: pos,
@@ -428,7 +394,7 @@ class _TaggedPostListItemState extends State<_TaggedPostListItem> {
                         widget.post.isVisible = false;
                       },
                       children: [
-                        SimpleDialogOption(
+                        SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
                           onPressed: () async {
                             await tagService.pinPost(
                                 postId: _post.id, tagId: _tagId);
@@ -438,7 +404,7 @@ class _TaggedPostListItemState extends State<_TaggedPostListItem> {
                           child: Text('置顶', style: textStyle),
                         ),
                         if (widget.isPinned)
-                          SimpleDialogOption(
+                          SimpleDialogOption(padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0), 
                             onPressed: () async {
                               await tagService.unpinPost(
                                   postId: _post.id, tagId: _tagId);
@@ -592,7 +558,7 @@ void _showTaggedContextMenu({
         ),
       CursorContextMenuItem(
         icon: Icons.label_outline,
-        label: '添加标签',
+        label: '添加标记',
         onTap: () => postListDialog(AddOrReplacePostTagDialog(post: post)),
       ),
       if (hasPostId)
