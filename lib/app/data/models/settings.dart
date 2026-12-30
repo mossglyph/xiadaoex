@@ -120,6 +120,8 @@ abstract class Settings {
 
   static const String enableDesktopHover = 'enableDesktopHover';
 
+  static const String referenceExpandDepth = 'referenceExpandDepth';
+
   static const String debugLogEnabled = 'debugLogEnabled';
 
   static const String debugLogFolderPath = 'debugLogFolderPath';

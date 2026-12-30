@@ -744,6 +744,13 @@ const List<SettingSpec> settingSpecs = [
     SettingValueType.boolean,
     defaultValue: true,
   ),
+  SettingSpec(
+    'referenceExpandDepth',
+    SettingValueType.integer,
+    defaultValue: 5,
+    min: 1,
+    max: 5,
+  ),
 ];
 
 final Map<String, SettingSpec> _settingSpecByKey = {

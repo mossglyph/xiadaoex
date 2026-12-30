@@ -7,7 +7,6 @@ import 'package:xdnmb_api/xdnmb_api.dart';
 
 import '../data/services/forum.dart';
 import '../routes/routes.dart';
-import '../widgets/dialog.dart';
 import '../widgets/forum.dart';
 import '../widgets/reference.dart';
 import '../widgets/thread.dart';
@@ -164,21 +163,19 @@ void parseUrl({
                     );
                     showToast('已在新标签页后台打开 ${targetMainId.toPostNumber()}');
                   } else {
-                    postListDialog(Center(
-                        child: ReferenceCard(
-                            postId: id,
-                            mainPostId: mainPostId,
-                            poUserHash: poUserHash)));
+                    tryOpenReferenceDialog(
+                        postId: id,
+                        mainPostId: mainPostId,
+                        poUserHash: poUserHash);
                   }
                 }).catchError((_) {
                   showToast('获取引用 ${id.toPostNumber()} 失败');
                 });
               } else {
-                postListDialog(Center(
-                    child: ReferenceCard(
-                        postId: id,
-                        mainPostId: mainPostId,
-                        poUserHash: poUserHash)));
+                tryOpenReferenceDialog(
+                    postId: id,
+                    mainPostId: mainPostId,
+                    poUserHash: poUserHash);
               }
             } else {
               debugPrint('未知的引用链接：$url');

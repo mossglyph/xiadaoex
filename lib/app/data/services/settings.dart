@@ -827,6 +827,27 @@ class SettingsService extends GetxService with WidgetsBindingObserver {
 
   bool get enableDesktopHoverRx => _enableDesktopHover.value;
 
+  static const int minReferenceExpandDepth = 1;
+
+  static const int maxReferenceExpandDepth = 5;
+
+  static const int defaultReferenceExpandDepth = 5;
+
+  /// 引用默认展开层数，也是点未展开引用行每次再展开的层数，取值 1–5。
+  int get referenceExpandDepth {
+    final value = _settingsBox.get(Settings.referenceExpandDepth,
+        defaultValue: defaultReferenceExpandDepth);
+    return value is num
+        ? value
+            .toInt()
+            .clamp(minReferenceExpandDepth, maxReferenceExpandDepth)
+        : defaultReferenceExpandDepth;
+  }
+
+  set referenceExpandDepth(int depth) => _settingsBox.put(
+      Settings.referenceExpandDepth,
+      depth.clamp(minReferenceExpandDepth, maxReferenceExpandDepth));
+
   /// 安全读取桌面端悬停交互开关（支持未注册服务的测试环境默认开启）
   static bool get isDesktopHoverEnabledSafe {
     if (!Get.isRegistered<SettingsService>()) return true;
@@ -977,6 +998,8 @@ class SettingsService extends GetxService with WidgetsBindingObserver {
   late final ValueListenable<Box> webProxyListenable;
 
   late final ValueListenable<Box> wideLayoutListenable;
+
+  late final ValueListenable<Box> referenceExpandDepthListenable;
 
   late final StreamSubscription<BoxEvent>
       _transparentSystemNavigationBarSubscription;
@@ -1254,6 +1277,8 @@ class SettingsService extends GetxService with WidgetsBindingObserver {
       Settings.waterfallMaxLines,
       Settings.enableDesktopHover,
     ]);
+    referenceExpandDepthListenable =
+        _settingsBox.listenable(keys: [Settings.referenceExpandDepth]);
 
     _endDrawerContent = endDrawerSetting.obs;
     _autoHideAppBar = autoHideAppBar.obs;

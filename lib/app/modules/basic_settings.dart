@@ -113,6 +113,46 @@ class _ShowLargeImageInPost extends StatelessWidget {
   }
 }
 
+class _ReferenceExpandDepth extends StatelessWidget {
+  // ignore: unused_element
+  const _ReferenceExpandDepth();
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = SettingsService.to;
+    final textStyle = Theme.of(context).textTheme.bodyMedium;
+
+    return ListTile(
+      title: const Text('引用展开层数'),
+      trailing: ListenBuilder(
+        listenable: settings.referenceExpandDepthListenable,
+        builder: (context, child) => DropdownButton<int>(
+          value: settings.referenceExpandDepth,
+          alignment: Alignment.centerRight,
+          underline: const SizedBox.shrink(),
+          icon: const SizedBox.shrink(),
+          style: textStyle,
+          onChanged: (value) {
+            if (value != null) {
+              settings.referenceExpandDepth = value;
+            }
+          },
+          items: [
+            for (int depth = SettingsService.minReferenceExpandDepth;
+                depth <= SettingsService.maxReferenceExpandDepth;
+                depth++)
+              DropdownMenuItem<int>(
+                value: depth,
+                alignment: Alignment.centerRight,
+                child: Text('$depth 层'),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _Watermark extends StatelessWidget {
   // ignore: unused_element
   const _Watermark();
@@ -378,6 +418,7 @@ class BasicSettingsView extends StatelessWidget {
               _InitialForum(),
               _ShowImage(),
               _ShowLargeImageInPost(),
+              _ReferenceExpandDepth(),
               _Watermark(),
               _AutoJump(),
               _AfterPostRefresh(),

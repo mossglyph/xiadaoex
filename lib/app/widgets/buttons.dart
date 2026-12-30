@@ -246,8 +246,7 @@ class _SearchDialog extends StatelessWidget {
                   final postId = Regex.getPostId(content!);
                   if (postId != null) {
                     Get.back<bool>(result: true);
-                    postListDialog(
-                        Center(child: ReferenceCard(postId: postId)));
+                    tryOpenReferenceDialog(postId: postId);
 
                     return;
                   } else {
@@ -378,7 +377,7 @@ class _SearchPopoverContentState extends State<_SearchPopoverContent> {
       final postId = Regex.getPostId(_content);
       if (postId != null) {
         widget.onClose(true);
-        postListDialog(Center(child: ReferenceCard(postId: postId)));
+        tryOpenReferenceDialog(postId: postId);
       } else {
         showToast('请输入串号');
       }

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_easyloading/flutter_easyloading.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:hive_ce/hive.dart';
@@ -25,7 +26,21 @@ import '../support/fakes.dart';
 class _FakeSettingsService extends GetxService implements SettingsService {
   static bool showImageValue = false;
 
-  final ValueNotifier<Box> _boxNotifier = ValueNotifier<Box>(FakeBox());
+  static int referenceExpandDepthValue = 5;
+
+  @override
+  int get referenceExpandDepth => referenceExpandDepthValue;
+
+  @override
+  ValueListenable<Box> get referenceExpandDepthListenable => _listenable;
+
+  void setReferenceExpandDepth(int value) {
+    referenceExpandDepthValue = value;
+    _boxNotifier.value = FakeBox();
+  }
+
+  static final ValueNotifier<Box> _boxNotifier =
+      ValueNotifier<Box>(FakeBox());
 
   ValueListenable<Box> get _listenable => _boxNotifier;
 
@@ -131,10 +146,14 @@ ReferenceWithData makeData(int id, String content, {bool withImage = false}) =>
     );
 
 void main() {
+  late _FakeSettingsService fakeSettings;
+
   setUp(() {
     ReferenceCache.clear();
     _FakeSettingsService.showImageValue = false;
-    Get.put<SettingsService>(_FakeSettingsService());
+    _FakeSettingsService.referenceExpandDepthValue = 5;
+    fakeSettings = _FakeSettingsService();
+    Get.put<SettingsService>(fakeSettings);
     Get.put<UserService>(FakeUserService());
     Get.put<TimeService>(FakeTimeService());
     Get.put<BlacklistService>(_FakeBlacklistService());
@@ -245,6 +264,188 @@ void main() {
       expect(find.text('>>No.70000000'), findsOneWidget);
       expect(find.textContaining('已达上限'), findsNothing);
       expect(calls, 1);
+    });
+
+    testWidgets(
+      'expand depth setting 2 expands 2, 4, then by 2 to 15 cap',
+      (tester) async {
+        _FakeSettingsService.referenceExpandDepthValue = 2;
+        final tapped = <int>[];
+        Future<ReferenceWithData> fetcher(int postId) async =>
+            makeData(70000000, '70000000');
+
+        await pumpContent(
+          tester,
+          makePost(70000100, '&gt;&gt;No.70000000'),
+          fetcher: fetcher,
+          onTapReferenceId: tapped.add,
+        );
+
+        expect(find.text('No.70000000'), findsNWidgets(2));
+        expect(find.text('>>No.70000000'), findsOneWidget);
+
+        for (final expected in [4, 6, 8, 10, 12, 14, 15]) {
+          await tester.ensureVisible(find.text('>>No.70000000'));
+          await tester.tap(find.text('>>No.70000000'));
+          await tester.pump();
+          await tester.pump();
+          expect(find.text('No.70000000'), findsNWidgets(expected));
+          expect(find.text('>>No.70000000'), findsOneWidget);
+        }
+
+        // 到 15 层封顶后引用行不再展开，点它走普通引用预览入口。
+        await tester.ensureVisible(find.text('>>No.70000000'));
+        await tester.tap(find.text('>>No.70000000'));
+        await tester.pump();
+        expect(find.text('No.70000000'), findsNWidgets(15));
+        expect(tapped, [70000000]);
+      },
+    );
+
+    testWidgets('changing expand depth setting rebuilds open content', (
+      tester,
+    ) async {
+      Future<ReferenceWithData> fetcher(int postId) async =>
+          makeData(70000000, '70000000');
+
+      await pumpContent(
+        tester,
+        makePost(70000100, '&gt;&gt;No.70000000'),
+        fetcher: fetcher,
+      );
+      expect(find.text('No.70000000'), findsNWidgets(5));
+
+      fakeSettings.setReferenceExpandDepth(2);
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('No.70000000'), findsNWidgets(2));
+      expect(find.text('>>No.70000000'), findsOneWidget);
+    });
+
+    testWidgets('reference dialog expands by setting without overflow', (
+      tester,
+    ) async {
+      _FakeSettingsService.referenceExpandDepthValue = 2;
+      ReferenceCache.seedForTest(
+        70000000,
+        makeData(70000000, '70000000'),
+      );
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(800, 600);
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: Center(child: ReferenceCard(postId: 70000000)),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      // 卡片本身的串号 1 处 + 默认展开 2 层。
+      expect(find.text('No.70000000'), findsNWidgets(3));
+      expect(find.text('>>No.70000000'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.ensureVisible(find.text('>>No.70000000'));
+      await tester.tap(find.text('>>No.70000000'));
+      await tester.pump();
+      await tester.pump();
+
+      // 点引用行再展开 2 层：卡片本身 1 处 + 展开 4 层。
+      expect(find.text('No.70000000'), findsNWidgets(5));
+      expect(find.text('>>No.70000000'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('reference dialog content fills width, header avoids close', (
+      tester,
+    ) async {
+      _FakeSettingsService.referenceExpandDepthValue = 2;
+      ReferenceCache.seedForTest(
+        70000000,
+        makeData(70000000, '70000000'),
+      );
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(400, 800);
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: Center(child: ReferenceCard(postId: 70000000)),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      // Card 的 rect 含 margin，取内部 Material 才是对话框可见边缘。
+      final cardRect = tester.getRect(
+        find
+            .descendant(of: find.byType(Card), matching: find.byType(Material))
+            .first,
+      );
+      final contentRect =
+          tester.getRect(find.byType(ExpandedReference).first);
+      // 正文区右侧只留外层 6 + PostContent 10 的正常 padding，
+      // 不能被关闭按钮的预留空间挤出一条空白。
+      expect(cardRect.right - contentRect.right, lessThanOrEqualTo(17.0));
+
+      final closeRect = tester.getRect(
+        find.widgetWithIcon(IconButton, Icons.close),
+      );
+      final headerPostIdRect =
+          tester.getRect(find.text('No.70000000').first);
+      expect(headerPostIdRect.right, lessThanOrEqualTo(closeRect.left));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('reference dialogs cap at 5, hover preview not counted', (
+      tester,
+    ) async {
+      for (int i = 1; i <= 6; i++) {
+        ReferenceCache.seedForTest(
+          60000000 + i,
+          makeData(60000000 + i, '甲'),
+        );
+      }
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: EasyLoading.init(),
+          home: const Scaffold(
+            body: SingleChildScrollView(
+              child: Column(
+                children: [
+                  ReferenceCard(postId: 60000001),
+                  ReferenceCard(postId: 60000002),
+                  ReferenceCard(postId: 60000003),
+                  ReferenceCard(postId: 60000004),
+                  ReferenceCard(postId: 60000005),
+                  ReferenceCard(postId: 60000006, isHoverPreview: true),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      expect(referenceDialogMaxDepth, 5);
+      expect(openReferenceDialogCount, 5);
+      expect(tryOpenReferenceDialog(postId: 60000006), isFalse);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('引用对话框已达上限'), findsOneWidget);
+      expect(openReferenceDialogCount, 5);
+
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pumpWidget(const MaterialApp(home: SizedBox()));
+      await tester.pump();
+      expect(openReferenceDialogCount, 0);
     });
 
     testWidgets('collapse keeps expanded layers', (tester) async {
