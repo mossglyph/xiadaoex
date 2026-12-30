@@ -16,6 +16,9 @@
 - `dev` → `main` 的发布 PR 会先自动编译六个平台做合并前验证
   （用即将发布的版本号，但不打 tag、不发 Release）；验证通过再合并，合并后正式编译、打 tag 并发布 Release。
   合并进 `dev` 的普通 PR 只跑分支规则检查，不编译。
+- macOS/iOS job 排队超时被 GitHub 取消（0 步执行）时，
+  `retry-queued.yml` 自动重跑失败 job，最多尝试 10 次；代码失败不重试。
+  该 workflow 只认 `main` 上的文件，下次 `dev` 合并进 `main` 后生效。
 - 流水线文件进 `main` 后，也可以在 Actions 页手动点 `Run workflow` 试跑；
   手动试跑用 pubspec 原版本号，不消耗发布版本、不打 tag、不发 Release。
 - 正式发布的产物在仓库 Releases 页下载（长期保留）；每次运行的 Artifacts 里也有，保留 30 天。

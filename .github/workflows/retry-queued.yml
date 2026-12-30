@@ -1,0 +1,52 @@
+# macOS/iOS jobs sometimes sit queued for 15 minutes without a runner and
+# GitHub cancels them with zero steps executed. That is infrastructure,
+# not a code failure, and GitHub never retries it on its own. This
+# workflow watches finished Build runs and re-runs the failed jobs when
+# the only problem is such a queue-timeout cancellation.
+#
+# workflow_run only triggers from the workflow file on the default
+# branch (main), so this takes effect after the next dev -> main merge.
+name: Retry queue-cancelled build jobs
+
+on:
+  workflow_run:
+    workflows: ["Build all platforms"]
+    types: [completed]
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: retry-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  retry:
+    name: Re-run queue-cancelled jobs
+    if: >-
+      github.event.workflow_run.conclusion == 'cancelled' ||
+      github.event.workflow_run.conclusion == 'failure'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Re-run when only queue timeouts cancelled jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          set -euo pipefail
+          if [ "$ATTEMPT" -ge 10 ]; then
+            echo "Run $RUN_ID already attempted $ATTEMPT times; not retrying."
+            exit 0
+          fi
+          jobs=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100")
+          queue_cancelled=$(echo "$jobs" | jq '[.jobs[] | select(.conclusion == "cancelled" and (.steps | length) == 0)] | length')
+          real_failures=$(echo "$jobs" | jq '[.jobs[] | select(.conclusion == "failure")] | length')
+          echo "attempt=$ATTEMPT queue_cancelled=$queue_cancelled real_failures=$real_failures"
+          if [ "$queue_cancelled" -gt 0 ] && [ "$real_failures" -eq 0 ]; then
+            gh api -X POST "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/rerun-failed-jobs"
+            echo "Re-ran failed jobs of run $RUN_ID."
+          else
+            echo "Not a pure queue timeout; leaving the run alone."
+          fi
