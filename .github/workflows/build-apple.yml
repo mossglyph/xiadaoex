@@ -1,8 +1,10 @@
 # Second batch of a release: macOS + iOS in a single job, so the release
 # only waits in GitHub's mac runner queue once and the first batch
 # (build.yml: Android, Windows, Linux, Web) can publish without Apple.
-# Triggered automatically when a release is published (only v<version>+<code>
-# tags; other releases such as fonts-v1 are ignored), or manually with a
+# Dispatched by build.yml right after the first batch publishes the
+# release (a GITHUB_TOKEN-created release fires no release event; the
+# release trigger below covers releases published by hand, only
+# v<version>+<code> tags, fonts-v1 etc. are ignored), or manually with a
 # tag input to re-upload the Apple packages for an existing release.
 # Builds the tagged code and uploads the packages to that Release.
 name: Build Apple platforms
