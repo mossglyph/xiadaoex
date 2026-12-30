@@ -1,0 +1,168 @@
+# Second batch of a release: macOS + iOS in a single job, so the release
+# only waits in GitHub's mac runner queue once and the first batch
+# (build.yml: Android, Windows, Linux, Web) can publish without Apple.
+# Triggered automatically when a release is published (only v<version>+<code>
+# tags; other releases such as fonts-v1 are ignored), or manually with a
+# tag input to re-upload the Apple packages for an existing release.
+# Builds the tagged code and uploads the packages to that Release.
+name: Build Apple platforms
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to build and upload Apple packages for (e.g. v0.0.1+1)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: apple-${{ inputs.tag || github.event.release.tag_name }}
+  cancel-in-progress: false
+
+env:
+  # Keep in sync with build.yml.
+  FLUTTER_VERSION: '3.50.4'
+  APP_NAME: xiadaoex
+
+jobs:
+  apple:
+    name: macOS + iOS
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (startsWith(github.event.release.tag_name, 'v') &&
+       contains(github.event.release.tag_name, '+'))
+    runs-on: macos-latest
+    env:
+      MACOS_CERTIFICATE_BASE64: ${{ secrets.MACOS_CERTIFICATE_BASE64 }}
+      MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+      MACOS_SIGNING_IDENTITY: ${{ secrets.MACOS_SIGNING_IDENTITY }}
+      IOS_CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
+      IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+      IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+      IOS_EXPORT_METHOD: ${{ secrets.IOS_EXPORT_METHOD }}
+      APPLE_ID: ${{ secrets.APPLE_ID }}
+      APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.event.release.tag_name }}
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Parse version from tag
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.event.release.tag_name }}
+        run: |
+          if ! echo "$RELEASE_TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+\+[0-9]+$'; then
+            echo "::error::Tag '$RELEASE_TAG' is not a v<version>+<code> release tag."
+            exit 1
+          fi
+          VERSION_NAME="${RELEASE_TAG#v}"; VERSION_NAME="${VERSION_NAME%%+*}"
+          VERSION_CODE="${RELEASE_TAG##*+}"
+          {
+            echo "RELEASE_TAG=$RELEASE_TAG"
+            echo "VERSION_NAME=$VERSION_NAME"
+            echo "VERSION_CODE=$VERSION_CODE"
+            echo "APP_VERSION=${VERSION_NAME}-${VERSION_CODE}"
+          } >> "$GITHUB_ENV"
+          echo "Apple batch for $RELEASE_TAG -> $VERSION_NAME+$VERSION_CODE"
+      - name: Build macOS release
+        run: |
+          flutter pub get
+          flutter build macos --release --build-name="$VERSION_NAME" --build-number="$VERSION_CODE"
+      - name: Sign and notarize app
+        run: |
+          APP=$(ls -d build/macos/Build/Products/Release/*.app | head -1)
+          echo "APP_PATH=$APP" >> "$GITHUB_ENV"
+          if [ -n "$MACOS_CERTIFICATE_BASE64" ] && [ -n "$MACOS_SIGNING_IDENTITY" ]; then
+            CERT_BASE64="$MACOS_CERTIFICATE_BASE64" CERT_PASSWORD="$MACOS_CERTIFICATE_PASSWORD" \
+              bash scripts/ci/import_apple_certificate.sh
+            codesign --force --deep --options runtime \
+              --sign "$MACOS_SIGNING_IDENTITY" "$APP"
+            codesign --verify --deep --strict "$APP"
+            echo "macOS Developer ID signing: ON"
+            if [ -n "$APPLE_ID" ] && [ -n "$APPLE_APP_SPECIFIC_PASSWORD" ] && [ -n "$APPLE_TEAM_ID" ]; then
+              ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/notarize.zip"
+              xcrun notarytool submit "$RUNNER_TEMP/notarize.zip" \
+                --apple-id "$APPLE_ID" \
+                --password "$APPLE_APP_SPECIFIC_PASSWORD" \
+                --team-id "$APPLE_TEAM_ID" --wait
+              xcrun stapler staple "$APP"
+              echo "macOS notarization: ON"
+            else
+              echo "::warning::Apple ID secrets not set - macOS app is signed but NOT notarized, Gatekeeper may still block it. See docs/ci-and-signing.md"
+            fi
+          else
+            codesign --force --deep --sign - "$APP" || true
+            echo "::warning::MACOS_CERTIFICATE_BASE64 / MACOS_SIGNING_IDENTITY secrets not set - macOS app is ad-hoc signed only, Gatekeeper will warn. See docs/ci-and-signing.md"
+          fi
+      - name: Collect artifacts
+        run: |
+          mkdir -p dist
+          ditto -c -k --keepParent "$APP_PATH" "dist/${APP_NAME}-${APP_VERSION}-macos.zip"
+      - name: Build iOS
+        run: |
+          flutter pub get
+          mkdir -p dist
+          if [ -n "$IOS_CERTIFICATE_BASE64" ] && [ -n "$IOS_PROVISIONING_PROFILE_BASE64" ] && [ -n "$APPLE_TEAM_ID" ]; then
+            CERT_BASE64="$IOS_CERTIFICATE_BASE64" CERT_PASSWORD="$IOS_CERTIFICATE_PASSWORD" \
+              bash scripts/ci/import_apple_certificate.sh
+            PROFILE_PATH="$RUNNER_TEMP/profile.mobileprovision"
+            echo "$IOS_PROVISIONING_PROFILE_BASE64" | base64 --decode > "$PROFILE_PATH"
+            security cms -D -i "$PROFILE_PATH" > "$RUNNER_TEMP/profile.plist"
+            PROFILE_UUID=$(/usr/libexec/PlistBuddy -c 'Print :UUID' "$RUNNER_TEMP/profile.plist")
+            PROFILE_NAME=$(/usr/libexec/PlistBuddy -c 'Print :Name' "$RUNNER_TEMP/profile.plist")
+            mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+            cp "$PROFILE_PATH" "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
+            METHOD="${IOS_EXPORT_METHOD:-ad-hoc}"
+            cat > "$RUNNER_TEMP/ExportOptions.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>$METHOD</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>provisioningProfiles</key>
+            <dict>
+              <key>dev.mossglyph.nmbxd</key><string>$PROFILE_NAME</string>
+            </dict>
+          </dict>
+          </plist>
+          EOF
+            flutter build ipa --release --build-name="$VERSION_NAME" --build-number="$VERSION_CODE" --export-options-plist="$RUNNER_TEMP/ExportOptions.plist"
+            cp build/ios/ipa/*.ipa "dist/${APP_NAME}-${APP_VERSION}-ios.ipa"
+            echo "iOS signing: ON (method=$METHOD, profile=$PROFILE_NAME)"
+          else
+            flutter build ios --release --no-codesign --build-name="$VERSION_NAME" --build-number="$VERSION_CODE"
+            # No Apple Developer account: ship an unsigned IPA (Payload/*.app)
+            # that users can self-sign with their own Apple ID via
+            # AltStore / Sideloadly (free accounts re-sign every 7 days).
+            rm -rf build/ios/ipa-unsigned
+            mkdir -p build/ios/ipa-unsigned/Payload
+            cp -R build/ios/iphoneos/Runner.app build/ios/ipa-unsigned/Payload/
+            ditto -c -k --keepParent build/ios/ipa-unsigned/Payload \
+              "dist/${APP_NAME}-${APP_VERSION}-ios-unsigned.ipa"
+            echo "::warning::iOS signing secrets not set - artifact is an UNSIGNED IPA for self-signing (AltStore/Sideloadly). See docs/ci-and-signing.md"
+          fi
+      - name: Checksum and upload to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd dist && shasum -a 256 xiadaoex-*-macos.zip xiadaoex-*-ios*.ipa > SHA256SUMS-apple.txt)
+          ls -la dist
+          gh release upload "$RELEASE_TAG" dist/* --clobber
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APP_NAME }}-${{ env.APP_VERSION }}-apple
+          path: dist/
+          if-no-files-found: error
+          retention-days: 30
