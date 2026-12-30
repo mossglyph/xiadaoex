@@ -280,6 +280,123 @@ void main() {
         },
       );
     });
+
+    group('窄屏底部收紧', () {
+      EdgeInsets toolbarPadding(WidgetTester tester) {
+        // 发送键的祖先里有 IconButton 内部 Padding(8) 和编辑列的横向
+        // Padding(12)，工具栏那层是左右为 0 的竖向 Padding。
+        final paddings = tester.widgetList<Padding>(
+          find.ancestor(
+            of: find.byIcon(Icons.send_rounded),
+            matching: find.byType(Padding),
+          ),
+        );
+        return paddings
+            .map((p) => p.padding)
+            .whereType<EdgeInsets>()
+            .firstWhere((p) => p.left == 0.0 && p.right == 0.0);
+      }
+
+      testWidgets('narrow width tightens editor bottom toolbar', (
+        tester,
+      ) async {
+        setDesktopSurface(tester, size: const Size(400, 800));
+
+        await tester.pumpWidget(
+          buildHarness(
+            width: 400,
+            height: 640,
+            layoutMode: EditPostLayoutMode.fullPage,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ErrorWidget), findsNothing);
+        // 图标、饼干号、发送键都保留
+        expect(find.byIcon(Icons.insert_emoticon), findsOneWidget);
+        expect(find.byIcon(AppIcons.dice), findsOneWidget);
+        expect(find.byIcon(AppIcons.spoiler), findsOneWidget);
+        expect(find.byIcon(AppIcons.fullWidthSpace), findsOneWidget);
+        expect(find.text('6cq066B'), findsOneWidget);
+        expect(find.byIcon(Icons.send_rounded), findsOneWidget);
+        // 窄屏去掉工具栏上下留白，整栏只剩按钮本身的 40 高
+        expect(toolbarPadding(tester), EdgeInsets.zero);
+        final sendButton = find.ancestor(
+          of: find.byIcon(Icons.send_rounded),
+          matching: find.byType(IconButton),
+        );
+        expect(tester.getSize(sendButton).height, 40.0);
+      });
+
+      testWidgets('wide width keeps editor bottom toolbar padding', (
+        tester,
+      ) async {
+        setDesktopSurface(tester);
+
+        await tester.pumpWidget(
+          buildHarness(
+            width: 900,
+            height: 760,
+            layoutMode: EditPostLayoutMode.fullPage,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ErrorWidget), findsNothing);
+        expect(
+          toolbarPadding(tester),
+          const EdgeInsets.symmetric(vertical: 4.0),
+        );
+      });
+
+      Widget buildPicker() {
+        return MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: Scaffold(
+            body: SizedBox(
+              width: 360,
+              height: 460,
+              child: EmoticonPickerView(
+                compact: true,
+                includeBlueIslandOverride: true,
+                customEmoticonsOverride: const <EmoticonData>[],
+                recentTextsOverride: const <String>[],
+                onInsert: (text, [offset]) {},
+                onQuickDice: () {},
+              ),
+            ),
+          ),
+        );
+      }
+
+      testWidgets('narrow width hides emoticon panel quick format bar', (
+        tester,
+      ) async {
+        setDesktopSurface(tester, size: const Size(400, 800));
+
+        await tester.pumpWidget(buildPicker());
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ErrorWidget), findsNothing);
+        expect(find.text('防剧透 [h]'), findsNothing);
+        expect(find.text('全角空格'), findsNothing);
+        expect(find.text('🎲 [1,100]'), findsNothing);
+      });
+
+      testWidgets('wide width keeps emoticon panel quick format bar', (
+        tester,
+      ) async {
+        setDesktopSurface(tester, size: const Size(800, 600));
+
+        await tester.pumpWidget(buildPicker());
+        await tester.pumpAndSettle();
+
+        expect(find.byType(ErrorWidget), findsNothing);
+        expect(find.text('防剧透 [h]'), findsOneWidget);
+        expect(find.text('全角空格'), findsOneWidget);
+        expect(find.text('🎲 [1,100]'), findsOneWidget);
+      });
+    });
   });
 
   group('输入框对齐', () {

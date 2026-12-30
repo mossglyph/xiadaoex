@@ -3198,7 +3198,10 @@ class _EditPostState extends State<EditPost> {
                 _isMobileBottomSheet && _showMobileEmoticon.value;
 
             return Padding(
-              padding: const EdgeInsets.symmetric(vertical: 4.0),
+              // 窄屏去掉工具栏上下留白，整栏只剩按钮本身的 40 高。
+              padding: AppResponsive.isCompact(context)
+                  ? EdgeInsets.zero
+                  : const EdgeInsets.symmetric(vertical: 4.0),
               child: Row(
                 children: [
                   Expanded(
