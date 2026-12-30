@@ -600,8 +600,10 @@ class _ReferenceCardState extends State<ReferenceCard> {
 
     Widget buildInner(BoxConstraints constraints) => Stack(
           children: [
+            // 右侧只留与左侧对称的 6，关闭按钮的预留只加在标题行
+            // （headerEndPadding），正文区右侧占满到卡片内边缘。
             Padding(
-              padding: const EdgeInsets.fromLTRB(6.0, 6.0, 36.0, 6.0),
+              padding: const EdgeInsets.fromLTRB(6.0, 6.0, 6.0, 6.0),
               child: FutureBuilder<ReferenceWithData>(
                 future: _getReference,
                 builder: (context, snapshot) {
@@ -634,6 +636,7 @@ class _ReferenceCardState extends State<ReferenceCard> {
                                               poUserHash: widget.poUserHash),
                                       canTapHiddenText: true,
                                       expandReferences: !widget.isHoverPreview,
+                                      headerEndPadding: 30.0,
                                       showPostTags: false,
                                       allowShowLargeImageInPlace: false,
                                       showForumName: false,

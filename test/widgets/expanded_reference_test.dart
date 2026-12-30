@@ -360,6 +360,49 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('reference dialog content fills width, header avoids close', (
+      tester,
+    ) async {
+      _FakeSettingsService.referenceExpandDepthValue = 2;
+      ReferenceCache.seedForTest(
+        70000000,
+        makeData(70000000, '70000000'),
+      );
+      tester.view.devicePixelRatio = 1.0;
+      tester.view.physicalSize = const Size(400, 800);
+      addTearDown(tester.view.reset);
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: Center(child: ReferenceCard(postId: 70000000)),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+
+      // Card 的 rect 含 margin，取内部 Material 才是对话框可见边缘。
+      final cardRect = tester.getRect(
+        find
+            .descendant(of: find.byType(Card), matching: find.byType(Material))
+            .first,
+      );
+      final contentRect =
+          tester.getRect(find.byType(ExpandedReference).first);
+      // 正文区右侧只留外层 6 + PostContent 10 的正常 padding，
+      // 不能被关闭按钮的预留空间挤出一条空白。
+      expect(cardRect.right - contentRect.right, lessThanOrEqualTo(17.0));
+
+      final closeRect = tester.getRect(
+        find.widgetWithIcon(IconButton, Icons.close),
+      );
+      final headerPostIdRect =
+          tester.getRect(find.text('No.70000000').first);
+      expect(headerPostIdRect.right, lessThanOrEqualTo(closeRect.left));
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('reference dialogs cap at 5, hover preview not counted', (
       tester,
     ) async {

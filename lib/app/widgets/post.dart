@@ -698,6 +698,10 @@ class PostContent extends StatelessWidget {
 
   final double? contentMaxHeight;
 
+  /// 标题行右侧预留宽度，供引用对话框避开右上角关闭按钮；
+  /// 只作用于标题行，正文区仍占满宽度。
+  final double headerEndPadding;
+
   /// 串号被按时调用，参数是串号
   final ValueSetter<int>? onTapPostId;
 
@@ -747,6 +751,7 @@ class PostContent extends StatelessWidget {
       this.longPressPostIdToCopy = true,
       this.headerHeight,
       this.contentMaxHeight,
+      this.headerEndPadding = 0.0,
       this.onTapPostId,
       this.onDeleteTag,
       TextStyle? headerTextStyle,
@@ -812,7 +817,9 @@ class PostContent extends StatelessWidget {
                   : AppTheme.postHeaderStrutStyle,
             ),
           // autocorrect: true
-          _PostHeader(
+          Padding(
+            padding: EdgeInsets.only(right: headerEndPadding),
+            child: _PostHeader(
             fontSize:
                 (headerTextStyle ?? AppTheme.postHeaderTextStyle).fontSize,
             height: headerHeight,
@@ -867,6 +874,7 @@ class PostContent extends StatelessWidget {
                     ),
                   ),
               ].withSpaceBetween(width: 6.0),
+            ),
             ),
           ),
           if (post.title.isNotEmpty && post.title != '无标题')
@@ -948,6 +956,7 @@ class PostInkWell extends StatelessWidget {
       bool longPressPostIdToCopy = true,
       double? headerHeight,
       double? contentMaxHeight,
+      double headerEndPadding = 0.0,
       ValueSetter<int>? onTapPostId,
       ValueSetter<int>? onDeleteTag,
       TextStyle? headerTextStyle,
@@ -989,6 +998,7 @@ class PostInkWell extends StatelessWidget {
             longPressPostIdToCopy: longPressPostIdToCopy,
             headerHeight: headerHeight,
             contentMaxHeight: contentMaxHeight,
+            headerEndPadding: headerEndPadding,
             onTapPostId: onTapPostId,
             onDeleteTag: onDeleteTag,
             headerTextStyle: headerTextStyle,
