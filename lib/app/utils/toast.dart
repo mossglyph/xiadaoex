@@ -1,13 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_easyloading/flutter_easyloading.dart';
 
-import '../data/services/persistent.dart';
+const EasyLoadingToastPosition appToastPosition =
+    EasyLoadingToastPosition.bottom;
 
 Future<void> showToast(String message) {
   debugPrint(message);
 
-  return EasyLoading.showToast(message,
-      toastPosition: PersistentDataService.to.isKeyboardVisible
-          ? EasyLoadingToastPosition.top
-          : EasyLoadingToastPosition.bottom);
+  return EasyLoading.showToast(message, toastPosition: appToastPosition);
 }
